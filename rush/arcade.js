@@ -33,14 +33,14 @@ logo();
 const titles=['極速紙翼','陀螺對決','蟲潮突圍'],subs=['SKY BREAKER','SPIN CLASH','SWARM ZERO'];
 const modes=['休閒','標準','極限'];
 const moves=[
- [['WASD / ↑↓←→','控制紙飛機穿越光框'],['Shift','瞬間加速，短暫無敵'],['E','光速穿梭，連續突破閘門']],
+ [['移動滑鼠','上下左右控制飛行，無需點擊'],['警示圈','倒數結束前，飛出危險範圍'],['擦身而過','貼近邊緣閃過可獲得額外分數']],
  [['按住再放開','滑鼠左鍵或空白鍵，金區發射'],['WASD / Shift','控制陀螺方向／鎖定衝撞'],['碰撞時連打','左鍵或空白鍵，超過目標可重擊'],['E','雷霆裂擊，強制破甲加傷']],
- [['WASD','移動，走近空投強化武器'],['滑鼠左鍵','瞄準，按住持續射擊'],['Shift','無敵翻滾'],['E','電磁殲滅波，清除蟲群與敵彈']]
+ [['WASD','移動，撿取空投可強化 26 秒'],['滑鼠左鍵','瞄準，按住持續射擊'],['空白鍵','按住自動瞄準最近的小強'],['Shift','無敵翻滾'],['E','電磁殲滅波，清除蟲群與敵彈']]
 ];
-const bosses=[['哨戒蜂巢','雷射堡壘','赤焰飛艦','天穹核心'],['鐵壁','雷震','燼火','破界者'],['暗巢母后','酸蝕女王','深淵蟲后','終焉蟲皇']];
-const tips=['WASD 飛行　 SHIFT 衝刺　 E 光速穿梭','按住左鍵或空白鍵，放開發射　 WASD 走位　 SHIFT 鎖定衝撞　 E 雷霆裂擊','WASD 移動　 左鍵連射　 SHIFT 翻滾　 E 電磁殲滅波'];
+const bosses=[['草地捕手','交叉雙網','疾風網陣','天羅地網'],['鐵壁','雷震','燼火','破界者'],['暗巢母后','酸蝕女王','深淵蟲后','終焉蟲皇']];
+const tips=['移動滑鼠控制方向　 避開小鳥、飛蟲和捕蟲網','按住左鍵或空白鍵，放開發射　 WASD 走位　 SHIFT 鎖定衝撞　 E 雷霆裂擊','WASD 移動　 左鍵連射　 SHIFT 翻滾　 E 電磁殲滅波'];
 let id=0,level=1,diff=1,mute=false,records={},persistent=true;
-const saveKey='pixel-rush-scores-v1';
+const saveKey='pixel-rush-survival-v2';
 try{
  const data=JSON.parse(localStorage.getItem(saveKey));
  if(data){records=data.records||{};mute=!!data.mute;if([0,1,2].includes(data.diff))diff=data.diff}
@@ -85,29 +85,31 @@ function panel(kicker,title,body,exit='home',skin=id){
 function lobby(){
  modal.close();arena.hidden=true;home.hidden=false;game=null;scene='home';resetInput();window.scrollTo(0,origin);
 }
+let runScore=0,advanceIn=0;
 function goalText(){
- if(level%5===0)return ['按住空白鍵或左鍵反擊，避開紅色砲擊區。','連打破甲，留意狂暴反擊。'+(level>=10?'衝刺能穿過震波。':''),'閃開放射彈幕，集中火力擊倒蟲王。'][id];
- return ['穿過 '+(13+Math.floor(level*.55))+' 道閘門。貼近中心能加速蓄能。','碰撞才開啟連打，先耗盡對方體力就獲勝。','殲滅 '+(19+level*2+diff*5)+' 隻小強。散射、速射與穿甲可疊加。'][id];
+ if(id===0)return level%5?'閃避鳥群、飛蟲和捕蟲網，安全飛到終點。':'在捕手的追擊下撐到終點，只能閃避。';
+ if(id===1)return level%5?'碰撞才開啟連打，先耗盡對方體力就獲勝。':'連打破甲，留意狂暴反擊。'+(level>=10?'衝刺能穿過震波。':'');
+ return (level%5?'第 '+(59+level)+' 秒出現最後一波，消滅所有小強。':'撐過 60 秒，再擊倒蟲王。')+'<br>死亡後從第 1 關重來。';
 }
 function select(){
- scene='select';arena.hidden=true;home.hidden=false;game=null;resetInput();
- let levels=Array.from({length:20},(_,j)=>{
-  const l=j+1,b=l%5===0;
-  return `<button data-do="level" data-i="${l}" class="lv ${b?'boss':''} ${record(id,l)?'won':''}" aria-pressed="${l===level}" aria-label="第 ${l} 關${b?' BOSS':''}">${num(l)}${b?'<small>BOSS</small>':''}</button>`;
- }).join('');
- let list=moves[id].map(v=>row(...v)).join('');
+ scene='select';level=1;runScore=0;arena.hidden=true;home.hidden=false;game=null;resetInput();
+ const zones=id===2?roomNames:bosses[id];
+ const route=zones.map((name,i)=>'<div><small>'+num(i*5+1)+' – '+num(i*5+5)+'</small>'+name+'</div>').join('');
  panel(subs[id]+'　/　'+modes[diff],titles[id],
- `<div class="levelset">${levels}</div><p><b>${level%5?'STAGE '+num(level):'BOSS ・ '+bossName()}</b>　${record()?'最佳 '+record().grade+'　'+record().score+' 分':''}<br>${goalText()}</p>
- <div id="commands">${list}</div><div class="actions">${action('start',icon('play')+'進入第 '+level+' 關')}</div>`);
+ `<div class="route">${route}</div><p><b>連闖 20 關　每 5 關挑戰 BOSS</b><br>${goalText()}</p>
+ <div id="commands">${moves[id].map(v=>row(...v)).join('')}</div>
+ <div class="actions">${action('start',icon('play')+'從第 1 關開始')}</div>`);
 }
 function start(){
  modal.close();home.hidden=true;arena.hidden=false;arena.dataset.skin=id;window.scrollTo(0,0);
- $('#stage').textContent=titles[id]+'　'+num(level)+' / 20　'+(level%5?modes[diff]:bossName());
- $('#controls').textContent=tips[id]+(id===0&&level%5===0?'　 空白鍵反擊':'');
- $('#touch [data-code="Space"]').textContent=['開火','發射 / 連打','射擊'][id];
- $('#touch [data-code="Space"]').hidden=id===0&&level%5!==0;
+ const label=id===2?roomNames[Math.floor((level-1)/5)]:level%5?modes[diff]:bossName();
+ $('#stage').textContent=titles[id]+'　'+num(level)+' / 20　'+label+(level%5?'':' • BOSS');
+ $('#controls').textContent=tips[id];
+ $('#touch').hidden=id===0;
+ $('#touch [data-code="Space"]').textContent=id===1?'發射 / 連打':'射擊';
+ input.aim=id===0?{x:240,y:165}:{x:400,y:132};
  game=[flight,spin,swarm][id](level,diff);beat=beatNo=0;fx=[];alerts=[];shake=flash=0;outcome=null;
- resume(id===1?0:1.95);
+ resume(id===1||(id===0&&level===1)?0:1.95);
 }
 function resume(t=1.25){
  resetInput();modal.close();count=t;scene='play';accum=0;last=performance.now();canvas.focus({preventScroll:true});
@@ -116,25 +118,44 @@ function pause(leave=false){
  if(scene!=='play'||outcome)return;
  if(id===1&&game.mode()==='charge')game.release('Space');
  resetInput();scene='pause';
- panel('PAUSED',leave?'離開這一關？':'暫停',`<p>${leave?'離開後本次分數不會保留。':goalText()}</p>${moves[id].map(v=>row(...v)).join('')}<div class="actions">${action('resume','繼續')}${action('start','重玩',true)}${action('levels','選關',true)}${action('home','主畫面',true)}</div>`,'resume');
+ panel('PAUSED',leave?'結束這次挑戰？':'暫停',`<p>${leave?'離開後下次從第 1 關開始。':goalText()}</p>${moves[id].map(v=>row(...v)).join('')}<div class="actions">${action('resume','繼續')}${action('home','回主畫面',true)}</div>`,'resume');
 }
 function finish(){
  resetInput();scene='result';
  const {won,grade,score,info}=outcome;
- if(won&&score>(record()?.score||0)){records[[diff,id,level]]={score,grade};save()}
+ if(won){
+  runScore+=score;
+  if(score>(record()?.score||0)){records[[diff,id,level]]={score,grade};save()}
+ }
  (won?[523,659,784,1047]:[392,294,196]).forEach((f,i)=>tone(f,f,.22,'triangle',.09,.1*i));
- panel(won?'STAGE CLEAR':'GAME OVER',won?(level===20?'終極 BOSS 擊破！':'任務完成'):'挑戰失敗',
+ const next=won&&level<20;
+ if(next){scene='advance';advanceIn=2.8}
+ const restart=won||id===2;
+ let message=won?'已全破 20 關':[
+  '在倒數結束前離開警示圈。',
+  '指針進入金色區域時放開，碰撞時再連打。',
+  '生存挑戰結束。下次從第 1 關重新開始。'
+ ][id];
+ if(next){
+  let nextName=(level+1)%5?'':'BOSS ・ '+bosses[id][Math.floor(level/5)];
+  if(id===2&&level%5===0)nextName=roomNames[level/5];
+  message='即將進入第 '+(level+1)+' 關　'+nextName+'<div class="timer"><i id="progress"></i></div>';
+ }
+ panel(won?(next?'STAGE CLEAR':'ALL CLEAR'):'GAME OVER',won?(next?'關卡完成':'全破！'):'挑戰失敗',
  `<p>${titles[id]} ・ ${modes[diff]} ・ 第 ${level} 關</p>
  <div class="score">${won?grade+'　':''}${score.toLocaleString()} <small>PTS</small></div>
- <p>${info}</p>${won?'':'<p>'+['瞄準光框中心，來不及轉向時按 Shift 穿越。','抓準金色區放開，撞上時才連按。能量滿就按 E。','保持移動，先拿空投。被包圍時按 E 清場。'][id]+'</p>'}
- <div class="actions">${won&&level<20?action('next','下一關'):''}${action('start','再戰',won&&level<20)}${action('levels','選關',true)}${action('home','主畫面',true)}</div>`,'levels');
+ <p>${info}　累計通關分數 ${runScore.toLocaleString()}</p><div class="note">${message}</div>
+ <div class="actions">${next?action('next','立即進入下一關'):action(restart?'restart':'start',restart?'從第 1 關重新開始':'重試本關')}${action('home','回主畫面',true)}</div>`,'home');
+}
+function advance(){
+ if(scene!=='advance'||level>=20)return;
+ level++;start();
 }
 const commands={
- home:lobby,levels:select,start,next(){level++;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
+ home:lobby,start,next:advance,restart(){runScore=0;level=1;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
  diff(i){diff=i;sync();save()},sound(){mute=!mute;sync();save();if(scene==='play')canvas.focus()},
- select(i){id=i;level=1;while(record()&&level<20)level++;select()},
- level(i){level=i;select();modal.querySelector('[aria-pressed=true]').focus({preventScroll:true})},
- help(){panel('HOW TO PLAY','操作說明','<p>選擇難度與遊戲，任選 20 關挑戰。<br>每 5 關都有一位 BOSS。</p>'+row('WASD / 方向鍵','移動或控制方向')+row('Shift','短距離衝刺')+row('E','能量滿時發動絕招')+row('Esc / P','暫停或繼續')+'<p>觸控裝置請橫放，拖曳左側移動，右側瞄準開火。陀螺可直接點擊戰場。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
+ select(i){id=i;select()},
+ help(){panel('HOW TO PLAY','操作說明','<p>從第 1 關自動接續至第 20 關。<br>每 5 關一次 BOSS 戰。</p>'+row('極速紙翼','移動滑鼠躲避，沒有攻擊鍵')+row('陀螺對決','按住蓄力，碰撞時連打')+row('蟲潮突圍','WASD 移動，滑鼠瞄準連射')+row('Shift / E','陀螺與射擊的衝刺和絕招')+row('Esc / P','暫停或繼續')+'<p>射擊死亡後從第 1 關重來。<br>飛行與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
  scores(){
   const rows=titles.map((name,i)=>{
    let scores=Array.from({length:20},(_,l)=>record(i,l+1)).filter(Boolean);
@@ -163,7 +184,8 @@ window.addEventListener('keydown',e=>{
   else if(scene==='pause'&&!e.repeat){e.preventDefault();resume()}
   return;
  }
- if(scene!=='play'||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.code==='Space'&&scene!=='play'&&e.repeat){e.preventDefault();return}
+ if(id===0||scene!=='play'||e.altKey||e.ctrlKey||e.metaKey)return;
  if(!/^(Arrow(Up|Right|Down|Left)|Space|Key[WASDE]|Shift(Left|Right))$/.test(e.code))return;
  e.preventDefault();if(!e.repeat)down(keyName(e.code));
 });
@@ -174,9 +196,10 @@ function coords(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r
 canvas.onpointerdown=e=>{
  if(scene!=='play'||e.button!==0)return;
  canvas.focus();canvas.setPointerCapture(e.pointerId);
- let v=coords(e),left=e.pointerType==='touch'&&v.x<240&&id!==1;
+ let v=coords(e),left=e.pointerType==='touch'&&v.x<240&&id===2;
  touches.set(e.pointerId,{...v,left});
- if(id===1)down('Space');
+ if(id===0)input.aim=v;
+ else if(id===1)down('Space');
  else if(!left){input.fire=true;input.aim=v}
 };
 canvas.onpointermove=e=>{
@@ -194,7 +217,12 @@ document.querySelectorAll('#touch button').forEach(b=>{
  b.onpointercancel=b.onpointerup=b.onlostpointercapture=()=>up(b.dataset.code);
 });
 function frame(t){
- if(scene==='play'){
+ if(scene==='advance'){
+  if(!document.hidden)advanceIn-=Math.min(.1,Math.max(0,(t-last)/1000));
+  last=t;
+  $('#progress').style.transform='scaleX('+Math.max(0,advanceIn/2.8)+')';
+  if(advanceIn<=0)advance();
+ }else if(scene==='play'){
   accum+=Math.min(.1,Math.max(0,(t-last)/1000));last=t;
   while(accum>=1/60){
    const dt=1/60;accum-=dt;
