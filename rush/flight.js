@@ -1,215 +1,246 @@
 'use strict';
-const drone=[
- '.....ww.........ww.....',
- '....wbbww.....wwbbw....',
- '...wbbpbbwwwwwbbpbbw...',
- '..wbppppbbbbbbbppppbw..',
- '.wbbppwwbrrrrrbwwppbbw.',
- 'wbbbbwbbrrgggrrbbwbbbbw',
- 'bbbbppbbrrgwgrrbbppbbbb',
- '.bbbpppbbrrrrrbbpppbbb.',
- '..bbrbbppbbbbbppbbrbb..',
- '...rr..bbbpppbbb..rr...',
- '...g....rpprppr....g...',
- '........g..g..g........'];
+
+// The pointer and the predicted points of contact share the 480 × 270 field.
 function flight(level,diff){
- const g=core(level,diff),r=g.rank,h=g.chapter,boss=g.boss;
- g.maxHP=g.hp=[6,4,3][diff];
- const color=[cyan,'#85a0ff','#ff72fc',gold][h];
- const pace=1.91-.51*r-.18*diff, total=13+Math.floor(level*.55);
- const gw=96-17*r-10*diff,gh=61-12*r-5*diff;
- const ship={x:240,y:167}, gates=[],shots=[],rays=[],trails=[];
- let lastX=0,lastY=0,roll=0,inv=0,boost=0,ultra=0,speed=0,spawn=.25,index=0,passed=0,combo=0;
- let bossMax=510+210*h+85*diff,bossHP=bossMax,bx=240,by=80,fireCD=.9,gun=0,salvos=0;
- function harm(){
-  if(ultra>0||inv>0||boost>0)return;
-  inv=1.35;g.hp--;combo=0;hit(ship.x,ship.y,red);shout('機翼受損',red,240,208,12);
- }
- function gate(){
-  let x=240+Math.sin(index*1.92+level)*119,y=139+Math.cos(index*2.38+level)*57;
-  if(index===0){x=240;y=154}
-  gates.push({x,y,cx:x,cy:y,num:index++,z:2.55});
- }
- function salvo(){
-  const pattern=salvos++%3;
-  const n=1+h;
-  for(let j=0;j<n;j++){
-   let x=clamp(ship.x+(j-(n-1)/2)*53,40,440);
-   shots.push({x,y:ship.y+Math.sin(j*3+pattern)*18,startX:bx,startY:by,t:0,max:1.48-h*.13-.09*diff});
+ const g=core(level,diff), rank=g.rank, chapter=g.chapter, boss=g.boss;
+ const ship={x:240,y:165}, trail=[], obstacles=[];
+ const duration=32+Math.floor(rank*15)+(boss?10:0);
+ const interval=2.32-rank*.66-diff*.21-(boss?.14:0);
+ const lead=2.21-rank*.41-diff*.15;
+ const intro=level===1?2.14:0, release=.72*1.36;
+ const launchX=95,launchY=244,scale=3.5;
+ let elapsed=0,roll=0,pitch=0,inv=0,spawn=.32,wave=0,combo=0,passed=0;
+ g.hp=g.maxHP=[6,4,3][diff];
+ g.energy=0;
+ g.press=()=>{};
+ g.read=()=>({
+  phase:g.time<intro?'launch':'flight',ship:{...ship},elapsed,duration,passed,
+  obstacles:obstacles.filter(a=>a.eta>0).map(({kind,x,y,rx,ry,eta})=>({kind,x,y,rx,ry,eta}))
+ });
+
+ function sendWave(){
+  // Lock the hazard to the old pointer position. Moving after the cue is always safe.
+  const n=wave++, sign=(n+level)%2?1:-1;
+  const net=boss?n%3!==1:n%5===2;
+  const kind=net?'net':(n+level)%3===1?'bird':'bug';
+  const targetX=ship.x,targetY=ship.y;
+  const radius=net?(boss?56+chapter*4:44+chapter*3):kind==='bird'?32:25;
+  function add(k,x,y,rx,ry,side){
+   obstacles.push({kind:k,x,y,rx,ry,side,eta:lead,phase:n*1.27});
   }
-  if(h>=1&&pattern!==0)shots.push({x:ship.x,y:ship.y,line:h>=2&&pattern===1?2:1,t:0,max:1.45-.08*diff});
-  tone(190,75,.28,'square',.03);
+  add(kind,targetX,targetY,radius,radius*.78,sign);
+  if(boss&&chapter>=1&&net&&n%2===0){
+   const x=targetX+(targetX>240?-1:1)*135;
+   const y=chapter>=2?270-targetY:targetY;
+   add('net',x,y,radius*.9,radius*.74,-sign);
+  }else if(!net&&(n%4===3||chapter>=2||boss)){
+   const other=kind==='bird'?'bug':'bird';
+   add(other,targetX+(targetX>240?-1:1)*90,targetY,28,21,-sign);
+   if(chapter===3)add('bug',targetX,targetY+(targetY>135?-85:85),25,20,-sign);
+  }
+  if(net)tone(490,195,.19,'triangle',.045);
  }
- g.press=k=>{
-  if(k==='ShiftLeft'&&g.dashTime<=0){
-   boost=.31;g.dashTime=2.55;tone(280,1190,.24,'triangle',.1);sparks(ship.x,ship.y,cyan);
+
+ function judge(){
+  const group=obstacles.filter(a=>a.eta<=0&&!a.done);
+  if(!group.length)return;
+  let closest=Infinity;
+  for(const a of group){
+   a.done=true;
+   closest=Math.min(closest,Math.hypot((ship.x-a.x)/a.rx,(ship.y-a.y)/a.ry));
   }
-  if(k==='KeyE'&&ultra<=0&&g.use()){
-   ultra=3.85;shout('光速穿梭',cyan,240,183,17);
-   if(boss){bossHP-=bossMax*.17;hit(bx,by,gold,1.6)}
+  passed++;
+  if(closest<=1){
+   if(inv<=0){
+    inv=.95;g.hp--;combo=0;
+    hit(ship.x,ship.y,red,.82);shout('機翼受損',red,240,62,12,.65);
+   }
+  }else{
+   const graze=closest<1.62;
+   combo++;g.score+=(graze?450:170)+Math.min(24,combo)*19;
+   if(graze){
+    sparks(ship.x,ship.y,gold,9,49);
+    shout('擦身而過  +450',gold,240,65,11,.7);
+    tone(850,1440,.12,'triangle',.05);
+   }else tone(490,740,.08,'triangle',.03);
   }
- };
+ }
+
  g.step=(dt,input)=>{
-  const [dx,dy]=movement(input.keys,input.stick);g.time+=dt;
-  g.dashTime-=dt;boost-=dt;inv-=dt;ultra-=dt;
-  const scale=boost>0?1.84:1;
-  ship.x=clamp(ship.x+dx*dt*227*scale,41,439);ship.y=clamp(ship.y+dy*dt*176*scale,55,222);
-  roll+=(dx*.48-roll)*Math.min(1,dt*13);
-  trails.unshift({x:ship.x,y:ship.y,roll});if(trails.length>13)trails.pop();
-  let timeScale=ultra>0?1.68:1;
-  speed+=dt*(1.36+.65*r+.17*diff)*timeScale;
-  spawn-=dt*timeScale;
-  if(spawn<=0&&(boss||index<total)){gate();spawn+=pace+(boss?.45:0)}
-  for(const a of gates){
-   a.z-=dt*timeScale;
-   a.cx=a.x+(h>=1?Math.sin(g.time*1.6+a.num)*h*8:0);
-   a.cy=a.y+(h>=2?Math.cos(g.time*1.65+a.num)*h*4.5:0);
+  const last=g.time;
+  g.time+=dt;
+  if(intro&&last<release&&g.time>=release)tone(235,975,.39,'triangle',.09);
+  if(g.time<intro)return;
+  elapsed+=dt;inv-=dt;
+  const dx=clamp(input.aim.x,34,446)-ship.x;
+  const dy=clamp(input.aim.y,48,226)-ship.y;
+  const amount=Math.min(1,dt*14,dt*475/Math.max(1,Math.hypot(dx,dy)));
+  ship.x+=dx*amount;ship.y+=dy*amount;
+  roll+=(clamp(dx/91,-.56,.56)-roll)*dt*11;
+  pitch+=(clamp(dy/90,-.36,.36)-pitch)*dt*11;
+  trail.unshift({x:ship.x,y:ship.y,roll});
+  if(trail.length>11)trail.pop();
+  if((spawn-=dt)<=0&&elapsed+lead<duration-.22){
+   sendWave();spawn+=interval;
   }
-  while(gates[0]?.z<=0){
-   const a=gates.shift();passed++;
-   let dx=Math.abs(a.cx-ship.x),dy=Math.abs(a.cy-ship.y);
-   if((dx<gw&&dy<gh)||ultra>0||boost>0){
-    const perfect=(dx<gw*.47&&dy<gh*.5)||ultra>0;combo++;
-    g.score+=(perfect?550:260)+combo*45;g.charge(perfect?18:11);
-    if(boss)bossHP-=perfect?35:16;
-    tone(635,perfect?1660:870,.12);sparks(ship.x,ship.y,perfect?gold:color);
-    shout((perfect?'PERFECT ':'PASS ')+'×'+combo,perfect?gold:color,ship.x,ship.y-26,11,.59);
-   }else harm();
-  }
-  if(boss){
-   bx=240+Math.sin(g.time*(.8+.17*h))*106;by=76+Math.sin(g.time*2.1)*16;
-   gun-=dt;fireCD-=dt;
-   if(fireCD<=0){salvo();fireCD+=2.42-.26*h-.2*diff}
-   if((input.keys.has('Space')||input.fire)&&gun<=0){
-    gun=.115;rays.push({x:ship.x,y:ship.y,ex:bx,ey:by,t:0});tone(540,147,.07,'triangle',.055);
-   }
-   for(let ray of rays)ray.t+=dt*4;
-   while(rays[0]?.t>=1){let a=rays.shift();bossHP-=4;g.score+=17;sparks(a.ex,a.ey,gold,4,35)}
-   for(let a of shots){
-    a.t+=dt;
-    if(a.t>=a.max&&!a.hit){
-     a.hit=true;let close=a.line===1?Math.abs(ship.x-a.x)<24:a.line===2?Math.abs(ship.y-a.y)<20:dist(ship,a)<25;
-     if(close)harm();sparks(a.x,a.y,red,15);tone(155,46,.16,'sawtooth');
-    }
-   }
-   for(let i=shots.length-1;i>=0;i--)if(shots[i].t>shots[i].max+.22)shots.splice(i,1);
-  }
-  if(g.hp<=0)return g.result(false,'通過 '+passed+' 道閘門');
-  if(boss?bossHP<=0:passed>=total){
-   if(boss){hit(bx,by,gold,2);g.score+=4500}
-   g.hp*=100/g.maxHP;g.maxHP=100;
-   return g.result(true,boss?'空中要塞已摧毀':'航道突破　'+passed+' 道閘門');
+  for(const a of obstacles)a.eta-=dt;
+  judge();
+  while(obstacles[0]?.eta<-.33)obstacles.shift();
+  if(g.hp<=0)return g.result(false,'飛行 '+Math.floor(elapsed)+' 秒　遭遇 '+passed+' 波障礙');
+  if(elapsed>=duration){
+   if(boss)g.score+=3500;
+   g.score+=Math.round(g.hp/g.maxHP*2000);
+   return g.result(true,(boss?'甩開捕手':'抵達終點')+'　飛行 '+duration+' 秒');
   }
  };
- function city(){
-  grad(0,0,480,270,'#060421','#3c1388');glow(240,111,150,'#f832b8cc');
-  for(let i=0;i<92;i++)rect((i*73+32)%480,31+i*41%100,i%5===0?2:1,1,'#ffe4ff91');
-  for(let i=0;i<50;i++){
-   let hh=6+Math.abs(Math.sin(i*i))*34;rect(i*10,139-hh,9,hh,'#251950');
-   rect(i*10+3,138-hh,1,3,color);
+
+ function paper(x,y,angle,s,tilt){
+  p.save();p.translate(x,y);p.rotate(angle);p.scale(s,s*(1-tilt));
+  poly([[-31,10],[0,-17],[31,10],[6,8],[0,17],[-6,8]],'#122546');
+  for(let j of [-1,1]){
+   poly([[0,-15],[j*27,8],[j*4,6]],j===1?'#c0dff8':white);
+   poly([[0,-15],[j*4,6],[0,14]],j===1?'#335b99':'#729fd6');
+   poly([[j*12,-3],[j*25,8],[j*19,7]],'#ff472c');
+   seg(j*7,-7,j*24,7,'#fff8de',1);
   }
-  grad(0,139,480,140,'#2f156b','#090726');
-  const V=[240,134];
-  for(let i=-8;i<=8;i++)seg(...V,240+i*66,270,'#5625a6');
-  for(let j=0;j<16;j++){
-   let v=((j+speed*3)%16)/16;
-   rect(0,139+136*v*v*v,480,1,'#7637a8');
-  }
-  for(let side of [-1,1])for(let j=0;j<16;j++){
-   const i=(Math.floor(speed*3)+16-j)%16,z=16-j-speed*3%1;
-   const s=1/(.12+z*.31),x=240+side*156*s,y=134+102*s;
-   const ht=(64+Math.sin((i+side)*187)*61+74)*s,w=51*s;
-   if(Math.abs(x-240)>387)continue;
-   const x2=x+side*w;
-   rect(side>0?x:x2,y-ht,w,ht,j<10?'#151044':'#0d0c2a');
-   rect(x,y-ht,2,ht,i%3===1?color:'#6039be');
-   for(let k=0;k<14;k++){
-    let yy=y-ht+(k*10+4)*s;if(yy>y)break;
-    rect(x+side*6*s-(side<0?28*s:0),yy,28*s,Math.max(1,2*s),k%3===0?'#f836b2':'#266dca');
-   }
-  }
-  for(let i=0;i<83;i++){
-   let a=i*1.87,z=((i*37+speed*90)%172)/172,r=40+z*z*287;
-   let length=(ultra>0||boost>0?69:12)*z;
-   seg(240+Math.cos(a)*r,134+Math.sin(a)*r*.55,240+Math.cos(a)*(r+length),134+Math.sin(a)*(r+length)*.55,i%3?color+'90':white);
-  }
- }
- function drawGate(a){
-  const s=1/(1+Math.max(0,a.z)*1.13),x=240+(a.cx-240)*s,y=134+(a.cy-134)*s,w=gw*s,hh=gh*s;
-  const ok=Math.abs(a.cx-ship.x)<gw&&Math.abs(a.cy-ship.y)<gh;
-  p.save();p.globalAlpha=clamp(1.25-a.z*.34,.32,1);
-  let border=ok?green:cyan;
-  for(let sign of [-1,1]){
-   let xx=x+sign*w, yy=y+sign*hh;
-   seg(xx,y-hh,xx,y+hh,border,3);seg(x-w,yy,x+w,yy,border,3);
-   for(let offset of [-1,1]){
-    let edge=x+offset*w;
-    seg(edge,yy,edge+offset*420,yy,red+'84',5);seg(edge,yy,edge+offset*420,yy,'#ff8169',1);
-    seg(edge,yy,edge,yy+sign*260,red+'b0',4);
-    rect(edge-3,yy-3,6,6,white);
-   }
-   for(let n=1;n<8;n++){
-    seg(x-w,yy+sign*n*s*17,x+w,yy+sign*n*s*17,'#fa336768',1.5);
-   }
-  }
-  if(a===gates[0]){ring(x,y,7,gold,2);rect(x-1,y-1,3,3,white)}
   p.restore();
  }
- g.draw=()=>{
-  city();
-  if(boss){
-   glow(bx,by,54,'#ff193299');
-   for(let side of [-1,1]){
-    if(h>=1){
-     const x=bx+side*39;
-     rect(x-6,by-9,12,21,black);rect(x-4,by-8,8,15,color);rect(x-3,by-5,6,8,black);rect(x-2,by+8,4,4,red);
-    }
-    if(h>=2)poly([[bx+side*25,by-6],[bx+side*62,by-20],[bx+side*55,by+5],[bx+side*48,by-8]],color);
-    if(h===3)ring(bx,by,31,gold,3,31,g.time*2+side*Math.PI/2,g.time*2+side*Math.PI/2+2.6);
-   }
-   sprite(drone,bx,by,{w:color,b:'#52588d',p:'#181432',r:red,g:gold},3);
-  }
-  for(let i=gates.length-1;i>=0;i--)drawGate(gates[i]);
-  for(let a of shots){
-   let q=a.t/a.max;
-   if(a.line)rect(a.line===1?a.x-24:0,a.line===1?0:a.y-20,a.line===1?48:480,a.line===1?270:40,a.hit?'#ffccd7':'#ff16465c');
-   else {disk(a.x,a.y,23,'#ff104163');ring(a.x,a.y,24,red,2);disk(a.startX+(a.x-a.startX)*q,a.startY+(a.y-a.startY)*q,4+q*5,'#ff693e')}
-   ring(a.x,a.y,Math.max(1,(1-q)*28),gold,2);text('!',a.x,a.y,14,white);
-  }
-  for(const a of rays)for(let j of [-8,8]){
-   let x=a.x+(a.ex-a.x)*a.t+j,y=a.y+(a.ey-a.y)*a.t;seg(x,y,x+(a.ex-a.x)*.14,y+(a.ey-a.y)*.14,gold,3);
-  }
-  for(let i=trails.length-1;i>0;i--){
-   let a=trails[i],b=trails[i-1];
-   for(let j of [-1,1]){
-    let x=a.x+16*j,y=a.y+6+i*3+a.roll*j*16,x2=b.x+16*j,y2=b.y+2+i*3+b.roll*j*16;
-    seg(x,y,x2,y2,ultra>0?gold:cyan,6-i*.4);
-    seg(x,y,x2,y2,white,3-i*.2);
-   }
-  }
-  const next=gates[0];
-  if(next){
-   let vx=next.cx-ship.x,vy=next.cy-ship.y;
-   if(Math.abs(vx)>gw||Math.abs(vy)>gh){
-    p.save();p.translate(ship.x,ship.y);p.rotate(Math.atan2(vy,vx));
-    poly([[34,-8],[46,0],[34,8],[38,0]],black);
-    poly([[35,-6],[44,0],[35,6],[39,0]],gold);p.restore();
-   }
-   ring(ship.x,ship.y,23,Math.abs(vx)<gw&&Math.abs(vy)<gh?green:gold,1.5,23,-Math.PI/2,-Math.PI/2+tau*next.z/2.55);
-  }
-  p.save();p.translate(ship.x,ship.y);p.rotate(roll);
-  if(inv>0&&Math.sin(g.time*38)>0)p.globalAlpha=.45;
-  if(boost>0||ultra>0){glow(0,0,46,'#33f6ffbb');ring(0,0,32,white,2)}
-  poly([[-34,10],[0,-18],[34,10],[5,8],[0,17],[-5,8]],black);
+
+ function launch(){
+  const t=g.time,u=clamp((t-release)/(intro-release),0,1);
+  const out=clamp((u-.32)/.68,0,1);
+  const phase=Math.min(1,t/1.36);
+  drawThrower(launchX-158*out*out,launchY+32*out,scale,phase);
+  if(t<release)return;
+  const ease=1-(1-u)**2;
+  const x0=launchX+18*scale,y0=launchY-32*scale;
+  const x=x0+(ship.x-x0)*ease+35*Math.sin(Math.PI*ease);
+  const y=y0+(ship.y-y0)*u-48*Math.sin(Math.PI*u);
+  paper(x,y,1.13*(1-ease),1.08+.33*Math.sin(Math.PI*u)-.08*u,.25*(1-u));
+ }
+
+ function bird(a,s,x,y){
+  p.save();p.translate(x,y);p.scale(s*a.side,s);
+  const flap=Math.cos(g.time*14+a.phase);
+  const wing=flap*12;
+  const ink='#19223c';
+  poly([[-10,-1],[-19,-8],[-17,-1],[-22,4],[-8,4]],ink);
+  poly([[-5,0],[-15,wing-7],[-3,wing-5],[7,1]],'#34476a');
+  disk(0,0,13,ink,7);disk(0,0,11,'#487fa7',5);
+  disk(4,2,8,'#ffe6b3',4);disk(9,-5,7,ink);disk(9,-5,5,'#599cc6');
+  rect(10,-8,4,4,white);rect(12,-7,2,3,black);
+  poly([[14,-5],[22,-2],[14,0]],ink);poly([[14,-4],[20,-2],[14,-1]],'#ffbc26');
+  poly([[4,0],[-9,wing-5],[-22,wing-10],[-15,wing+1],[-18,wing+3],[-5,5]],ink);
+  poly([[2,0],[-9,wing-3],[-19,wing-7],[-11,wing+2],[-5,3]],'#4279ae');
+  seg(-15,wing-4,-7,wing-2,'#98dcf9',2);
+  p.restore();
+ }
+ function insect(a,s,x,y){
+  p.save();p.translate(x,y);p.scale(s*a.side,s);
+  const f=Math.sin(g.time*35+a.phase)*3;
   for(let j of [-1,1]){
-   poly([[0,-16],[j*30,8],[j*3,5]],j===1?'#c6edff':white);
-   poly([[0,-16],[j*4,6],[0,15]],j===1?'#4961c8':'#85beff');
-   poly([[j*11,-5],[j*25,8],[j*20,7]],'#ff334f');
+   disk(-4+j*5,-6-f,5,'#23455a',7);disk(-4+j*5,-6-f,3.5,'#d8ffff',5);
+   seg(5,-3,5+j*5,-10,'#301931',1.4);
   }
-  rect(-2,-2,4,4,gold);p.restore();
-  status(g,boss?'BOSS  '+Math.max(0,Math.ceil(bossHP/bossMax*100))+'%':'閘門  '+passed+' / '+total,color);
-  bar(139,20,202,3,boss?bossHP/bossMax:passed/total,boss?red:color);
-  ability(g,'光速穿梭');text(Math.floor((510+r*200+diff*45)*(ultra>0?1.9:boost>0?1.5:1))+' KM/H',152,259,9,gold);
+  disk(0,0,11,'#281b27',7);disk(-1,0,9,'#ffb419',5);
+  rect(-6,-5,3,10,'#342031');rect(0,-5,3,10,'#342031');
+  disk(7,-1,6,'#321d30');rect(8,-4,3,3,white);rect(-5,-3,4,1,'#ffed6a');
+  p.restore();
+ }
+
+ function net(a,s,x,y){
+  const side=a.side,edge=side>0?-12:492;
+  const rx=a.rx*.89*s,ry=a.ry*.87*s;
+  const hx=edge+(x-edge)*.23,hy=249+(y-249)*.23;
+  const rimX=x-side*rx*.7,rimY=y+ry*.7;
+  // The sleeve, fist and shaft wind up from outside the field.
+  seg(edge,249,hx,hy,'#301e31',25);seg(edge,249,hx,hy,'#c17445',21);
+  seg(edge,244,hx,hy-4,'#ffbe78',13);
+  seg(edge,249,edge+(hx-edge)*.45,249+(hy-249)*.45,'#234675',30);
+  seg(edge,245,edge+(hx-edge)*.41,245+(hy-249)*.41,'#4490bf',21);
+  seg(hx-side*16,hy+14,rimX,rimY,'#472a26',7);
+  seg(hx-side*16,hy+14,rimX,rimY,'#cf7935',4);
+  seg(hx-side*16,hy+12,rimX,rimY-2,'#ffd186',1);
+  rect(hx-11,hy-10,22,21,'#4c2322');
+  rect(hx-10,hy-8,20,18,'#c47747');rect(hx-9,hy-8,18,13,'#ffc385');
+  for(let i=-6;i<9;i+=5)rect(hx+i,hy+1,1,6,'#b55a39');
+  rect(hx-8,hy-11,15,5,'#ffd599');
+  p.save();
+  disk(x,y,rx,ry,'#d5fbff72');p.clip();
+  for(let i=-2;i<=2;i+=.29){
+   seg(x-rx,y+ry*(i-1),x+rx,y+ry*(i+1),'#f8fcff',1.5);
+   seg(x-rx,y+ry*(i+1),x+rx,y+ry*(i-1),'#ebfdff',1.5);
+  }
+  p.restore();
+  ring(x,y,rx,'#48222b',7,ry);ring(x,y,rx,'#ff5b2b',4,ry);
+  ring(x,y,rx-1,'#ffda8c',1,ry-1,Math.PI,2*Math.PI);
+ }
+
+ function hazard(a){
+  const q=clamp(1-a.eta/lead,0,1);
+  const gone=clamp(-a.eta/.33,0,1),isNet=a.kind==='net';
+  const approach=q*q*(3-2*q);
+  let x,y,s;
+  if(isNet){
+   const sweep=clamp((q-.34)/.66,0,1);
+   x=a.x+((a.side>0?-55:535)-a.x)*(1-sweep)**2;
+   y=a.y+(247-a.y)*(1-sweep)**2+gone*gone*156;
+   s=.5+.5*sweep;
+  }else{
+   const sx=240-a.side*116;
+   const wobble=a.kind==='bug'?Math.sin(g.time*9+a.phase)*28:Math.sin(q*Math.PI)*-38;
+   x=sx+(a.x-sx)*approach+gone*gone*a.side*126;
+   y=180+(a.y-180)*approach+wobble*(1-q)+gone*gone*88;
+   s=.29+.71*q*q+gone*.54;
+  }
+  p.save();
+  p.globalAlpha=1-gone;
+  if(isNet)net(a,s,x,y);
+  else if(a.kind==='bird')bird(a,s,x,y);
+  else insect(a,s,x,y);
+  p.restore();
+ }
+ function cue(a){
+  if(a.done)return;
+  const q=clamp(a.eta/lead,0,1);
+  const unsafe=Math.hypot((ship.x-a.x)/a.rx,(ship.y-a.y)/a.ry)<=1;
+  const col=unsafe?'#ff3144':'#ffa637';
+  disk(a.x,a.y,a.rx,col+(unsafe?'48':'22'),a.ry);
+  ring(a.x,a.y,a.rx,'#491c3ec0',2.7,a.ry);
+  ring(a.x,a.y,a.rx,col,1.4,a.ry);
+  ring(a.x,a.y,a.rx+3,white,2,a.ry+3,-Math.PI/2,-Math.PI/2+tau*q);
+  if(unsafe&&q>.28)text(a.kind==='net'?'捕蟲網！':'！',a.x,Math.max(34,a.y-a.ry-10),10,'#ffe46f');
+ }
+
+ g.draw=()=>{
+  drawValley(elapsed,ship.x,ship.y);
+  if(g.time<intro){launch();return}
+  for(let i=0;i<25;i++){
+   const a=i*2.4,z=(i*.36+elapsed*(.9+rank*.53))%1;
+   const r=95+z*188,dx=Math.cos(a),dy=Math.sin(a)*.59;
+   seg(240+dx*r,150+dy*r,240+dx*(r+z*15),150+dy*(r+z*15),'#ffffff90',1);
+  }
+  for(let i=obstacles.length-1;i>=0;i--)hazard(obstacles[i]);
+  for(const a of obstacles)cue(a);
+  for(let i=trail.length-1;i>0;i--){
+   const a=trail[i],b=trail[i-1];
+   for(const j of [-1,1]){
+    const x=a.x+20*j,y=a.y+6+i*3+a.roll*20*j;
+    const xx=b.x+20*j,yy=b.y+3+i*3+b.roll*20*j;
+    seg(x,y,xx,yy,'#4cd4ff91',5-.36*i);seg(x,y,xx,yy,'#ffffffcb',2.5-.18*i);
+   }
+  }
+  p.save();
+  if(inv>0&&Math.sin(g.time*29)>0)p.globalAlpha=.42;
+  paper(ship.x,ship.y,roll,1,pitch);
+  p.restore();
+  if(inv>0)ring(ship.x,ship.y,29,white,1,18);
+  status(g,boss?'BOSS   逃離捕手':'飛行距離  '+Math.floor(elapsed/duration*100)+'%',cyan);
+  bar(142,20,196,3,elapsed/duration,boss?gold:green);
+  rect(0,249,480,21,'#080521eb');
+  text('連續閃避  × '+combo,10,259,10,gold,'left');
+  text(boss?'甩開捕蟲網':'避開標記範圍',240,259,9,white);
+  text('剩餘 '+Math.max(0,Math.ceil(duration-elapsed))+' 秒',470,259,10,cyan,'right');
  };
  return g;
 }
