@@ -94,9 +94,9 @@ function status(g,title,col){
  bar(29,9,77,7,g.hp/g.maxHP,g.hp<=g.maxHP*.25?red:col);
  text(title,240,12,10);text(String(Math.round(g.score)).padStart(7,'0'),470,12,12,gold,'right');
 }
-function ability(g,name){
+function ability(g,name,dash='衝刺'){
  rect(0,249,480,21,'#080521ec');
- text(g.dashTime>0?'SHIFT  '+g.dashTime.toFixed(1)+'s':'SHIFT  衝刺',10,259,9,g.dashTime>0?'#aba6cf':cyan,'left');
+ text(g.dashTime>0?'SHIFT  '+g.dashTime.toFixed(1)+'s':'SHIFT  '+dash,10,259,9,g.dashTime>0?'#aba6cf':cyan,'left');
  text('E  '+name,324,259,9,g.energy>=100?gold:white,'right');
  bar(331,256,100,6,g.energy/100,g.energy>=100?gold:'#b061ff');
  text(g.energy>=100?'MAX':Math.floor(g.energy)+'%',469,259,10,g.energy>=100?gold:white,'right');

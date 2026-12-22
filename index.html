@@ -14,14 +14,13 @@
 <h1 aria-label="PIXEL RUSH"><canvas width="246" height="42" id="brand"></canvas></h1>
 <h2 class="select">SELECT GAME</h2>
 <section aria-label="選擇遊戲" id="games"></section>
-<div id="modes" role="group" aria-label="難度"><strong>難度</strong></div>
 </main>
 <main id="arena" hidden>
 <div class="bar"><button class="tool" data-do="leave" aria-label="離開關卡">↩</button>
 <b id="stage"></b><nav><button class="tool audio" data-do="sound"></button><button class="tool" data-do="pause" aria-label="暫停">Ⅱ</button></nav></div>
 <div id="screen"><canvas width="960" height="540" tabindex="0" id="game"></canvas></div>
 <div id="controls"></div>
-<div id="touch"><button data-code="ShiftLeft">衝刺</button><button data-code="Space">連打</button><button data-code="KeyE">絕招</button></div>
+<div id="touch"><button data-code="ShiftLeft">衝刺</button><button data-code="Space">連打</button><button data-code="KeyE">絕招</button><div id="letters"></div></div>
 </main>
 <main id="trail" data-skin="3" hidden>
 <div class="bar"><button class="tool" data-do="home" aria-label="回主畫面">↩</button>
@@ -35,6 +34,7 @@
 <dialog id="modal" aria-labelledby="heading"></dialog>
 <script src="rush/art.js"></script>
 <script src="rush/scenery.js"></script>
+<script src="rush/flyers.js"></script>
 <script src="rush/flight.js"></script>
 <script src="rush/spin.js"></script>
 <script src="rush/swarm.js"></script>
