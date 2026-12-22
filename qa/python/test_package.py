@@ -19,7 +19,7 @@ class PackageTest(unittest.TestCase):
             self.assertTrue((ROOT / script).read_text(encoding="utf-8") in self.page, script)
 
     def test_art(self):
-        for name in ("valley", "rooms", "night", "cover", "action"):
+        for name in ("valley", "rooms", "night", "cover", "action", "climb"):
             asset = (ROOT / "rush" / (name + ".png")).read_bytes()
             self.assertTrue(base64.b64encode(asset).decode() in self.page, name)
 

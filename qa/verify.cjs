@@ -2,6 +2,7 @@
 // Game simulation + in-memory integration tests for the actual offline page controller.
 const assert=require('assert'), fs=require('fs'),vm=require('vm');
 require('../rush/test.js');
+require('./climb.cjs');
 const noop=()=>{};
 const ctx=new Proxy({},{get:(o,k)=>o[k]||(()=>ctx)});
 function element(){
@@ -14,7 +15,7 @@ const dom={hidden:false,createElement:element,addEventListener:noop,querySelecto
 const sandbox={document:dom,performance:{now:()=>0},requestAnimationFrame:noop,window:{addEventListener:noop,scrollTo:noop},
  localStorage:{getItem:()=>null,setItem:noop},assert};
 const scripts=Array.from(fs.readFileSync('PIXEL RUSH.html','utf8').matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]);
-assert.equal(scripts.length,6);
+assert.equal(scripts.length,16);
 vm.createContext(sandbox);
 for(let s of scripts)vm.runInContext(s,sandbox);
 vm.runInContext(`

@@ -30,7 +30,7 @@ function logo(){
  }
 }
 logo();
-const titles=['極速紙翼','陀螺對決','蟲潮突圍'],subs=['SKY BREAKER','SPIN CLASH','SWARM ZERO'];
+const titles=['極速紙翼','陀螺對決','蟲潮突圍','十境山徑'],subs=['SKY BREAKER','SPIN CLASH','SWARM ZERO','TEN TRAILS'];
 const modes=['休閒','標準','極限'];
 const moves=[
  [['移動滑鼠','上下左右控制飛行，無需點擊'],['警示圈','倒數結束前，飛出危險範圍'],['擦身而過','貼近邊緣閃過可獲得額外分數']],
@@ -53,7 +53,7 @@ function save(){
   localStorage.setItem(saveKey,JSON.stringify({diff,mute,records}));persistent=true;
  }catch{persistent=false}
 }
-const home=$('#home'),arena=$('#arena'),modal=$('#modal'),input={keys:new Set(),aim:{x:400,y:132},fire:false,stick:null,auto:false};
+const home=$('#home'),arena=$('#arena'),trail=$('#trail'),modal=$('#modal'),input={keys:new Set(),aim:{x:400,y:132},fire:false,stick:null,auto:false};
 let scene='home',game=null,last=0,count=0,accum=0,endTime=0,outcome,origin=0,touches=new Map();
 const num=n=>('0'+n).slice(-2),bossName=()=>bosses[id][Math.floor((level-1)/5)];
 const row=(a,b)=>'<div class="row"><b>'+a+'</b><span>'+b+'</span></div>';
@@ -66,6 +66,7 @@ $('#games').innerHTML=titles.map((t,i)=>`<button class="cart" data-skin="${i}" d
  </span></span></button>`).join('');
 $('#modes').insertAdjacentHTML('beforeend',modes.map((m,i)=>`<button data-i="${i}" data-do="diff"><span class="signal" style="--sig:${[green,gold,red][i]}">${[0,1,2].map(j=>'<i class="'+(i>=j?'on':'')+'"></i>').join('')}</span>${m}</button>`).join(''));
 function sync(){
+ Climb.mute(mute);
  document.querySelectorAll('.audio').forEach(b=>{b.innerHTML=icon(mute?'mute':'sound');b.title=mute?'開啟音效':'關閉音效';b.setAttribute('aria-label',b.title)});
  document.querySelectorAll('[data-do=diff]').forEach((b,i)=>b.setAttribute('aria-pressed',i===diff));
 }
@@ -83,7 +84,7 @@ function panel(kicker,title,body,exit='home',skin=id){
  modal.scrollTop=0;modal.querySelector('.actions button').focus({preventScroll:true});
 }
 function lobby(){
- modal.close();arena.hidden=true;home.hidden=false;game=null;scene='home';resetInput();window.scrollTo(0,origin);
+ Climb.close();modal.close();arena.hidden=trail.hidden=true;home.hidden=false;game=null;scene='home';resetInput();window.scrollTo(0,origin);
 }
 let runScore=0,advanceIn=0;
 function goalText(){
@@ -99,6 +100,16 @@ function select(){
  `<div class="route">${route}</div><p><b>連闖 20 關　每 5 關挑戰 BOSS</b><br>${goalText()}</p>
  <div id="commands">${moves[id].map(v=>row(...v)).join('')}</div>
  <div class="actions">${action('start',icon('play')+'從第 1 關開始')}</div>`);
+}
+// 十境山徑有自己的畫面、按鍵和紀錄，不使用難度與二十關流程。
+function selectTrail(){
+ scene='select';resetInput();
+ panel(subs[3],titles[3],`<p><b>十個關卡，可任選</b><br>跳過機關、爬上爬下，抵達旗子就過關。<br>失敗退回該層起點，過關時間決定金、銀、銅牌。</p>
+ <div id="commands">${row('A / D','左右移動')+row('W / S','上下樓梯')+row('空白鍵','短按小跳、長按大跳，過關後進下一關')+row('R','烈焰衝擊波，第 6 關起可用')+row('ESC','重新開始本關')}</div>
+ <div class="actions">${action('start',icon('play')+'開始遊戲')}</div>`);
+}
+function startTrail(){
+ modal.close();home.hidden=true;trail.hidden=false;scene='trail';window.scrollTo(0,0);Climb.open();
 }
 function start(){
  modal.close();home.hidden=true;arena.hidden=false;arena.dataset.skin=id;window.scrollTo(0,0);
@@ -152,16 +163,17 @@ function advance(){
  level++;start();
 }
 const commands={
- home:lobby,start,next:advance,restart(){runScore=0;level=1;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
- diff(i){diff=i;sync();save()},sound(){mute=!mute;sync();save();if(scene==='play')canvas.focus()},
- select(i){id=i;select()},
- help(){panel('HOW TO PLAY','操作說明','<p>從第 1 關自動接續至第 20 關。<br>每 5 關一次 BOSS 戰。</p>'+row('極速紙翼','移動滑鼠躲避，沒有攻擊鍵')+row('陀螺對決','按住蓄力，碰撞時連打')+row('蟲潮突圍','WASD 移動，滑鼠瞄準連射')+row('Shift / E','陀螺與射擊的衝刺和絕招')+row('Esc / P','暫停或繼續')+'<p>射擊死亡後從第 1 關重來。<br>飛行與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
+ home:lobby,start(){id===3?startTrail():start()},next:advance,restart(){runScore=0;level=1;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
+ diff(i){diff=i;sync();save()},sound(){mute=!mute;sync();save();if(scene==='play')canvas.focus();if(scene==='trail')Climb.focus()},
+ select(i){id=i;i===3?selectTrail():select()},
+ help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>十境山徑共 10 關，可任選。</p>'+row('極速紙翼','移動滑鼠躲避，沒有攻擊鍵')+row('陀螺對決','按住蓄力，碰撞時連打')+row('蟲潮突圍','WASD 移動，滑鼠瞄準連射')+row('十境山徑','WASD 移動與爬梯，空白鍵跳，R 絕招')+row('Shift / E','陀螺與射擊的衝刺和絕招')+row('Esc / P','暫停或繼續（十境山徑的 Esc 是重來）')+'<p>射擊死亡後從第 1 關重來。<br>飛行與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
  scores(){
   const rows=titles.map((name,i)=>{
+   if(i===3)return row(name,Climb.summary());
    let scores=Array.from({length:20},(_,l)=>record(i,l+1)).filter(Boolean);
    return row(name,scores.length+' / 20 關　'+scores.reduce((s,v)=>s+v.score,0).toLocaleString()+' 分');
   }).join('');
-  panel('HIGH SCORES  /  '+modes[diff],'個人戰績',rows+'<p>不同難度分開計分，累計每關的最高通關分數。<br>'+(persistent?'紀錄保存在目前的瀏覽器。':'目前無法儲存進度。')+'</p><div class="actions">'+action('home','返回')+'</div>','home',0);
+  panel('HIGH SCORES  /  '+modes[diff],'個人戰績',rows+'<p>不同難度分開計分，累計每關的最高通關分數。十境山徑不分難度，記錄最佳時間。<br>'+(persistent?'紀錄保存在目前的瀏覽器。':'目前無法儲存進度。')+'</p><div class="actions">'+action('home','返回')+'</div>','home',0);
  }
 };
 document.addEventListener('click',e=>{
