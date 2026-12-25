@@ -30,27 +30,28 @@ function logo(){
  }
 }
 logo();
-const titles=['極速紙翼','陀螺對決','蟲潮突圍','十境山徑'],subs=['SKY BREAKER','SPIN CLASH','SWARM ZERO','TEN TRAILS'];
-const modes=['休閒','標準','極限'];
+const titles=['紙飛機','陀螺對決','打小強','十境山徑'],subs=['PAPER PLANE','SPIN CLASH','ROACH SMASH','TEN TRAILS'];
 const moves=[
- [['移動滑鼠','上下左右控制飛行，無需點擊'],['警示圈','倒數結束前，飛出危險範圍'],['擦身而過','貼近邊緣閃過可獲得額外分數']],
- [['按住再放開','滑鼠左鍵或空白鍵，金區發射'],['WASD / Shift','控制陀螺方向／鎖定衝撞'],['碰撞時連打','左鍵或空白鍵，超過目標可重擊'],['E','雷霆裂擊，強制破甲加傷']],
- [['WASD','移動，撿取空投武器（只限本關）'],['滑鼠左鍵','瞄準，按住持續射擊'],['空白鍵','按住自動瞄準最近的小強'],['Shift','無敵翻滾'],['E','天殘腳，跳起重踩震碎周圍蟲群'],['紅光','蟲王蓄力震擊，快離開紅圈']]
+ [['移動滑鼠','上下左右控制飛行，無需點擊'],['飛行物','從前方迎面飛來，提早移開'],['三次機會','被撞到 3 次就失敗'],['擦身而過','貼近閃過可獲得額外分數']],
+ [['按住再放開','滑鼠左鍵或空白鍵，金區發射'],['WASD / Shift','控制陀螺方向／鎖定衝撞'],['碰撞時','依序按出畫面上的 3 個英文字母'],['評價','1 秒內 PERFECT，2 秒內 GOOD，3 秒內 NICE'],['E','雷霆裂擊，下次碰撞破甲加傷']],
+ [['WASD','移動，撿取空投武器（只限本關）'],['滑鼠左鍵','瞄準，按住持續射擊'],['空白鍵','按住自動瞄準最近的小強'],['Shift','閃身步，短暫無敵'],['E','天殘腳，集滿氣後跳起重踩'],['紅光','蟲王蓄力震擊，快離開紅圈']]
 ];
 const bosses=[['草地捕手','交叉雙網','疾風網陣','天羅地網'],['鐵壁','雷震','燼火','破界者'],['暗巢母后','酸蝕女王','深淵蟲后','終焉蟲皇']];
-const tips=['移動滑鼠控制方向　 避開小鳥、飛蟲和捕蟲網','按住左鍵或空白鍵，放開發射　 WASD 走位　 SHIFT 鎖定衝撞　 E 雷霆裂擊','WASD 移動　 左鍵連射　 SHIFT 翻滾　 E 天殘腳'];
-let id=0,level=1,diff=1,mute=false,records={},persistent=true;
+const tips=['移動滑鼠控制方向　 避開迎面飛來的東西　 被撞 3 次失敗','按住左鍵或空白鍵，放開發射　 WASD 走位　 SHIFT 鎖定衝撞　 E 雷霆裂擊　 碰撞時按出英文字母','WASD 移動　 左鍵連射　 SHIFT 閃身步　 E 天殘腳'];
+// 首頁不再選難度，全部使用原本的「標準」；紀錄沿用標準難度的編號。
+const diff=1;
+let id=0,level=1,mute=false,records={},persistent=true;
 const saveKey='pixel-rush-survival-v2';
 try{
  const data=JSON.parse(localStorage.getItem(saveKey));
- if(data){records=data.records||{};mute=!!data.mute;if([0,1,2].includes(data.diff))diff=data.diff}
+ if(data){records=data.records||{};mute=!!data.mute}
 }catch{persistent=false}
-const record=(i=id,l=level,d=diff)=>records[[d,i,l]];
+const record=(i=id,l=level)=>records[[diff,i,l]];
 function save(){
  try{
   const other=JSON.parse(localStorage.getItem(saveKey))?.records||{};
   for(let k in other)if(!records[k]||other[k].score>records[k].score)records[k]=other[k];
-  localStorage.setItem(saveKey,JSON.stringify({diff,mute,records}));persistent=true;
+  localStorage.setItem(saveKey,JSON.stringify({mute,records}));persistent=true;
  }catch{persistent=false}
 }
 const home=$('#home'),arena=$('#arena'),trail=$('#trail'),modal=$('#modal'),input={keys:new Set(),aim:{x:400,y:132},fire:false,stick:null,auto:false};
@@ -64,11 +65,9 @@ $('#games').innerHTML=titles.map((t,i)=>`<button class="cart" data-skin="${i}" d
  <span class="gameName">${t}</span><span class="english">${subs[i]}</span>
  <span class="go">${icon('play')}開始遊戲</span>
  </span></span></button>`).join('');
-$('#modes').insertAdjacentHTML('beforeend',modes.map((m,i)=>`<button data-i="${i}" data-do="diff"><span class="signal" style="--sig:${[green,gold,red][i]}">${[0,1,2].map(j=>'<i class="'+(i>=j?'on':'')+'"></i>').join('')}</span>${m}</button>`).join(''));
 function sync(){
  Climb.mute(mute);
  document.querySelectorAll('.audio').forEach(b=>{b.innerHTML=icon(mute?'mute':'sound');b.title=mute?'開啟音效':'關閉音效';b.setAttribute('aria-label',b.title)});
- document.querySelectorAll('[data-do=diff]').forEach((b,i)=>b.setAttribute('aria-pressed',i===diff));
 }
 sync();
 function unlock(){
@@ -88,15 +87,15 @@ function lobby(){
 }
 let runScore=0,advanceIn=0;
 function goalText(){
- if(id===0)return level%5?'閃避鳥群、飛蟲和捕蟲網，安全飛到終點。':'在捕手的追擊下撐到終點，只能閃避。';
- if(id===1)return level%5?'碰撞才開啟連打，先耗盡對方體力就獲勝。':'連打破甲，留意狂暴反擊。'+(level>=10?'衝刺能穿過震波。':'');
+ if(id===0)return level%5?'閃避迎面飛來的東西，飛行 1 分鐘抵達終點。':'躲開捕手的網子，飛行 1 分鐘抵達終點。';
+ if(id===1)return level%5?'碰撞時按出 3 個英文字母攻擊，先耗盡對方體力就獲勝。':'按對字母擊破護甲，留意狂暴反擊。'+(level>=10?'衝刺能穿過震波。':'');
  return (level%5?'第 '+(59+level)+' 秒出現最後一波，消滅所有小強。':'撐過 60 秒，再擊倒蟲王。')+'<br>死亡後從第 1 關重來。';
 }
 function select(){
  scene='select';level=1;runScore=0;arena.hidden=true;home.hidden=false;game=null;resetInput();
  const zones=id===2?roomNames:bosses[id];
  const route=zones.map((name,i)=>'<div><small>'+num(i*5+1)+' – '+num(i*5+5)+'</small>'+name+'</div>').join('');
- panel(subs[id]+'　/　'+modes[diff],titles[id],
+ panel(subs[id],titles[id],
  `<div class="route">${route}</div><p><b>連闖 20 關　每 5 關挑戰 BOSS</b><br>${goalText()}</p>
  <div id="commands">${moves[id].map(v=>row(...v)).join('')}</div>
  <div class="actions">${action('start',icon('play')+'從第 1 關開始')}</div>`);
@@ -113,11 +112,12 @@ function startTrail(){
 }
 function start(){
  modal.close();home.hidden=true;arena.hidden=false;arena.dataset.skin=id;window.scrollTo(0,0);
- const label=id===2?roomNames[Math.floor((level-1)/5)]:level%5?modes[diff]:bossName();
+ const label=id===2?roomNames[Math.floor((level-1)/5)]:level%5?'':bossName();
  $('#stage').textContent=titles[id]+'　'+num(level)+' / 20　'+label+(level%5?'':' • BOSS');
  $('#controls').textContent=tips[id];
  $('#touch').hidden=id===0;
- $('#touch [data-code="Space"]').textContent=id===1?'發射 / 連打':'射擊';
+ $('#touch [data-code="ShiftLeft"]').textContent=id===1?'衝撞':'閃身步';
+ $('#touch [data-code="Space"]').textContent=id===1?'發射':'射擊';
  input.aim=id===0?{x:240,y:165}:{x:400,y:132};
  game=[flight,spin,swarm][id](level,diff);beat=beatNo=0;fx=[];alerts=[];shake=flash=0;outcome=null;
  resume(id===1||(id===0&&level===1)?0:1.95);
@@ -143,8 +143,8 @@ function finish(){
  if(next){scene='advance';advanceIn=2.8}
  const restart=won||id===2;
  let message=won?'已全破 20 關':[
-  '在倒數結束前離開警示圈。',
-  '指針進入金色區域時放開，碰撞時再連打。',
+  '飛行物還遠的時候就先移開。',
+  '指針進入金色區域時放開，碰撞時按出畫面上的字母。',
   '生存挑戰結束。下次從第 1 關重新開始。'
  ][id];
  if(next){
@@ -153,7 +153,7 @@ function finish(){
   message='即將進入第 '+(level+1)+' 關　'+nextName+'<div class="timer"><i id="progress"></i></div>';
  }
  panel(won?(next?'STAGE CLEAR':'ALL CLEAR'):'GAME OVER',won?(next?'關卡完成':'全破！'):'挑戰失敗',
- `<p>${titles[id]} ・ ${modes[diff]} ・ 第 ${level} 關</p>
+ `<p>${titles[id]} ・ 第 ${level} 關</p>
  <div class="score">${won?grade+'　':''}${score.toLocaleString()} <small>PTS</small></div>
  <p>${info}　累計通關分數 ${runScore.toLocaleString()}</p><div class="note">${message}</div>
  <div class="actions">${next?action('next','立即進入下一關'):action(restart?'restart':'start',restart?'從第 1 關重新開始':'重試本關')}${action('home','回主畫面',true)}</div>`,'home');
@@ -164,16 +164,16 @@ function advance(){
 }
 const commands={
  home:lobby,start(){id===3?startTrail():start()},next:advance,restart(){runScore=0;level=1;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
- diff(i){diff=i;sync();save()},sound(){mute=!mute;sync();save();if(scene==='play')canvas.focus();if(scene==='trail')Climb.focus()},
+ sound(){mute=!mute;sync();save();if(scene==='play')canvas.focus();if(scene==='trail')Climb.focus()},
  select(i){id=i;i===3?selectTrail():select()},
- help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>十境山徑共 10 關，可任選。</p>'+row('極速紙翼','移動滑鼠躲避，沒有攻擊鍵')+row('陀螺對決','按住蓄力，碰撞時連打')+row('蟲潮突圍','WASD 移動，滑鼠瞄準連射')+row('十境山徑','WASD 移動與爬梯，空白鍵跳，R 絕招')+row('Shift / E','陀螺與射擊的衝刺和絕招')+row('Esc / P','暫停或繼續（十境山徑的 Esc 是重來）')+'<p>射擊死亡後從第 1 關重來。<br>飛行與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
+ help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>十境山徑共 10 關，可任選。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('十境山徑','WASD 移動與爬梯，空白鍵跳，R 絕招')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（十境山徑的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
  scores(){
   const rows=titles.map((name,i)=>{
    if(i===3)return row(name,Climb.summary());
    let scores=Array.from({length:20},(_,l)=>record(i,l+1)).filter(Boolean);
    return row(name,scores.length+' / 20 關　'+scores.reduce((s,v)=>s+v.score,0).toLocaleString()+' 分');
   }).join('');
-  panel('HIGH SCORES  /  '+modes[diff],'個人戰績',rows+'<p>不同難度分開計分，累計每關的最高通關分數。十境山徑不分難度，記錄最佳時間。<br>'+(persistent?'紀錄保存在目前的瀏覽器。':'目前無法儲存進度。')+'</p><div class="actions">'+action('home','返回')+'</div>','home',0);
+  panel('HIGH SCORES','個人戰績',rows+'<p>累計每關的最高通關分數。十境山徑記錄最佳時間。<br>'+(persistent?'紀錄保存在目前的瀏覽器。':'目前無法儲存進度。')+'</p><div class="actions">'+action('home','返回')+'</div>','home',0);
  }
 };
 document.addEventListener('click',e=>{
@@ -198,7 +198,9 @@ window.addEventListener('keydown',e=>{
  }
  if(e.code==='Space'&&scene!=='play'&&e.repeat){e.preventDefault();return}
  if(id===0||scene!=='play'||e.altKey||e.ctrlKey||e.metaKey)return;
- if(!/^(Arrow(Up|Right|Down|Left)|Space|Key[WASDE]|Shift(Left|Right))$/.test(e.code))return;
+ // 陀螺碰撞時整個字母區都是答案鍵；P 保留給暫停。
+ const typing=id===1&&game.mode()==='clash'&&/^Key[A-Z]$/.test(e.code);
+ if(!typing&&!/^(Arrow(Up|Right|Down|Left)|Space|Key[WASDE]|Shift(Left|Right))$/.test(e.code))return;
  e.preventDefault();if(!e.repeat)down(keyName(e.code));
 });
 window.addEventListener('keyup',e=>up(keyName(e.code)));
@@ -228,6 +230,19 @@ document.querySelectorAll('#touch button').forEach(b=>{
  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(b.dataset.code)};
  b.onpointercancel=b.onpointerup=b.onlostpointercapture=()=>up(b.dataset.code);
 });
+// 觸控裝置在陀螺碰撞時，用四個字母按鈕代替鍵盤。
+let shownLetters='';
+function letters(){
+ const typing=id===1&&game.mode()==='clash',choices=typing?game.read().choices:[];
+ $('#touch').dataset.mode=typing?'type':'';
+ if(choices.join('')===shownLetters)return;
+ shownLetters=choices.join('');
+ $('#letters').innerHTML=choices.map(c=>`<button data-letter="${c}">${c}</button>`).join('');
+}
+$('#letters').addEventListener('pointerdown',e=>{
+ const c=e.target.dataset.letter;if(!c)return;
+ e.preventDefault();down('Key'+c);up('Key'+c);
+});
 function frame(t){
  if(scene==='advance'){
   if(!document.hidden)advanceIn-=Math.min(.1,Math.max(0,(t-last)/1000));
@@ -247,7 +262,7 @@ function frame(t){
     if(outcome){endTime=.54;hit(240,133,outcome.won?gold:red,1.4)}
    }
   }
-  paint(game,count);
+  paint(game,count);letters();
  }
  requestAnimationFrame(frame);
 }
