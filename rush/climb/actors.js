@@ -939,10 +939,12 @@ const Actors = (() => {
       if (c.globalAlpha > 0 && c.globalAlpha < 1) put(c, tint(im), x - s.facing * k * 24, y, flip);
       c.globalAlpha = 1;
     }
+    const behind = lag(s) > .5; // 甩到身後時由身體遮住握把
+    if (behind) weapon(c, s, x, y);
     // 圖的左右留白都是 10，翻轉後仍對齊碰撞範圍。
     put(c, im, x, y, flip);
     c.globalAlpha = 1;
-    weapon(c, s, x, y);
+    if (!behind) weapon(c, s, x, y);
   }
 
   function fireball(c, { x, y }, t) {
@@ -983,10 +985,19 @@ const Actors = (() => {
     c.drawImage(im, -im.pad - 2, -im.pad - (type === "arrow" ? 5 : 10));
     c.restore();
   }
+  // 衝刺的慣性：武器甩到身後的程度，0 為平常拿法，1 為完全拖在後方；衝刺結束後慢慢擺回。
+  function lag(s) {
+    if (s.attack || s.dashWait <= 0) return 0;
+    const { DASH_WAIT: all, DASH_TIME: time } = Core, p = s.dash > 0 ? min(1, (all - s.dashWait) / .04) : max(0, 1 - (all - time - s.dashWait) / .16);
+    return p * p * (3 - 2 * p);
+  }
   function weapon(c, s, x, y) {
     if (!s.weapon || s.ladder >= 0) return;
     const { facing: dir, attack } = s, hx = x + 14 + dir * 9, hy = y + 29;
-    if (!attack) return hold(c, s.weapon, hx, hy, s.weapon === "bow" ? 0 : -1, dir);
+    if (!attack) {
+      const back = lag(s), bow = s.weapon === "bow";
+      return hold(c, s.weapon, hx - dir * back * (bow ? 26 : 16), hy - back * 2, bow ? -back * .7 : -1 - back * 1.9, dir);
+    }
     const w = Core.WEAPONS[attack.type], k = attack.t;
     if (attack.type === "bow") {
       hold(c, "bow", hx + dir * 4, hy - 4, 0, dir);
@@ -1015,6 +1026,43 @@ const Actors = (() => {
     rect(c, "#1b183277", o.x - 16, o.y - 1, 32, 3);
     hold(c, o.type, o.x - (o.type === "bow" ? 8 : 16), y + (o.type === "bow" ? 0 : 14), o.type === "bow" ? 0 : -.75, 1);
     rect(c, ink, o.x - 10, y - 46, 20, 18); rect(c, "#fff4bc", o.x - 8, y - 44, 16, 14); rect(c, ink, o.x + 1, y - 42, 3, 10); rect(c, ink, o.x - 4, y - 35, 5, 3);
+  }
+
+  // ---------- 技能寶物：懸在終點上方，過關頁也用同一個圖示 ----------
+  const RELICS = {
+    dash: g => { // 疾風之靴
+      const wing = ["#ffffff", "#c8f4ff", "#7fd0f0"];
+      for (const [i, [x, y, w]] of [[0, 3, 9], [1, 6, 8], [3, 9, 6]].entries()) { g.rect(wing[1], x, y, w, 3); g.rect(wing[0], x, y, w, 1); g.rect(wing[2], x + 1, y + 2, w - 1, 1); if (i < 2) g.set(wing[0], x - 1, y); }
+      g.edge();
+      g.block(R.red, 8, 3, 8, 11); g.block(R.red, 8, 11, 13, 6); g.rect(R.red[0], 17, 11, 3, 1);
+      g.rect(gold, 7, 2, 10, 3); g.rect(light, 7, 2, 10, 1); g.rect(gold, 10, 9, 6, 2); g.rect("#48d8e8", 12, 9, 2, 2);
+      g.rect("#8a5428", 7, 17, 15, 2); g.rect("#e0a850", 7, 17, 15, 1);
+    },
+    double: g => { // 雲之羽翼
+      for (const m of [0, 1]) {
+        const X = (x, w) => m ? 22 - x - w : x;
+        for (const [x, y, w] of [[0, 2, 9], [0, 5, 9], [1, 8, 8], [2, 11, 7], [4, 14, 5]]) { g.rect("#d8f0ff", X(x, w), y, w, 3); g.rect("#ffffff", X(x, w), y, w, 1); g.rect("#8fb8ec", X(x, w), y + 2, w, 1); }
+        g.rect("#ffffff", X(1, 3), 0, 3, 2);
+      }
+      g.edge();
+      g.oval(R.cyan, 11, 9, 4, 5.5); g.rect("#ffffff", 9, 6, 2, 2);
+      g.rect(gold, 8, 3, 6, 2); g.rect(light, 8, 3, 6, 1); g.rect(gold, 9, 14, 4, 2);
+    }
+  };
+  // size 是放大倍數，座標為中心。
+  function relic(c, kind, x, y, size, t) {
+    const im = bake("relic" + kind, 22, 19, 1, RELICS[kind]);
+    glow(c, kind === "dash" ? "#ffb060" : "#8fe0ff", x, y, 46 * size, 42 * size, .75 + .15 * sin(t * 4));
+    for (let i = 0; i < 8; i++) { // 環繞的星光
+      const a = t * 1.4 + i * TAU / 8, z = i % 2 ? 2 : 4;
+      c.globalAlpha = .55 + .45 * sin(t * 5 + i * 2);
+      rect(c, i % 2 ? "#ffffff" : gold, even(x + cos(a) * 34 * size - z / 2), even(y + sin(a) * 25 * size - z / 2), z, z);
+    }
+    c.globalAlpha = 1;
+    c.save();
+    c.imageSmoothingEnabled = false;
+    c.drawImage(im, round(x - im.width * size / 2), round(y - im.height * size / 2), im.width * size, im.height * size);
+    c.restore();
   }
 
   // 裂牆：頂到上層樓板，裂縫發亮。
@@ -1057,11 +1105,13 @@ const Actors = (() => {
     level.pickups.forEach((o, i) => { if (!s.taken[i]) pickup(ctx, o, now); });
     enemies(ctx, s, skin, level);
     flag(ctx, level.flag, now);
+    // 寶物懸在旗桿上方，過關時就由玩家取得。
+    if (level.grants && !s.won) relic(ctx, level.grants, level.flag.x + 3, level.flag.y - 32 + 2 * round(sin(now * 2.4) * 2), 1, now);
     if (Core.locked(s, level)) lock(ctx, level.flag, now);
     player(ctx, s);
     s.arrows.forEach(a => hold(ctx, "arrow", a.x - a.dir * 14, a.y, Math.atan(a.slope), a.dir));
     ctx.restore();
   }
 
-  return { draw };
+  return { draw, relic };
 })();

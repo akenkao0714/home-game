@@ -13,6 +13,10 @@ const Climb = (() => {
   const GAME_KEYS = new Set(["KeyA", "KeyD", "KeyW", "KeyS", "Space", "KeyJ", "KeyK", "KeyL", "Escape"]);
   // 正式發布時改為 true：過關才解鎖下一關。
   const LOCKED = false;
+  const SKILLS = {
+    dash: { item: "疾風之靴", name: "衝刺", how: "按 K 往前衝，能越過更寬的缺口" },
+    double: { item: "雲之羽翼", name: "二段跳", how: "在空中再按一次空白鍵，能翻過高牆" }
+  };
   const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略空白鍵，避免誤跳過過關畫面
 
   let save = { best: [], music: true };
@@ -343,10 +347,13 @@ const Climb = (() => {
     text(`${goal}　失敗 ${s.deaths} 次`, 480, 366, 14, "#bdb6da");
     rect(ctx, "#403958", 300, 380, 360, 2);
     text(`空白鍵 ${final ? "回到第 1 關" : "下一關"}　　ESC 再玩一次`, 480, 409, 18, "#fff5dc");
-    const learned = { dash: "獲得技能「衝刺」：按 K 使用", double: "獲得技能「二段跳」：空中再按空白鍵" }[level.grants];
+    const learned = SKILLS[level.grants];
     if (learned) {
-      panel(270, 462, 420, 44);
-      text(learned, 480, 491, 20, "#8ff3ea");
+      const pop = Math.min(1, Math.max(0, (now - wonAt - 350) / 300));
+      panel(250, 452, 460, 74);
+      if (pop > 0) Actors.relic(ctx, level.grants, 306, 489, 1.4 * (pop < 1 ? pop * 1.25 : 1), now / 1000);
+      text(`取得${learned.item}，學會「${learned.name}」！`, 372, 484, 20, "#8ff3ea", "left");
+      text(learned.how, 372, 510, 15, "#e6e0ff", "left");
     }
     if (final && done) text(`十五關總時間 ${formatTime(save.best.reduce((a, b) => a + b, 0))}`, 480, 470, 20, gold);
   }

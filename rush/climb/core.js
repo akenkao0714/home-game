@@ -458,7 +458,7 @@ const Core = (() => {
     return time <= level.medals[0] ? "gold" : time <= level.medals[1] ? "silver" : "bronze";
   }
 
-  return { STEP, W, H, WEAPONS, DASH_TIME, BALL, locked, reachable, fireballs, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
+  return { STEP, W, H, WEAPONS, DASH_TIME, DASH_WAIT, BALL, locked, reachable, fireballs, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
     enemyBox, boulderBoxes, jetPhase, dropBox, crumbleSolid };
 })();
 if (typeof module !== "undefined") module.exports = Core;
