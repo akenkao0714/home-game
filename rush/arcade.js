@@ -30,7 +30,7 @@ function logo(){
  }
 }
 logo();
-const titles=['紙飛機','陀螺對決','打小強','十境山徑'],subs=['PAPER PLANE','SPIN CLASH','ROACH SMASH','TEN TRAILS'];
+const titles=['紙飛機','陀螺對決','打小強','十五境山徑'],subs=['PAPER PLANE','SPIN CLASH','ROACH SMASH','FIFTEEN TRAILS'];
 const moves=[
  [['移動滑鼠','上下左右控制飛行，無需點擊'],['飛行物','從前方迎面飛來，提早移開'],['三次機會','被撞到 3 次就失敗'],['擦身而過','貼近閃過可獲得額外分數']],
  [['按住再放開','滑鼠左鍵或空白鍵，金區發射'],['WASD / Shift','控制陀螺方向／鎖定衝撞'],['碰撞時','依序按出畫面上的 3 個英文字母'],['評價','1 秒內 PERFECT，2 秒內 GOOD，3 秒內 NICE'],['E','雷霆裂擊，下次碰撞破甲加傷']],
@@ -100,11 +100,11 @@ function select(){
  <div id="commands">${moves[id].map(v=>row(...v)).join('')}</div>
  <div class="actions">${action('start',icon('play')+'從第 1 關開始')}</div>`);
 }
-// 十境山徑有自己的畫面、按鍵和紀錄，不使用難度與二十關流程。
+// 十五境山徑有自己的畫面、按鍵和紀錄，不使用難度與二十關流程。
 function selectTrail(){
  scene='select';resetInput();
- panel(subs[3],titles[3],`<p><b>十個關卡，可任選</b><br>跳過機關、爬上爬下，抵達旗子就過關。<br>失敗退回該層起點，過關時間決定金、銀、銅牌。</p>
- <div id="commands">${row('A / D','左右移動')+row('W / S','上下樓梯')+row('空白鍵','短按小跳、長按大跳，過關後進下一關')+row('R','烈焰衝擊波，第 6 關起可用')+row('ESC','重新開始本關')}</div>
+ panel(subs[3],titles[3],`<p><b>十五個關卡，可任選</b><br>跳過機關、爬上爬下，抵達旗子就過關。<br>失敗退回該層起點，過關時間決定金、銀、銅牌。</p>
+ <div id="commands">${row('A / D','左右移動')+row('W / S','上下樓梯')+row('空白鍵','短按小跳、長按大跳，過關後進下一關')+row('J','拾取武器與攻擊，第 3 關起')+row('L','切換武器')+row('K','衝刺，第 6 關起')+row('空中再按空白鍵','二段跳，第 11 關起')+row('ESC','重新開始本關')}</div>
  <div class="actions">${action('start',icon('play')+'開始遊戲')}</div>`);
 }
 function startTrail(){
@@ -166,14 +166,14 @@ const commands={
  home:lobby,start(){id===3?startTrail():start()},next:advance,restart(){runScore=0;level=1;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
  sound(){mute=!mute;sync();save();if(scene==='play')canvas.focus();if(scene==='trail')Climb.focus()},
  select(i){id=i;i===3?selectTrail():select()},
- help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>十境山徑共 10 關，可任選。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('十境山徑','WASD 移動與爬梯，空白鍵跳，R 絕招')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（十境山徑的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
+ help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>十五境山徑共 15 關，可任選。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('十五境山徑','WASD 移動與爬梯，空白鍵跳，J 攻擊，K 衝刺，L 換武器')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（十五境山徑的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
  scores(){
   const rows=titles.map((name,i)=>{
    if(i===3)return row(name,Climb.summary());
    let scores=Array.from({length:20},(_,l)=>record(i,l+1)).filter(Boolean);
    return row(name,scores.length+' / 20 關　'+scores.reduce((s,v)=>s+v.score,0).toLocaleString()+' 分');
   }).join('');
-  panel('HIGH SCORES','個人戰績',rows+'<p>累計每關的最高通關分數。十境山徑記錄最佳時間。<br>'+(persistent?'紀錄保存在目前的瀏覽器。':'目前無法儲存進度。')+'</p><div class="actions">'+action('home','返回')+'</div>','home',0);
+  panel('HIGH SCORES','個人戰績',rows+'<p>累計每關的最高通關分數。十五境山徑記錄最佳時間。<br>'+(persistent?'紀錄保存在目前的瀏覽器。':'目前無法儲存進度。')+'</p><div class="actions">'+action('home','返回')+'</div>','home',0);
  }
 };
 document.addEventListener('click',e=>{

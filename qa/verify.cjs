@@ -15,7 +15,7 @@ const dom={hidden:false,createElement:element,addEventListener:noop,querySelecto
 const sandbox={document:dom,performance:{now:()=>0},requestAnimationFrame:noop,window:{addEventListener:noop,scrollTo:noop},
  localStorage:{getItem:()=>null,setItem:noop},assert};
 const scripts=Array.from(fs.readFileSync('PIXEL RUSH.html','utf8').matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]);
-assert.equal(scripts.length,17);
+assert.equal(scripts.length,19);
 vm.createContext(sandbox);
 for(let s of scripts)vm.runInContext(s,sandbox);
 vm.runInContext(`

@@ -1,40 +1,123 @@
 'use strict';
-// 十境山徑：機器人用正式規則跑完十關，並確認高大守衛一定要用絕招。各關平行執行。
+// 十五境山徑：機器人用正式規則跑完十五關，並確認少了武器、衝刺或二段跳就過不了該關。各關平行執行。
 const assert=require('assert'),{fork}=require('child_process');
 const Core=require('../rush/climb/core.js'),LEVELS=require('../rush/climb/levels.js'),Bot=require('./climb-bot.js');
+const H=Core.STEP;
 
-function play(n,skill){
- const L=Core.build(LEVELS[n],n),s=Core.create(L);
- L.skill=L.skill&&skill;
+// without：拿掉 gear、axe、dash 或 double
+function play(n,without){
+ const L=Core.build(LEVELS[n],n);
+ if(without==='dash'||without==='double')L[without]=false;
+ if(without==='gear'){L.gear=[];L.pickups=[]}
+ if(without==='axe'){L.gear=L.gear.filter(w=>w!=='axe');L.pickups=[]}
+ const s=Core.create(L);
  let plan,k=0,held=false;
- for(let i=0;!s.won&&s.t<40;i++){
+ for(let i=0;!s.won&&s.t<(without?24:36);i++){
   if(i%12===0){const c=Bot.choose(s,L,{plan,k,held});plan=c.plan;k=c.k}
   const a=Bot.intent(s,L,plan,k++);
-  Core.tick(s,L,{dx:a.dx,dy:a.dy,hold:a.hold,jump:a.hold&&!held,skill:a.skill});
+  Core.tick(s,L,{dx:a.dx,dy:a.dy,hold:a.hold,jump:a.hold&&!held,dash:a.dash,act:a.act,swap:a.swap});
   held=a.hold;s.events.length=0;
  }
- return {won:s.won,time:s.t,deaths:s.deaths,medal:Core.medal(L,s.t)};
+ return {won:s.won,time:s.t,deaths:s.deaths,floor:s.floor,x:Math.round(s.x),medal:Core.medal(L,s.t)};
 }
 
-if(process.send)process.on('message',({n,skill})=>process.send({n,skill,...play(n,skill)},()=>process.exit()));
+// 量出實際能力：在空地上能跨多寬、跳多高，再和關卡資料比較。
+function abilities(){
+ const flat={theme:'dusk',medals:[1,1],floors:[{y:480,x:[0,960],cp:40,dir:1,gaps:[[200,700]]}],flag:950};
+ const reach=(index,dash,second)=>{
+  let far=0;
+  for(const wait of dash)for(const again of second){
+   const L=Core.build(flat,index),s=Core.create(L);
+   let left=0;
+   for(let i=0;s.deaths===0&&i<400;i++){
+    // 走到最邊緣、用完離地後的寬限時間才起跳，是最遠的情況。
+    const edge=s.x+0>=200+13&&!left;
+    if(edge)left=i;
+    const air=left?i-left:-1;
+    if(s.y+Core.H<=480)far=Math.max(far,s.x+Core.W-200);
+    Core.tick(s,L,{dx:1,dy:0,jump:edge||air===again,hold:true,dash:air===wait});
+   }
+  }
+  return far;
+ };
+ const range=[...Array(16)].map((_,i)=>8+i*7);
+ const high=second=>{const L=Core.build({...flat,floors:[{y:480,x:[0,960],cp:40,dir:1}]},14),s=Core.create(L);let top=440;
+  for(let i=0;i<200;i++){Core.tick(s,L,{dx:0,dy:0,jump:i===0||i===second,hold:true});top=Math.min(top,s.y)}return 440-top};
+ return {jump:reach(4,[999],[999]),dash:reach(5,range,[999]),double:reach(14,[999],range),both:reach(14,range,range),
+  high:high(999),higher:Math.max(...range.map(high))};
+}
+
+// 每種武器、盾牌、裂牆、魔王與技能的規則。
+function rules(){
+ const base={theme:'dusk',medals:[1,1],floors:[{y:330,x:[0,960],cp:40,dir:1},{y:180,x:[0,960],cp:40,dir:1}],flag:900};
+ const make=(raw,index=14)=>{const L=Core.build({...base,...raw},index);return [L,Core.create(L)]};
+ const run=(s,L,seconds,first={})=>{for(let i=0;i<seconds/H;i++)Core.tick(s,L,i?{dx:0,dy:0}:{dx:0,dy:0,...first})};
+ // 第 3 關：沒有劍時按 J 沒作用；拾取後一刀打倒小怪；R 已無作用。
+ let [L,s]=make({pickups:[['sword',200,0]],enemies:[['slime',90,122,0,0]]},2);
+ run(s,L,.3,{act:true});assert.equal(s.weapon,null);assert.equal(s.hp[0],1);
+ s.x=186;run(s,L,.1,{act:true});assert.deepEqual([s.weapon,s.taken[0]],['sword',true]);
+ s.x=48;s.facing=1;run(s,L,.3,{act:true});assert.equal(s.hp[0],0,'長劍一刀打倒小怪');
+ // 弓箭自動瞄準空中的蝙蝠；盾牌擋下長劍和弓箭，戰斧先破盾再造成傷害。
+ [L,s]=make({enemies:[['bat',300,334,0,0]]});s.weapon='bow';run(s,L,1.5,{act:true});assert.equal(s.hp[0],0,'弓箭打中蝙蝠');
+ [L,s]=make({enemies:[['knight',90,130,0,0]]});s.x=44;
+ for(const w of ['sword','bow']){s.weapon=w;run(s,L,.8,{act:true});assert.deepEqual([s.shield[0],s.hp[0]],[true,2],w)}
+ s.weapon='axe';run(s,L,.8,{act:true});assert.deepEqual([s.shield[0],s.hp[0]],[false,2]);
+ run(s,L,.8,{act:true});assert.equal(s.hp[0],0,'戰斧傷害 2');
+ // 裂牆只有戰斧能破，而且擋得住衝刺。
+ [L,s]=make({cracks:[[90,0]]});run(s,L,.6,{act:true});assert.equal(s.broken[0],false);
+ run(s,L,.4,{dash:true});assert(s.x<=62);s.weapon='axe';run(s,L,.8,{act:true});assert.equal(s.broken[0],true);
+ // 切換武器會循環；失敗後武器與戰果都保留。
+ [L,s]=make({spikes:[[90,60,0]],enemies:[['slime',400,432,0,0]]});s.hp[0]=0;
+ for(const w of ['bow','axe','sword']){run(s,L,.05,{swap:true});assert.equal(s.weapon,w)}
+ for(let i=0;!s.deaths&&i<200;i++)Core.tick(s,L,{dx:1,dy:0});
+ run(s,L,.7);assert.equal(s.deaths,1);assert.equal(s.hp[0],0);assert.equal(s.owned.length,3);
+ // 衝刺中仍會受傷。
+ [L,s]=make({spikes:[[100,40,0]]});run(s,L,.2,{dash:true});assert.equal(s.deaths,1,'衝刺不無敵');
+ // 魔王活著時終點不開放。
+ [L,s]=make({floors:base.floors.slice(0,1),enemies:[['dragon',200,320,0,0]]});s.x=895;run(s,L,.1);assert.equal(s.won,false);
+ s.hp[0]=0;run(s,L,.1);assert.equal(s.won,true);
+ // 二段跳不能從下層跳上樓、也不能碰到上層的終點。
+ [L,s]=make({});s.x=890;
+ for(let i=0;i<240;i++){Core.tick(s,L,{dx:0,dy:0,jump:i===0||i===40,hold:true});assert.equal(s.floor,0)}
+ assert.equal(s.won,false);
+}
+
+if(process.send)process.on('message',({n,without})=>process.send({n,without,...play(n,without)},()=>process.exit()));
 else{
- assert.equal(LEVELS.length,10);
- assert.equal(new Set(LEVELS.map(l=>l.theme)).size,10,'每關背景都不同');
- LEVELS.forEach((l,n)=>assert.equal(Boolean(l.enemies),n>=5,'第 6 關起才有小怪'));
- const jobs=LEVELS.map((_,n)=>({n,skill:true})).concat([6,7,8,9].map(n=>({n,skill:false}))),done=[];
+ const can=abilities();
+ rules();
+ assert.equal(LEVELS.length,15);
+ assert.equal(new Set(LEVELS.map(l=>l.theme)).size,15,'每關背景都不同');
+ LEVELS.forEach((raw,n)=>{
+  const L=Core.build(raw,n);
+  assert.equal(L.enemies.length>0,n>=2,'第 3 關起才有小怪');
+  // 沒有移動平台或踏板輔助的最寬缺口
+  const bare=Math.max(0,...L.floors.map((f,i)=>Math.max(0,...f.gaps.filter(g=>![...L.movers,...L.crumbles].some(o=>o.f===i&&(o.x===undefined?o.x1:o.x)<g.x+g.w&&(o.x===undefined?o.x1:o.x)>=g.x)).map(g=>g.w))));
+  if(n>=5&&n<=9)assert(bare>can.jump+15&&bare<can.dash-15,'第 '+(n+1)+' 關需要衝刺：'+bare);
+  if(n>=10)assert(L.blocks.some(b=>b.h>can.high+10&&b.h<can.higher-10),'第 '+(n+1)+' 關需要二段跳');
+  if(n>=10)assert(bare<can.both-15);
+ });
+ const jobs=LEVELS.map((_,n)=>({n}))
+  .concat([6,7,8,9,14].map(n=>({n,without:'gear'})),[11,14].map(n=>({n,without:'axe'})),
+   [5,6,7,8,9].map(n=>({n,without:'dash'})),[10,11,12,13,14].map(n=>({n,without:'double'})));
+ // 只測幾關：node qa/climb.cjs 12 15（加 -v 列出每次結果）
+ const only=process.argv.slice(2).filter(Number).map(v=>v-1);
+ if(only.length)jobs.splice(0,jobs.length,...jobs.filter(j=>only.includes(j.n)));
+ const total=jobs.length,done=[];
  const next=()=>{
   if(!jobs.length)return;
   const child=fork(__filename);
   child.on('message',r=>done.push(r));child.on('exit',next);child.send(jobs.shift());
  };
- for(let i=0;i<4;i++)next();
+ for(let i=0;i<Math.max(4,require('os').cpus().length-2);i++)next();
  process.on('exit',code=>{
   if(code)return;
-  assert.equal(done.length,14);
+  if(process.argv.includes('-v')){console.log(can);done.sort((a,b)=>a.n-b.n).forEach(r=>console.log(JSON.stringify(r)))}
+  assert.equal(done.length,total);
   for(const r of done){
-   if(r.skill)assert(r.won&&r.medal==='gold','第 '+(r.n+1)+' 關應能拿金牌：'+JSON.stringify(r));
-   else assert(!r.won,'第 '+(r.n+1)+' 關不用絕招不應過關');
+   if(!r.without)assert(r.won&&r.medal==='gold','第 '+(r.n+1)+' 關應能拿金牌：'+JSON.stringify(r));
+   else assert(!r.won,'第 '+(r.n+1)+' 關沒有 '+r.without+' 不應過關');
   }
-  console.log('Climb: 10 levels cleared with gold; guards in levels 7-10 require the skill.');
+  console.log(only.length?'Climb: selected levels passed.':'Climb: 15 levels cleared with gold; weapons, dash and double jump are required where intended.');
  });
 }

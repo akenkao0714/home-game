@@ -1,0 +1,123 @@
+// 十五境山徑真實瀏覽器測試：在 Chrome 或 Edge 開啟離線檔，只用鍵盤事件和按鈕操作。在版本庫根目錄執行：
+//   node qa/climb-browser.cjs ui            介面、按鍵、音樂開關與紀錄轉移
+//   node qa/climb-browser.cjs 3 12 15       機器人用鍵盤玩指定關卡，各開一個瀏覽器同時進行
+// 頁面把結果傳回只接受本機連線的暫時伺服器。暫存檔固定放在系統暫存區的 pixel-rush-qa，每次覆寫。
+const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
+const { spawn } = require('child_process'), { pathToFileURL } = require('url');
+const root = path.resolve(__dirname, '..'), jobs = process.argv.slice(2);
+const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(f => fs.existsSync(f));
+
+// ---------- 以下三段在頁面裡執行 ----------
+const common = `
+const $$ = q => document.querySelector(q), wait = ms => new Promise(r => setTimeout(r, ms));
+const key = (code, on) => window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true }));
+const tap = async code => { key(code, true); await wait(60); key(code, false); await wait(60); };
+const check = (name, ok) => { if (!ok) errors.push('檢查失敗：' + name); };
+const pick = n => document.querySelectorAll('#trailLevels button')[n - 1].click();
+const enter = async () => { $$('[data-do=select][data-i="3"]').click(); $$('#modal [data-do=start]').click(); await wait(200); };
+`;
+const ui = `
+await enter();
+const buttons = [...document.querySelectorAll('#trailLevels button')], saved = () => JSON.parse(localStorage.getItem('climb-game-v3') || '{}');
+check('15 個選關鈕', buttons.length === 15);
+check('可任選關卡', buttons.every(b => !b.disabled));
+check('舊紀錄只留前兩關', Climb.summary().startsWith('2 / 15'));
+for (const [n, i] of [[1, 0], [6, 1], [11, 2]]) {
+  pick(n);
+  for (let k = 0; k < 80 && !Climb.music().sounding; k++) await wait(100);
+  check('第 ' + n + ' 關音樂', Climb.music().playing === i && Climb.music().sounding);
+}
+await tap('KeyN');
+check('N 關閉音樂', !Climb.music().sounding && $$('#trailMusic').classList.contains('off') && !Sound.muted);
+check('記住音樂設定', saved().music === false);
+$$('#trailMusic').click(); await wait(300);
+check('按鈕開啟音樂', Climb.music().sounding);
+await tap('KeyM');
+check('M 只關音效', Sound.muted && Climb.music().sounding);
+await tap('KeyM');
+pick(3); await tap('KeyJ');
+check('沒有劍不能攻擊', !Climb.state().attack && $$('#trailAct').classList.contains('off'));
+pick(6); await tap('KeyK');
+check('K 衝刺', Climb.state().x !== Climb.level().start.x);
+check('第 6 關只有衝刺', $$('#trailDouble').classList.contains('off') && !$$('#trailDash').classList.contains('off'));
+pick(13); await tap('KeyL');
+check('L 切換弓箭', Climb.state().weapon === 'bow' && $$('#trailAct').textContent.includes('弓箭'));
+await tap('KeyJ');
+check('J 射箭', Climb.state().attack || Climb.state().arrows.length);
+await tap('Escape');
+check('Esc 重來', Climb.state().t === 0);
+await tap('KeyR');
+check('R 沒有作用', Climb.state().t === 0);
+const b = $$('#trailTouch [data-key=KeyK]');
+b.setPointerCapture = () => {};
+b.onpointerdown({ preventDefault() {}, pointerId: 1 }); await wait(80); b.onpointerup();
+check('觸控衝刺', Climb.state().dashWait > 0);
+$$('#trail [data-do=home]').click(); await wait(100);
+check('回主畫面停止音樂', Climb.music().playing === -1);
+return {};
+`;
+const play = n => `
+await enter(); pick(${n});
+const down = new Set(), set = (code, on) => { if (on !== down.has(code)) { on ? down.add(code) : down.delete(code); key(code, on); } };
+let plan, k = 0, base = 0, held = false, next = 0;
+const begin = performance.now();
+while (!Climb.state().won && performance.now() - begin < 50000) {
+  const s = Climb.state(), L = Climb.level(), tick = Math.round(s.t * 120);
+  if (tick >= next) {
+    const c = Bot.choose(s, L, { plan, k: tick - base, held });
+    if (c.k === 0) { plan = c.plan; base = tick; }
+    next = tick + 12;
+  }
+  const a = Bot.intent(s, L, plan, tick - base), air = tick - base - plan.jumpAt;
+  set('KeyA', a.dx < 0); set('KeyD', a.dx > 0); set('KeyW', a.dy < 0); set('KeyS', a.dy > 0); set('Space', a.hold);
+  set('KeyK', air >= plan.dash && air < plan.dash + 6); // 畫面每幀才判斷一次，容許幾個刻度的誤差
+  set('KeyJ', Boolean(a.act) && !down.has('KeyJ')); set('KeyL', Boolean(a.swap) && !down.has('KeyL'));
+  held = a.hold;
+  await new Promise(requestAnimationFrame);
+}
+const s = Climb.state();
+check('通關', s.won); await wait(700);
+return { time: +s.t.toFixed(2), deaths: s.deaths, owned: s.owned, shot: $$('#trailGame').toDataURL() };
+`;
+
+for (const job of jobs) {
+  const temp = path.join(os.tmpdir(), 'pixel-rush-qa', 'browser-' + job), page = path.join(temp, 'page.html');
+  fs.mkdirSync(temp, { recursive: true });
+  let browser, timer;
+  const finish = (ok, text) => {
+    clearTimeout(timer);
+    console.log((ok ? '通過 ' : '失敗 ') + job + ' ' + text);
+    if (!ok) process.exitCode = 1;
+    browser.kill();
+    server.close();
+  };
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', d => body += d).on('end', () => {
+      res.end();
+      if (req.method !== 'POST') return;
+      const r = JSON.parse(body);
+      if (r.shot) {
+        const png = path.join(temp, 'win.png');
+        fs.writeFileSync(png, Buffer.from(r.shot.split(',')[1], 'base64'));
+        r.shot = png;
+      }
+      finish(!r.errors.length, JSON.stringify(r));
+    });
+  }).listen(0, '127.0.0.1', () => {
+    const old = JSON.stringify(JSON.stringify({ best: [13, 14, 15, 16] }));
+    const setup = `<script>const errors = []; addEventListener('error', e => errors.push(e.message)); localStorage.clear(); localStorage.setItem('climb-game-v2', ${old});</script>`;
+    const bot = fs.readFileSync(path.join(__dirname, 'climb-bot.js'), 'utf8');
+    const test = `<script>${bot}</script><script>${common}
+(async () => {
+  let r = {};
+  try { r = await (async () => { ${job === 'ui' ? ui : play(Number(job))} })(); } catch (e) { errors.push(e.stack); }
+  fetch('http://127.0.0.1:${server.address().port}', { method: 'POST', mode: 'no-cors', body: JSON.stringify({ ...r, errors }) });
+})();</script>`;
+    fs.writeFileSync(page, fs.readFileSync(path.join(root, 'PIXEL RUSH.html'), 'utf8')
+      .replace('<body>', () => '<body>' + setup).replace('</body></html>', () => test + '</body></html>'));
+    browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--mute-audio', '--no-first-run', '--autoplay-policy=no-user-gesture-required',
+      '--user-data-dir=' + path.join(temp, 'profile'), '--window-size=1280,800', pathToFileURL(page).href], { stdio: 'ignore', cwd: temp });
+    timer = setTimeout(() => finish(false, '逾時'), 65000);
+  });
+}

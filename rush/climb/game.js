@@ -1,4 +1,4 @@
-// 十境山徑主程式：按鍵、時間、紀錄、介面與特效。規則在 core.js，關卡在 levels.js。
+// 十五境山徑主程式：按鍵、時間、紀錄、介面與特效。規則在 core.js，關卡在 levels.js。
 // 由 arcade.js 呼叫 open()、close()；載入時不碰畫面，沒有開啟時不處理按鍵也不繪圖。
 const Climb = (() => {
   "use strict";
@@ -7,16 +7,22 @@ const Climb = (() => {
   const { rect, ink, gold, light } = Px;
   const levels = LEVELS.map((raw, i) => Core.build(raw, i));
   const sceneries = [];
-  const SAVE = "climb-game-v2";
+  const SAVE = "climb-game-v3", OLD = "climb-game-v2", KEPT = 2; // 舊紀錄只有前 2 關地形沒變
   const MEDALS = { gold: ["金牌", "#ffc931", "#fff0a8", "#b9780f"], silver: ["銀牌", "#cdd7e8", "#ffffff", "#7c88a3"],
     bronze: ["銅牌", "#d8844a", "#ffc797", "#8a4722"] };
-  const GAME_KEYS = new Set(["KeyA", "KeyD", "KeyW", "KeyS", "Space", "KeyR", "Escape"]);
+  const GAME_KEYS = new Set(["KeyA", "KeyD", "KeyW", "KeyS", "Space", "KeyJ", "KeyK", "KeyL", "Escape"]);
+  // 正式發布時改為 true：過關才解鎖下一關。
+  const LOCKED = false;
   const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略空白鍵，避免誤跳過過關畫面
 
-  let save = { best: [] };
+  let save = { best: [], music: true };
   try {
     const stored = JSON.parse(localStorage.getItem(SAVE));
-    if (stored && Array.isArray(stored.best)) save = { best: stored.best };
+    if (stored && Array.isArray(stored.best)) save = { best: stored.best, music: stored.music !== false };
+    else {
+      const old = JSON.parse(localStorage.getItem(OLD));
+      if (old && Array.isArray(old.best)) save.best = old.best.slice(0, KEPT);
+    }
   } catch { /* 無法讀取紀錄時從空白開始 */ }
   function store() {
     try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch { /* 無法儲存仍可遊玩 */ }
@@ -34,12 +40,15 @@ const Climb = (() => {
     last = null;
   }
 
+  const open = i => !LOCKED || i === 0 || Boolean(save.best[i - 1]);
+
   function choose(i) {
+    if (!open(i)) return;
     index = i;
     level = levels[i];
     reset();
     $("trailStage").textContent = `第 ${i + 1} 關　${level.name}`;
-    $("trailSkill").classList.toggle("off", !level.skill);
+    Tunes.play(Math.floor(i / 5));
     refresh();
   }
 
@@ -50,14 +59,26 @@ const Climb = (() => {
     result = null;
     particles = [];
     flash = shake = 0;
-    banner = 0;
+    banner = null;
     stepY = s.y;
+    gear();
+  }
+
+  // 說明列：沒有的能力變淡，並顯示手上的武器。
+  function gear() {
+    const near = Core.reachable(s, level) >= 0, name = s.weapon && Core.WEAPONS[s.weapon].name;
+    label("trailAct", near ? "J 拾取武器" : name ? `J 攻擊（${name}）` : "J 攻擊");
+    $("trailAct").classList.toggle("off", !near && !name);
+    $("trailSwap").classList.toggle("off", s.owned.length < 2);
+    $("trailDash").classList.toggle("off", !level.dash);
+    $("trailDouble").classList.toggle("off", !level.double);
   }
 
   function refresh() {
     $("trailBest").textContent = save.best[index] ? formatTime(save.best[index]) : "--";
     [...$("trailLevels").children].forEach((b, i) => {
       b.setAttribute("aria-current", i === index);
+      b.disabled = !open(i);
       const medal = save.best[i] ? Core.medal(levels[i], save.best[i]) : "";
       b.innerHTML = `${i + 1}${medal ? `<i class="${medal}"></i>` : ""}`;
       b.title = levels[i].name + (medal ? `：${MEDALS[medal][0]} ${formatTime(save.best[i])}` : "");
@@ -65,8 +86,26 @@ const Climb = (() => {
     });
   }
 
-  function press(key) {
+  function wake() {
     Sound.start();
+    if (Sound.context) Tunes.start(Sound.context);
+  }
+
+  function music() {
+    save.music = !save.music;
+    store();
+    showMusic();
+  }
+  function showMusic() {
+    Tunes.off = !save.music;
+    const b = $("trailMusic"), title = save.music ? "關閉音樂" : "開啟音樂";
+    b.classList.toggle("off", !save.music);
+    b.title = title;
+    b.setAttribute("aria-label", title);
+  }
+
+  function press(key) {
+    wake();
     if (held.has(key)) return;
     if (key === "Escape") return reset();
     if (s.won) {
@@ -79,7 +118,9 @@ const Climb = (() => {
     started = true;
     held.add(key);
     if (key === "Space") pressed.jump = true;
-    if (key === "KeyR") pressed.skill = true;
+    if (key === "KeyJ") pressed.act = true;
+    if (key === "KeyK") pressed.dash = true;
+    if (key === "KeyL") pressed.swap = true;
     if (key === "KeyA" || key === "KeyD") {
       lastX = key === "KeyD" ? 1 : -1;
       pressed.turn = true;
@@ -109,6 +150,11 @@ const Climb = (() => {
         if (!event.repeat) commands.sound();
         return;
       }
+      if (key === "KeyN") {
+        event.preventDefault();
+        if (!event.repeat) music();
+        return;
+      }
       if (!GAME_KEYS.has(key)) return;
       // 用 Tab 選到按鈕時，保留空白鍵的原本功能。
       if (event.target.tagName === "BUTTON" && key === "Space") return;
@@ -118,12 +164,15 @@ const Climb = (() => {
     window.addEventListener("keyup", event => held.delete(event.code));
     window.addEventListener("blur", clearInput);
     window.addEventListener("focus", clearInput);
-    document.addEventListener("visibilitychange", clearInput);
+    document.addEventListener("visibilitychange", () => { clearInput(); Tunes.away = document.hidden; });
+    $("trailMusic").addEventListener("click", () => { wake(); music(); focus(); });
+    showMusic();
   }
 
-  function open() {
+  function enter() {
     if (!canvas) setup();
     active = true;
+    wake();
     choose(index);
     focus();
     cancelAnimationFrame(request);
@@ -133,6 +182,7 @@ const Climb = (() => {
   function close() {
     if (!active) return;
     active = false;
+    Tunes.stop();
     cancelAnimationFrame(request);
     clearInput();
   }
@@ -150,7 +200,8 @@ const Climb = (() => {
   function input() {
     const right = held.has("KeyD"), left = held.has("KeyA");
     const now = { dx: right && left ? lastX : right - left, dy: held.has("KeyS") - held.has("KeyW"),
-      jump: Boolean(pressed.jump), hold: held.has("Space"), skill: Boolean(pressed.skill), turn: Boolean(pressed.turn) };
+      jump: Boolean(pressed.jump), hold: held.has("Space"), act: Boolean(pressed.act),
+      dash: Boolean(pressed.dash), swap: Boolean(pressed.swap), turn: Boolean(pressed.turn) };
     pressed = {};
     return now;
   }
@@ -167,16 +218,31 @@ const Climb = (() => {
   function react(event) {
     const feet = s.y + Core.H, mid = s.x + Core.W / 2;
     if (Array.isArray(event)) {
-      const [, i, hp] = event, b = Core.enemyBox(level.enemies[i], s.t);
-      burst(b.x + b.w / 2, b.y + b.h / 2, hp > 0 ? 14 : 34, FIRE, hp > 0 ? 160 : 260, 0.6);
-      shake = hp > 0 ? 0.12 : 0.25;
+      const [kind, i, hp] = event, b = kind === "crack" ? level.cracks[i] : Core.enemyBox(level.enemies[i], s.t);
+      const x = b.x + b.w / 2, y = b.y + b.h / 2;
+      if (kind === "block") {
+        burst(s.x + Core.W / 2 + s.facing * 34, s.y + 14, 8, ["#ffffff", "#dfe6f5", "#ffd24d"], 150, 0.3);
+        return Sound.play("block");
+      }
+      if (kind === "shield" || kind === "crack") {
+        const { rock } = THEMES[level.theme].skin;
+        for (let k = 0; k < 3; k++) burst(x, b.y + b.h * (k + 0.5) / 3, 14, kind === "crack" ? rock.slice(0, 4) : ["#ffffff", "#8fb4e8", "#ffd24d"], 220, 0.7, 40);
+        shake = 0.25;
+        return Sound.play(kind);
+      }
+      burst(x, y, hp > 0 ? 12 : 34, FIRE, hp > 0 ? 160 : 260, 0.6);
+      shake = hp > 0 ? 0.08 : 0.2;
+      if (hp <= 0 && i === level.boss) { flash = 0.2; shake = 0.7; banner = { text: "終點開放了！", life: 2 }; burst(x, y, 60, FIRE, 420, 1.2, 80); }
       return Sound.play(hp > 0 ? "hit" : "kill");
     }
     Sound.play(event);
     if (event === "jump" || event === "land") burst(mid, feet, event === "jump" ? 5 : 8, DUST, 60, 0.3, 20);
     if (event === "crumble") burst(mid, feet + 4, 8, DUST, 70, 0.4);
     if (event === "hurt") { burst(mid, s.y + 20, 22, ["#ff4150", "#fff4cb", "#ffce60"], 190, 0.6); shake = 0.2; }
-    if (event === "skill") { flash = 0.16; shake = 0.3; banner = 0.8; burst(mid, s.y + 20, 24, FIRE, 240, 0.5); }
+    if (event === "double") burst(mid, feet, 10, ["#ffffff", "#bfefff", "#7fd8ff"], 90, 0.35);
+    if (event === "dash") burst(mid - s.facing * 10, s.y + 24, 10, ["#ffffff", "#bfefff", "#44d8d2"], 110, 0.3);
+    if (event === "pickup") { banner = { text: `取得${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }
+    if (event === "swap") banner = { text: Core.WEAPONS[s.weapon].name, life: 0.7 };
     if (event === "win") finish();
   }
 
@@ -194,7 +260,7 @@ const Climb = (() => {
     held.clear();
     if (space) held.add("Space");
     burst(level.flag.x + 20, level.flag.y + 20, 50, [gold, light, "#ff4150", "#7fe3ff"], 280, 1.1, 60);
-    setTimeout(() => { if (active && s.won) Sound.play("medal"); }, 550);
+    setTimeout(() => { if (active && s.won) Sound.play(level.grants ? "ability" : "medal"); }, 550);
     refresh();
   }
 
@@ -266,7 +332,7 @@ const Climb = (() => {
     panel(260, 96, 440, 336);
     const { medal, previous, better } = result, final = index === levels.length - 1;
     const grow = Math.min(1, (now - wonAt) / 350), done = levels.every((_, i) => save.best[i]);
-    text(final ? "最終關突破！" : "成功過關！", 480, 146, 32, light);
+    text(final ? "巨龍倒下，登頂成功！" : "成功過關！", 480, 146, 32, light);
     medalIcon(480, 216, Math.max(4, 2 * Math.round(17 * (grow < 1 ? grow * 1.2 : 1))), medal);
     text(MEDALS[medal][0], 480, 278, 20, MEDALS[medal][1]);
     text(formatTime(s.t), 480, 314, 30, gold);
@@ -277,7 +343,12 @@ const Climb = (() => {
     text(`${goal}　失敗 ${s.deaths} 次`, 480, 366, 14, "#bdb6da");
     rect(ctx, "#403958", 300, 380, 360, 2);
     text(`空白鍵 ${final ? "回到第 1 關" : "下一關"}　　ESC 再玩一次`, 480, 409, 18, "#fff5dc");
-    if (final && done) text(`十關總時間 ${formatTime(save.best.reduce((a, b) => a + b, 0))}`, 480, 470, 20, gold);
+    const learned = { dash: "獲得技能「衝刺」：按 K 使用", double: "獲得技能「二段跳」：空中再按空白鍵" }[level.grants];
+    if (learned) {
+      panel(270, 462, 420, 44);
+      text(learned, 480, 491, 20, "#8ff3ea");
+    }
+    if (final && done) text(`十五關總時間 ${formatTime(save.best.reduce((a, b) => a + b, 0))}`, 480, 470, 20, gold);
   }
 
   function effects(dt) {
@@ -297,11 +368,11 @@ const Climb = (() => {
       ctx.globalAlpha = 1;
       flash -= dt;
     }
-    if (banner > 0) {
-      ctx.globalAlpha = Math.min(1, banner * 3);
-      text("烈焰衝擊波！", Math.max(110, Math.min(850, s.x + 14)), s.y < 70 ? s.y + 78 : s.y - 24, 24, "#ffb03a");
+    if (banner) {
+      ctx.globalAlpha = Math.min(1, banner.life * 3);
+      text(banner.text, Math.max(110, Math.min(850, s.x + 14)), s.y < 70 ? s.y + 78 : s.y - 24, 22, "#ffd24d");
       ctx.globalAlpha = 1;
-      banner -= dt;
+      if ((banner.life -= dt) <= 0) banner = null;
     }
   }
 
@@ -330,11 +401,13 @@ const Climb = (() => {
     else if (!started) intro();
     label("trailTime", formatTime(s.t));
     label("trailDeaths", String(s.deaths));
+    gear();
     request = requestAnimationFrame(frame);
   }
 
-  return { open, close, focus, summary,
+  return { open: enter, close, focus, summary,
     mute(value) { Sound.muted = value; },
     // 測試用：只能讀取，不能改變遊戲。
+    music: () => Tunes.state,
     state: () => ({ ...Core.clone(s), started, index }), level: () => level };
 })();

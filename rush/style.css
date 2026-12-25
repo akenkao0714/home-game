@@ -81,7 +81,7 @@ b{color:var(--tone)}
 #trailScreen{outline:2px solid var(--tone);box-shadow:0 0 22px var(--glow);overflow:hidden;background:#060623}
 #trailGame{outline:0;aspect-ratio:16/9;image-rendering:auto;touch-action:none}
 #trailControls{color:#e3e7ff;padding:.4em .9em;background:#07061de0;text-align:center}
-#trailSkill.off{opacity:.4}
+#trailControls .off{opacity:.4}#trailMusic.off{opacity:.45;text-decoration:line-through}#trailLevels button:disabled{opacity:.35}
 #touch,#trailTouch{display:none}
 #letters{display:contents}#touch[data-mode=type]>button{display:none}
 @media(pointer:coarse){

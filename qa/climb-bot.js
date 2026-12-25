@@ -20,11 +20,26 @@ const Bot = (() => {
     for (let i = s.floor + 1; i < L.floors.length; i++)
       sum += Math.abs(goal(i) - L.floors[i].cp) + (i < links.length ? 215 : 0);
     if (s.won) sum = -500 + s.t * 0;
-    s.hp.forEach((h, i) => { if (L.enemies[i].h > 60) sum += h * 260; });
+    s.hp.forEach((h, i) => { if (L.enemies[i].h > 60 && L.enemies[i].f >= s.floor) sum += (h + s.shield[i]) * 260; });
+    s.broken.forEach(b => { if (!b) sum += 400; });
+    s.taken.forEach(b => { if (!b) sum += 400; });
     return sum;
   }
 
-  // 依計畫算出此刻的輸入。plan = { jumpAt, hold, a, b, sw, skill }
+  // 攻擊不列入計畫：拿得到就拿，打得到就打；裂牆與盾牌改用戰斧。
+  function arms(s, L) {
+    if (s.ladder >= 0) return {};
+    if (C.reachable(s, L) >= 0) return { act: true };
+    if (!s.weapon || s.cooldown > 0 || s.attack) return {};
+    const ahead = b => { const d = s.facing > 0 ? b.x - s.x - C.W : s.x - b.x - b.w; return d > -40 && d < 40; };
+    const crack = L.cracks.some((b, i) => !s.broken[i] && b.f === s.floor && ahead(b));
+    const foe = L.enemies.findIndex((e, i) => s.hp[i] > 0 && e.f === s.floor && ahead(C.enemyBox(e, s.t)));
+    if (!crack && foe < 0) return {};
+    const want = (crack || s.shield[foe]) && s.owned.includes("axe") ? "axe" : "sword";
+    return s.owned.includes(want) && s.weapon !== want ? { swap: true } : { act: true };
+  }
+
+  // 依計畫算出此刻的輸入。plan = { jumpAt, hold, a, b, sw, dash, second }，dash 與 second 從起跳開始算。
   function intent(s, L, plan, k) {
     const mode = k < plan.sw ? plan.a : plan.b;
     const link = L.ladders.find(l => (l.low === s.floor && l.high === s.floor + 1) || (l.high === s.floor && l.low === s.floor + 1));
@@ -39,20 +54,24 @@ const Bot = (() => {
       if (link && Math.abs(gap) < 8 && s.onGround) dy = link.low === s.floor ? -1 : 1;
       else dx = Math.sign(gap);
     } else if (mode === BACK) dx = -Math.sign(gap);
-    return { dx, dy, hold: s.ladder < 0 && k >= plan.jumpAt && k < plan.jumpAt + plan.hold, skill: k === plan.skill };
+    const air = k - plan.jumpAt, again = air >= plan.second && air < plan.second + 12;
+    return { dx, dy, hold: s.ladder < 0 && (air >= 0 && air < plan.hold || again), dash: air === plan.dash, ...arms(s, L) };
   }
 
   const PLANS = [];
   for (const [a, b, sw] of [[GO, GO, 0], [STAY, GO, 18], [STAY, GO, 48], [STAY, STAY, 0], [BACK, STAY, 24], [BACK, BACK, 0], [GO, STAY, 12], [GO, STAY, 36], [GO, STAY, 72], [GO, STAY, 100]])
     for (const [jumpAt, hold] of [[999, 0], [0, 40], [0, 12], [0, 4], [12, 40], [24, 40], [48, 40], [72, 40], [24, 8]])
-      for (const skill of [-1, 0]) PLANS.push({ a, b, sw, jumpAt, hold, skill });
+      PLANS.push({ a, b, sw, jumpAt, hold, dash: 999, second: 999 });
+  for (const [a, b, sw] of [[GO, GO, 0], [STAY, GO, 24]]) for (const jumpAt of [0, 12, 24])
+    for (const dash of [999, 26, 44, 62, 80, 100]) for (const second of [999, 32, 44, 58, 74])
+      if (dash < 999 || second < 999) PLANS.push({ a, b, sw, jumpAt, hold: 28, dash, second });
 
   function evaluate(s0, L, plan, horizon, from = 0, held = false) {
     const s = C.clone(s0), deaths = s.deaths;
     let now = remaining(s, L), sum = 0, stand = -1, standAt = now;
     for (let k = 0; k < horizon; k++) {
       const i = intent(s, L, plan, k + from);
-      C.tick(s, L, { dx: i.dx, dy: i.dy, hold: i.hold, jump: i.hold && !held, skill: i.skill, turn: false });
+      C.tick(s, L, { dx: i.dx, dy: i.dy, hold: i.hold, jump: i.hold && !held, act: i.act, swap: i.swap, dash: i.dash, turn: false });
       held = i.hold;
       // 失敗前還有落腳點，就能在那裡重新決定，不算死路。
       if (s.deaths > deaths) return stand < 24 ? 1e6 - k * 1000 : sum / k * 0.6 + standAt + 40;
@@ -61,11 +80,11 @@ const Bot = (() => {
       sum += now;
       if (s.onGround || s.ladder >= 0) { stand = k; standAt = now; }
     }
-    return sum / horizon * 0.6 + now + (s.onGround || s.ladder >= 0 ? 0 : 25) + (plan.skill === 0 && !from ? 40 : 0);
+    return sum / horizon * 0.6 + now + (s.onGround || s.ladder >= 0 ? 0 : 25);
   }
 
   // current = { plan, k, held }：沿用原計畫，除非有明顯更好的選擇。
-  function choose(s, L, current, horizon = 132) {
+  function choose(s, L, current, horizon = L.double ? 168 : 132) {
     let best = null, score = Infinity;
     if (current && current.plan) {
       best = current.plan;
@@ -73,7 +92,7 @@ const Bot = (() => {
     }
     let from = current ? current.k : 0;
     for (const plan of PLANS) {
-      if (plan.skill === 0 && (!L.skill || s.cooldown > 0 || s.ladder >= 0)) continue;
+      if (plan.dash < 999 && !L.dash || plan.second < 999 && !L.double) continue;
       if (plan.jumpAt === 0 && !s.onGround) continue;
       const v = evaluate(s, L, plan, horizon);
       if (v < score) { score = v; best = plan; from = 0; }
