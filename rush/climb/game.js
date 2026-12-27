@@ -10,7 +10,7 @@ const Climb = (() => {
   const SAVE = "climb-game-v3", OLD = "climb-game-v2", KEPT = 2; // 舊紀錄只有前 2 關地形沒變
   const MEDALS = { gold: ["金牌", "#ffc931", "#fff0a8", "#b9780f"], silver: ["銀牌", "#cdd7e8", "#ffffff", "#7c88a3"],
     bronze: ["銅牌", "#d8844a", "#ffc797", "#8a4722"] };
-  const GAME_KEYS = new Set(["KeyA", "KeyD", "KeyW", "KeyS", "Space", "KeyJ", "KeyK", "KeyL", "Escape"]);
+  const GAME_KEYS = new Set(["KeyA", "KeyD", "KeyW", "KeyS", "Space", "KeyJ", "KeyK", "KeyR", "Escape"]);
   // 正式發布時改為 true：過關才解鎖下一關。
   const LOCKED = false;
   const SKILLS = {
@@ -124,7 +124,7 @@ const Climb = (() => {
     if (key === "Space") pressed.jump = true;
     if (key === "KeyJ") pressed.act = true;
     if (key === "KeyK") pressed.dash = true;
-    if (key === "KeyL") pressed.swap = true;
+    if (key === "KeyR") pressed.swap = true;
     if (key === "KeyA" || key === "KeyD") {
       lastX = key === "KeyD" ? 1 : -1;
       pressed.turn = true;

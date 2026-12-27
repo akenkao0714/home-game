@@ -40,14 +40,14 @@ check('沒有劍不能攻擊', !Climb.state().attack && $$('#trailAct').classLis
 pick(6); await tap('KeyK');
 check('K 衝刺', Climb.state().x !== Climb.level().start.x);
 check('第 6 關只有衝刺', $$('#trailDouble').classList.contains('off') && !$$('#trailDash').classList.contains('off'));
-pick(13); await tap('KeyL');
-check('L 切換弓箭', Climb.state().weapon === 'bow' && $$('#trailAct').textContent.includes('弓箭'));
+pick(13); await tap('KeyR');
+check('R 切換弓箭', Climb.state().weapon === 'bow' && $$('#trailAct').textContent.includes('弓箭'));
 await tap('KeyJ');
 check('J 射箭', Climb.state().attack || Climb.state().arrows.length);
 await tap('Escape');
 check('Esc 重來', Climb.state().t === 0);
-await tap('KeyR');
-check('R 沒有作用', Climb.state().t === 0);
+await tap('KeyL');
+check('L 沒有作用', Climb.state().t === 0);
 const b = $$('#trailTouch [data-key=KeyK]');
 b.setPointerCapture = () => {};
 b.onpointerdown({ preventDefault() {}, pointerId: 1 }); await wait(80); b.onpointerup();
@@ -71,7 +71,7 @@ while (!Climb.state().won && performance.now() - begin < 50000) {
   const a = Bot.intent(s, L, plan, tick - base), air = tick - base - plan.jumpAt;
   set('KeyA', a.dx < 0); set('KeyD', a.dx > 0); set('KeyW', a.dy < 0); set('KeyS', a.dy > 0); set('Space', a.hold);
   set('KeyK', air >= plan.dash && air < plan.dash + 6); // 畫面每幀才判斷一次，容許幾個刻度的誤差
-  set('KeyJ', Boolean(a.act) && !down.has('KeyJ')); set('KeyL', Boolean(a.swap) && !down.has('KeyL'));
+  set('KeyJ', Boolean(a.act) && !down.has('KeyJ')); set('KeyR', Boolean(a.swap) && !down.has('KeyR'));
   held = a.hold;
   await new Promise(requestAnimationFrame);
 }

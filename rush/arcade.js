@@ -104,7 +104,7 @@ function select(){
 function selectTrail(){
  scene='select';resetInput();
  panel(subs[3],titles[3],`<p><b>十五個關卡，可任選</b><br>跳過機關、爬上爬下，抵達旗子就過關。<br>失敗退回該層起點，過關時間決定金、銀、銅牌。</p>
- <div id="commands">${row('A / D','左右移動')+row('W / S','上下樓梯')+row('空白鍵','短按小跳、長按大跳，過關後進下一關')+row('J','拾取武器與攻擊，第 3 關起')+row('L','切換武器')+row('K','衝刺，第 6 關起')+row('空中再按空白鍵','二段跳，第 11 關起')+row('ESC','重新開始本關')}</div>
+ <div id="commands">${row('A / D','左右移動')+row('W / S','上下樓梯')+row('空白鍵','短按小跳、長按大跳，過關後進下一關')+row('J','拾取武器與攻擊，第 3 關起')+row('R','切換武器')+row('K','衝刺，第 6 關起')+row('空中再按空白鍵','二段跳，第 11 關起')+row('ESC','重新開始本關')}</div>
  <div class="actions">${action('start',icon('play')+'開始遊戲')}</div>`);
 }
 function startTrail(){
@@ -166,7 +166,7 @@ const commands={
  home:lobby,start(){id===3?startTrail():start()},next:advance,restart(){runScore=0;level=1;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
  sound(){mute=!mute;sync();save();if(scene==='play')canvas.focus();if(scene==='trail')Climb.focus()},
  select(i){id=i;i===3?selectTrail():select()},
- help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>十五境山徑共 15 關，可任選。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('十五境山徑','WASD 移動與爬梯，空白鍵跳，J 攻擊，K 衝刺，L 換武器')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（十五境山徑的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
+ help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>十五境山徑共 15 關，可任選。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('十五境山徑','WASD 移動與爬梯，空白鍵跳，J 攻擊，K 衝刺，R 換武器')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（十五境山徑的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
  scores(){
   const rows=titles.map((name,i)=>{
    if(i===3)return row(name,Climb.summary());
