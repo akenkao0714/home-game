@@ -5789,22 +5789,13 @@ const Actors = (() => {
       if (c.globalAlpha > 0 && c.globalAlpha < 1) put(c, tint(im), x - s.facing * k * 24, y, flip);
       c.globalAlpha = 1;
     }
-    doubleJump(c, s, x, y);
-    const turn = (s.t - motion.at) / SPIN, spin = turn >= 0 && turn < 1 && !s.onGround && s.ladder < 0 && !s.attack && s.dash <= 0;
-    c.save();
-    if (spin) { // 往前翻一圈，武器一起轉
-      c.imageSmoothingEnabled = false;
-      c.translate(x + 14, y + 20);
-      c.rotate(s.facing * round((1 - (1 - turn) ** 2) * 16) * TAU / 16);
-      c.translate(-x - 14, -y - 20);
-    }
+    doubleJump(c, s, x, y, im, flip);
     const behind = lag(s) > .5; // 甩到身後時由身體遮住握把
     if (behind) weapon(c, s, x, y);
     // 圖的左右留白都是 10，翻轉後仍對齊碰撞範圍。
     put(c, im, x, y, flip);
     c.globalAlpha = 1;
     if (!behind) weapon(c, s, x, y);
-    c.restore();
   }
 
   // 蓄力時身體往上或往後，出手時落下或前衝。
@@ -5923,8 +5914,8 @@ const Actors = (() => {
     const { DASH_WAIT: all, DASH_TIME: time } = Core, p = s.dash > 0 ? min(1, (all - s.dashWait) / .04) : max(0, 1 - (all - time - s.dashWait) / .16);
     return p * p * (3 - 2 * p);
   }
-  // 只影響畫面的動作：sway 是武器上下的慣性（彈簧），spin 是二段跳的翻滾。
-  const SPIN = .4, motion = { t: -1, sway: 0, speed: 0, ready: true, at: -9, x: 0, y: 0 };
+  // 只影響畫面的動作：sway 是武器上下的慣性（彈簧），at 是二段跳的時間。
+  const motion = { t: -1, sway: 0, speed: 0, ready: true, at: -9, x: 0, y: 0 };
   function animate(s) {
     const m = motion, dt = s.t - m.t, still = s.onGround || s.ladder >= 0 || s.dead > 0 || s.dash > 0;
     const goal = still ? 0 : max(-1, min(1, -s.vy / 420)); // 往上跳時武器往下沉，下墜時往上飄
@@ -5938,28 +5929,46 @@ const Actors = (() => {
     m.ready = s.airJump;
     m.t = s.t;
   }
-  // 二段跳：腳下兩圈光環擴散，背後張開翅膀拍動。
-  function doubleJump(c, s, x, y) {
+  // 二段跳的翅膀，三個動作：揚起、張平、下拍。每列為 [離身體的距離, 高度, 長度]，root 是肩膀的高度。
+  const WINGS = {
+    up: { root: 13, rows: [[6, 0, 7], [4, 3, 9], [2, 6, 9], [1, 9, 7], [0, 12, 5]] },
+    flat: { root: 4, rows: [[1, 0, 9], [0, 3, 15], [1, 6, 12], [2, 9, 8], [3, 12, 4]] },
+    down: { root: 2, rows: [[0, 0, 9], [2, 3, 11], [5, 6, 10], [9, 9, 6]] }
+  };
+  const FLAP = [[.05, "up"], [.09, "flat"], [.2, "down"], [.27, "flat"], [.38, "up"], [.44, "flat"], [.54, "down"]];
+  function wings(c, name, x, y) {
+    const { root, rows } = WINGS[name], im = bake("wing" + name, 15, 15, 1, g => {
+      for (const [far, top, w] of rows) {
+        g.rect("#d8f0ff", far, top, w, 3); g.rect("#ffffff", far, top, w, 1); g.rect("#8fb8ec", far + 1, top + 2, w - 1, 1);
+      }
+      g.edge();
+    });
+    const top = y - root * 2;
+    put(c, im, x + 3, top);
+    put(c, im, x - 3 - im.width + im.pad * 2, top, true);
+  }
+  // 二段跳：翅膀用力下拍，身後留下往上衝的殘影，腳下踩出一圈光環。
+  function doubleJump(c, s, x, y, im, flip) {
     const age = s.t - motion.at;
-    if (age < 0 || age > .55 || s.dead > 0) return;
-    for (let ring = 0; ring < 2; ring++) {
-      const p = (age - ring * .08) / .4;
-      if (p <= 0 || p >= 1) continue;
+    if (age < 0 || age > .54 || s.dead > 0) return;
+    const p = age / .3;
+    if (p < 1) {
+      const wide = 12 + (1 - (1 - p) ** 2) * 40;
       c.globalAlpha = 1 - p;
-      for (let i = 0; i < 28; i++) {
-        const a = i * TAU / 28, r = 10 + p * 46;
-        rect(c, ring ? "#8ff3ea" : "#ffffff", even(motion.x + cos(a) * r), even(motion.y + ring * 6 + sin(a) * r * .3), 4, 4);
+      for (let i = -wide; i <= wide; i += 4) {
+        const h = Math.sqrt(max(0, 1 - (i / wide) ** 2)) * wide * .24;
+        for (const d of [-1, 1]) rect(c, d < 0 ? "#8ff3ea" : "#ffffff", even(motion.x + i), even(motion.y + d * h), 4, 4);
       }
     }
-    if (s.onGround || s.ladder >= 0) { c.globalAlpha = 1; return; }
-    const flap = sin(age * 26) * .55, open = min(1, age / .07);
-    c.globalAlpha = min(1, (.55 - age) / .15);
-    glow(c, "#8ff3ea", x + 14, y + 20, 70, 56, .5);
-    for (const side of [-1, 1]) for (const [grow, pick] of [[2, () => ink], [0, k => ["#ffffff", "#e4f6ff", "#bfe6ff", "#8fd0f5"][k]]])
-      for (let k = 3; k >= 0; k--) { // 四根羽毛
-        const a = -.75 + k * .38 + flap, long = (40 - k * 6) * open;
-        for (let q = 6; q < long; q += 4) rect(c, pick(k), even(x + 14 + side * cos(a) * q) - 3 - grow, even(y + 20 + sin(a) * q) - 3 - grow, 6 + grow * 2, 6 + grow * 2);
+    if (!s.onGround && s.ladder < 0 && s.dash <= 0) {
+      if (age < .22) for (let k = 3; k > 0; k--) {
+        c.globalAlpha = (.7 - k * .15) * (1 - age / .22);
+        put(c, tint(im), x, y + k * 12, flip);
       }
+      c.globalAlpha = min(1, (.54 - age) / .1);
+      glow(c, "#8fe0ff", x + 14, y + 20, 64, 48, .45);
+      wings(c, FLAP.find(([end]) => age <= end)[1], x + 14, y + 25);
+    }
     c.globalAlpha = 1;
   }
   function weapon(c, s, x, y) {
@@ -6408,7 +6417,7 @@ const Climb = (() => {
     if (event === "hurt") { burst(mid, s.y + 20, 22, ["#ff4150", "#fff4cb", "#ffce60"], 190, 0.6); shake = 0.2; }
     if (event === "double") { // 踩出一朵雲，灑下閃亮的羽毛
       for (let i = 0; i < 12; i++) puff(mid + (i - 5.5) * 4, feet + 2, (i - 5.5) * 20, 20 + Math.random() * 30, 18 + Math.random() * 14, CLOUD, 0.45 + Math.random() * 0.25);
-      burst(mid, feet - 10, 16, ["#ffffff", "#8ff3ea", "#ffe27a"], 170, 0.6);
+      burst(mid, feet, 8, ["#ffffff", "#8ff3ea", "#ffe27a"], 130, 0.5);
     }
     if (event === "dash") { dashing(true); shake = Math.max(shake, 0.06); }
     if (event === "pickup") { banner = { text: `得到${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }

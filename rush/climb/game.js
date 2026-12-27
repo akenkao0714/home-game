@@ -272,7 +272,7 @@ const Climb = (() => {
     if (event === "hurt") { burst(mid, s.y + 20, 22, ["#ff4150", "#fff4cb", "#ffce60"], 190, 0.6); shake = 0.2; }
     if (event === "double") { // 踩出一朵雲，灑下閃亮的羽毛
       for (let i = 0; i < 12; i++) puff(mid + (i - 5.5) * 4, feet + 2, (i - 5.5) * 20, 20 + Math.random() * 30, 18 + Math.random() * 14, CLOUD, 0.45 + Math.random() * 0.25);
-      burst(mid, feet - 10, 16, ["#ffffff", "#8ff3ea", "#ffe27a"], 170, 0.6);
+      burst(mid, feet, 8, ["#ffffff", "#8ff3ea", "#ffe27a"], 130, 0.5);
     }
     if (event === "dash") { dashing(true); shake = Math.max(shake, 0.06); }
     if (event === "pickup") { banner = { text: `得到${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }
