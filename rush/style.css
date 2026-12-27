@@ -69,10 +69,17 @@ b{color:var(--tone)}
 #screen{outline:2px solid var(--tone);box-shadow:0 0 22px var(--glow);overflow:hidden;background:#060623;position:relative}
 #game{outline:0;touch-action:none;aspect-ratio:16/9;cursor:crosshair}
 #controls{color:#e3e7ff;padding:.4em .9em;background:#07061de0;text-align:center;word-spacing:.3em}
-#trail{font-size:clamp(13px,2vh,17px);gap:1.2svh}
-#trail .bar,#trailInfo,#trailScreen{width:min(97vw,132svh,1440px)}
+#trail{font-size:clamp(16px,2.7vh,26px);gap:1svh}
+/* 國字右邊直排注音；聲調在右側，輕聲在上方 */
+.zh{display:inline-flex;align-items:center;margin-right:.1em;white-space:nowrap}
+.zh i{position:relative;display:inline-flex;flex-direction:column;font-style:normal;font-size:.42em;line-height:.92;letter-spacing:0;margin-left:.08em;padding-right:.7em}
+.zh em{font-style:normal}
+.zh u{position:absolute;left:.8em;bottom:-.1em;font-size:1.5em;line-height:1;margin-left:-.27em;text-decoration:none}.zh .light u{left:.2em;bottom:auto;top:-.55em}
+.kids .go{font-size:1.5em}.story{font-size:1.9em;font-weight:700;line-height:1.7;text-align:center;margin:.6em 0;white-space:nowrap}
+
+#trail .bar,#trailInfo,#trailScreen{width:min(97vw,126svh,1440px)}
 #trailInfo{display:flex;align-items:center;gap:1.1em;white-space:nowrap}
-#trailInfo b{font-family:Consolas,monospace;font-size:1.15em}
+#trailInfo b{font-family:Consolas,monospace;font-size:1.2em}
 #trailLevels{flex:1;gap:.35em}
 #trailLevels button{flex:1;min-width:0;height:2.1em;background:#201c43;border:2px solid #443b69;color:#cbc7ed}
 #trailLevels button[aria-current=true]{background:var(--tone);border-color:var(--tone);color:#12082a}
@@ -80,8 +87,8 @@ b{color:var(--tone)}
 #trailLevels .gold{background:#ffc931}#trailLevels .silver{background:#dfe6f2}#trailLevels .bronze{background:#d8844a}
 #trailScreen{outline:2px solid var(--tone);box-shadow:0 0 22px var(--glow);overflow:hidden;background:#060623}
 #trailGame{outline:0;aspect-ratio:16/9;image-rendering:auto;touch-action:none}
-#trailControls{color:#e3e7ff;padding:.4em .9em;background:#07061de0;text-align:center}
-#trailControls .off{opacity:.4}#trailMusic.off{opacity:.45;text-decoration:line-through}#trailLevels button:disabled{opacity:.35}
+#trailControls{display:flex;flex-wrap:wrap;justify-content:center;gap:.1em 1.1em;font-size:1.2em;font-weight:bold;color:#fff;padding:.3em .9em;background:#07061de0;text-align:center}
+#trailControls>span{display:inline-flex;align-items:center;white-space:pre}#trailControls .off{display:none}#trailMusic.off{opacity:.45;text-decoration:line-through}#trailLevels button:disabled{opacity:.35}
 #touch,#trailTouch{display:none}
 #letters{display:contents}#touch[data-mode=type]>button{display:none}
 @media(pointer:coarse){

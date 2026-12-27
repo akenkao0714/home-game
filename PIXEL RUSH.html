@@ -74,10 +74,17 @@ b{color:var(--tone)}
 #screen{outline:2px solid var(--tone);box-shadow:0 0 22px var(--glow);overflow:hidden;background:#060623;position:relative}
 #game{outline:0;touch-action:none;aspect-ratio:16/9;cursor:crosshair}
 #controls{color:#e3e7ff;padding:.4em .9em;background:#07061de0;text-align:center;word-spacing:.3em}
-#trail{font-size:clamp(13px,2vh,17px);gap:1.2svh}
-#trail .bar,#trailInfo,#trailScreen{width:min(97vw,132svh,1440px)}
+#trail{font-size:clamp(16px,2.7vh,26px);gap:1svh}
+/* 國字右邊直排注音；聲調在右側，輕聲在上方 */
+.zh{display:inline-flex;align-items:center;margin-right:.1em;white-space:nowrap}
+.zh i{position:relative;display:inline-flex;flex-direction:column;font-style:normal;font-size:.42em;line-height:.92;letter-spacing:0;margin-left:.08em;padding-right:.7em}
+.zh em{font-style:normal}
+.zh u{position:absolute;left:.8em;bottom:-.1em;font-size:1.5em;line-height:1;margin-left:-.27em;text-decoration:none}.zh .light u{left:.2em;bottom:auto;top:-.55em}
+.kids .go{font-size:1.5em}.story{font-size:1.9em;font-weight:700;line-height:1.7;text-align:center;margin:.6em 0;white-space:nowrap}
+
+#trail .bar,#trailInfo,#trailScreen{width:min(97vw,126svh,1440px)}
 #trailInfo{display:flex;align-items:center;gap:1.1em;white-space:nowrap}
-#trailInfo b{font-family:Consolas,monospace;font-size:1.15em}
+#trailInfo b{font-family:Consolas,monospace;font-size:1.2em}
 #trailLevels{flex:1;gap:.35em}
 #trailLevels button{flex:1;min-width:0;height:2.1em;background:#201c43;border:2px solid #443b69;color:#cbc7ed}
 #trailLevels button[aria-current=true]{background:var(--tone);border-color:var(--tone);color:#12082a}
@@ -85,8 +92,8 @@ b{color:var(--tone)}
 #trailLevels .gold{background:#ffc931}#trailLevels .silver{background:#dfe6f2}#trailLevels .bronze{background:#d8844a}
 #trailScreen{outline:2px solid var(--tone);box-shadow:0 0 22px var(--glow);overflow:hidden;background:#060623}
 #trailGame{outline:0;aspect-ratio:16/9;image-rendering:auto;touch-action:none}
-#trailControls{color:#e3e7ff;padding:.4em .9em;background:#07061de0;text-align:center}
-#trailControls .off{opacity:.4}#trailMusic.off{opacity:.45;text-decoration:line-through}#trailLevels button:disabled{opacity:.35}
+#trailControls{display:flex;flex-wrap:wrap;justify-content:center;gap:.1em 1.1em;font-size:1.2em;font-weight:bold;color:#fff;padding:.3em .9em;background:#07061de0;text-align:center}
+#trailControls>span{display:inline-flex;align-items:center;white-space:pre}#trailControls .off{display:none}#trailMusic.off{opacity:.45;text-decoration:line-through}#trailLevels button:disabled{opacity:.35}
 #touch,#trailTouch{display:none}
 #letters{display:contents}#touch[data-mode=type]>button{display:none}
 @media(pointer:coarse){
@@ -143,9 +150,9 @@ b{color:var(--tone)}
 <div class="bar"><button class="tool" data-do="home" aria-label="回主畫面">↩</button>
 <b id="trailStage"></b><nav><button class="tool" id="trailMusic">♪</button><button class="tool audio" data-do="sound"></button></nav></div>
 <div id="trailInfo"><nav id="trailLevels" aria-label="選擇關卡"></nav>
-<span>失敗 <b id="trailDeaths">0</b></span><span>最佳 <b id="trailBest">--</b></span><span>時間 <b id="trailTime">00:00.00</b></span></div>
+<b id="trailTime">00:00.00</b></div>
 <div id="trailScreen"><canvas width="960" height="540" tabindex="0" id="trailGame" aria-label="十五境山徑遊戲畫面"></canvas></div>
-<div id="trailControls">A D 移動　 W S 樓梯　 空白鍵 跳　 <span id="trailDouble">空中再按 二段跳　 </span><span id="trailAct">J 攻擊</span>　 <span id="trailSwap">R 切換武器　 </span><span id="trailDash">K 衝刺　 </span>ESC 重來　 M 音效　 N 音樂</div>
+<div id="trailControls"><span data-zh="A D 走"></span><span data-zh="W S 爬"></span><span data-zh="空白鍵 跳"></span><span id="trailAct"></span><span id="trailDash" data-zh="K 衝刺"></span><span id="trailSwap" data-zh="R 換武器"></span><span id="trailDouble" data-zh="再按 二段跳"></span></div>
 <div id="trailTouch"><button data-key="KeyA">←</button><button data-key="KeyD">→</button><button data-key="KeyW">↑</button><button data-key="KeyS">↓</button><button data-key="Space">跳</button><button data-key="KeyJ">攻擊</button><button data-key="KeyK">衝刺</button><button data-key="KeyR">換武器</button><button data-key="Escape">重來</button></div>
 </main>
 <dialog id="modal" aria-labelledby="heading"></dialog>
@@ -2072,13 +2079,14 @@ const Core = (() => {
   };
   // 敵人的招式：near 為發動距離，windup 為蓄力，end 為收招，wait 為下次出招前的間隔（秒）。
   const MOVES = {
-    slam: { near: 170, windup: 0.55, end: 0.95, wait: 1.6 },               // 震波往兩側，跳過
-    thrust: { near: 115, windup: 0.45, stop: 0.65, end: 0.95, wait: 1.1, reach: 58 }, // 突刺，後退
+    slam: { near: 170, windup: 0.75, end: 1.15, wait: 2 },               // 震波往兩側，跳過
+    thrust: { near: 115, windup: 0.65, stop: 0.85, end: 1.2, wait: 1.6, reach: 58 }, // 突刺，後退
     fireball: { near: 1000, windup: 0.6, end: 1.1, wait: 1 },              // 貼地火球，跳過
-    breath: { near: 1000, windup: 0.9, stop: 1.6, end: 1.8, wait: 1, reach: 170 },    // 吐息，退開或繞到背後
+    breath: { near: 1000, windup: 1.3, stop: 2, end: 2.2, wait: 1, reach: 170 },    // 吐息，退開或繞到背後
     meteor: { near: 1000, windup: 0.6, end: 1.1, wait: 1.4 }               // 隕石，避開地上的標記
   };
   const SHOCK = { speed: 380, range: 150 }, BALL = { speed: 260, range: 620 }, METEOR = { warn: 0.85, fall: 0.3 };
+  const ARROW = { gravity: 900, stay: 0.5 };
   // every：出手間隔；from、to：有效的時間；reach：攻擊距離。弓箭在 from 時射出。
   const WEAPONS = {
     sword: { name: "長劍", damage: 1, every: 0.32, from: 0.04, to: 0.16, reach: 46, life: 0.22 },
@@ -2402,9 +2410,9 @@ const Core = (() => {
       o.far < (o.type === "shock" ? SHOCK : BALL).range && (o.type === "shock" || (o.x > 110 && o.x < WIDTH)));
   }
 
-  // 盾牌只有戰斧能破，破盾的那一下不扣血。
-  function strike(s, i, weapon) {
-    if (s.shield[i]) {
+  // 盾牌只擋正面，而且只有戰斧能破；破盾的那一下不扣血。from 為攻擊來的方向，與敵人面向相同就是背後。
+  function strike(s, level, i, weapon, from) {
+    if (s.shield[i] && from !== foeBox(s, level, i).dir) {
       if (weapon === "axe") s.shield[i] = false;
       s.events.push([weapon === "axe" ? "shield" : "block", i]);
       return;
@@ -2414,20 +2422,30 @@ const Core = (() => {
   }
 
   function shoot(s) {
-    s.arrows.push({ x: s.x + W / 2 + s.facing * 16, y: s.y + 18, dir: s.facing, far: 0, f: s.floor });
+    s.arrows.push({ x: s.x + W / 2 + s.facing * 16, y: s.y + 18, dir: s.facing, vx: WEAPONS.bow.speed, vy: -90, far: 0, f: s.floor, stuck: 0 });
   }
 
+  // 箭先微微上揚再下墜，站著射剛好在射程附近落地；從高處射時，超過射程後減速落下。
   function moveArrows(s, level) {
-    const { speed, range } = WEAPONS.bow;
+    const { range } = WEAPONS.bow;
     for (const a of s.arrows) {
-      a.x += a.dir * speed * STEP;
-      a.far += speed * STEP;
-      const box = { x: a.x - 8, y: a.y - 4, w: 16, h: 8 };
-      if (solids(s, level).some(b => hit(box, b))) { a.far = Infinity; continue; }
+      if (a.stuck) { a.stuck += STEP; continue; }
+      if (a.far > range) a.vx *= 1 - 12 * STEP;
+      a.vy += ARROW.gravity * STEP;
+      a.x += a.dir * a.vx * STEP;
+      a.y += a.vy * STEP;
+      a.far += a.vx * STEP;
+      const box = { x: a.x - 8, y: a.y - 4, w: 16, h: 8 }, ground = level.floors[a.f].y;
+      if (solids(s, level).some(b => hit(box, b))) { a.stuck = ARROW.stay; continue; }
       const i = level.enemies.findIndex((e, n) => s.hp[n] > 0 && e.f === a.f && hit(box, foeBox(s, level, n)));
-      if (i >= 0) { strike(s, i, "bow"); a.far = Infinity; }
+      if (i >= 0) { strike(s, level, i, "bow", a.dir); a.stuck = ARROW.stay; continue; }
+      // 落地後插在地上一下子，不再傷人；缺口上方則繼續往下掉。
+      if (a.y >= ground - 2 && a.y < ground + 12 && level.platforms.some(p => p.f === a.f && a.x >= p.x && a.x <= p.x + p.w)) {
+        a.y = ground - 2;
+        a.stuck = STEP;
+      } else if (a.y > ground + 60) a.stuck = ARROW.stay;
     }
-    if (s.arrows.length) s.arrows = s.arrows.filter(a => a.far < range);
+    if (s.arrows.length) s.arrows = s.arrows.filter(a => a.stuck < ARROW.stay);
   }
 
   function reachable(s, level) {
@@ -2468,7 +2486,7 @@ const Core = (() => {
     level.enemies.forEach((e, i) => {
       if (s.hp[i] <= 0 || e.f !== s.floor || a.hit.includes(i) || !hit(box, foeBox(s, level, i))) return;
       a.hit.push(i);
-      strike(s, i, a.type);
+      strike(s, level, i, a.type, Math.sign(foeBox(s, level, i).x + e.w / 2 - s.x - W / 2) || s.facing);
     });
     if (a.type === "axe") level.cracks.forEach((b, i) => {
       if (s.broken[i] || b.f !== s.floor || !hit(box, b)) return;
@@ -2580,6 +2598,7 @@ if (typeof module !== "undefined") module.exports = Core;
 //   enemies  [種類, 左, 右, 樓層, 速度, 延遲]
 //   pickups  [武器, x, 樓層]             blocks  [x, 樓層]（高牆，要二段跳）
 //   cracks   [x, 樓層]（裂牆，要戰斧）
+// 給小朋友玩：敵人巡邏範圍內不放機關，玩家走過來的那一側至少留 90 像素空地（測試會檢查）。
 // 能跨越的缺口寬度：一般跳躍約 180、衝刺約 300、二段跳約 280、衝刺加二段跳約 400。
 // medals 為 [金, 銀] 秒數上限，其餘過關為銅牌。
 const LEVELS = (() => {
@@ -2625,113 +2644,103 @@ const LEVELS = (() => {
 
   return [
     { name: "暮色山徑", theme: "dusk", medals: [16, 21], ...loop(),
-      tip: "跳過石頭，爬上樓梯，再爬下來到旗子",
+      tip: "跳過石頭，走到旗子",
       rocks: [[220, 0], [400, 0], [420, 1], [240, 1], [300, 2], [520, 2]] },
 
     { name: "晨霧竹林", theme: "bamboo", medals: [17, 23], mirror: true,
       ...loop([], [[430, 80], [230, 90]]),
-      tip: "二樓有缺口，三樓有滾石，失敗會退回該層起點",
+      tip: "小心缺口、滾石",
       rocks: [[220, 0], [420, 0]], boulders: [[700, 200, 2, 130, 2.9]] },
 
     { name: "沙漠遺跡", theme: "desert", medals: [19, 27],
       ...up([], [[640, 90], [240, 250]]),
-      tip: "地上有長劍！靠近按 J 拾取，再按 J 砍倒小怪",
+      tip: "按 J 撿長劍，再按 J 攻擊",
       pickups: [["sword", 150, 0]],
-      spikes: [[250, 50, 0], [680, 60, 0]], rocks: [[390, 0]],
+      spikes: [[270, 50, 0]],
       crumbles: [[390, 60, 1], [280, 60, 1]],
-      boulders: [[800, 480, 2, 150, 2.5]],
-      enemies: [["slime", 460, 660, 0, 50], ["slime", 200, 420, 2, 55]] },
+      boulders: [[800, 560, 2, 150, 2.5]],
+      enemies: [["slime", 480, 720, 0, 45], ["slime", 220, 440, 2, 45]] },
 
     { name: "冰雪峽谷", theme: "ice", medals: [20, 30],
       ...down([], [[330, 270]], [[260, 90]]),
-      tip: "冰柱晃動就要落下，看準空檔再通過",
-      drops: [[240, 0, 2.4], [400, 0, 2.4, 0.8], [560, 0, 2.4, 1.6]], rocks: [[640, 0]],
+      tip: "小心冰柱掉下來",
+      drops: [[240, 0, 2.4], [400, 0, 2.4, 0.8]],
       movers: [[330, 600, 84, 1, 4]],
-      spikes: [[730, 40, 1], [480, 40, 2], [690, 40, 2]],
-      enemies: [["slime", 690, 850, 0, 50], ["slime", 110, 310, 1, 60], ["slime", 770, 890, 2, 50]] },
+      spikes: [[730, 40, 1], [450, 40, 2]],
+      enemies: [["slime", 580, 820, 0, 45], ["slime", 610, 860, 2, 45]] },
 
     { name: "熔岩洞窟", theme: "lava", medals: [19, 28],
       ...around([], [[690, 90], [480, 90]]),
-      tip: "看準噴火的空檔。拿到終點的疾風之靴就能衝刺！",
+      tip: "躲開噴火，拿到靴子",
       rocks: [[130, 0]],
-      jets: [[390, 1, 1, 1.5], [550, 1, 1, 1.5, 0.8], [710, 1, 1, 1.5, 1.6], [630, 2, 0.9, 1.4]],
-      boulders: [[820, 450, 3, 160, 2.3]],
-      enemies: [["slime", 420, 540, 1, 50], ["slime", 390, 480, 2, 45], ["slime", 640, 800, 3, 60]] },
+      jets: [[390, 1, 1, 1.5], [710, 1, 1, 1.5, 1.6], [630, 2, 0.9, 1.4]],
+      enemies: [["slime", 490, 670, 1, 45], ["slime", 540, 800, 3, 50]] },
 
     { name: "螢光菇林", theme: "mushroom", medals: [18, 25], mirror: true,
-      ...loop([[190, 240]], [[260, 240]]),
-      tip: "缺口太寬了？先跳起來，再按 K 往前衝刺",
-      spikes: [[480, 50, 2]],
-      enemies: [["slime", 460, 600, 0, 50], ["slime", 130, 250, 1, 50], ["slime", 210, 440, 2, 60],
-        ["slime", 560, 740, 2, 70]] },
+      ...loop([[120, 240]], [[260, 240]]),
+      tip: "跳起來，再按 K 衝刺",
+      enemies: [["slime", 470, 610, 0, 45], ["slime", 230, 420, 2, 50], ["slime", 560, 740, 2, 50]] },
 
     { name: "月夜古堡", theme: "castle", medals: [20, 30], mirror: true,
       ...up([[470, 80]], [[390, 260]], []),
-      tip: "撿起弓箭，跳起來才射得到蝙蝠。按 R 切換武器",
+      tip: "撿弓箭，按 R 換武器",
       pickups: [["bow", 140, 0]],
-      spikes: [[230, 50, 0]], rocks: [[250, 2]],
-      enemies: [["bat", 300, 460, 0, 70], ["bat", 580, 780, 0, 80], ["slime", 170, 370, 1, 70],
-        ["golem", 520, 800, 2, 40]] },
+      enemies: [["bat", 290, 450, 0, 50], ["bat", 650, 820, 0, 60], ["slime", 120, 270, 1, 50],
+        ["golem", 460, 800, 2, 40]] },
 
     { name: "深海神殿", theme: "sea", medals: [21, 31], mirror: true,
-      ...down([], [[580, 240], [230, 200]], [[560, 90]]),
-      tip: "螃蟹跑得很快，海流噴發前會先冒泡",
-      drops: [[230, 0, 2.2], [390, 0, 2.2, 1.1]], spikes: [[660, 50, 0]],
+      ...down([], [[580, 240], [230, 200]], [[380, 90]]),
+      tip: "小心海流、螃蟹",
+      drops: [[230, 0, 2.2], [390, 0, 2.2, 1.1]],
       crumbles: [[300, 60, 1]],
-      jets: [[250, 2, 0.9, 1.4], [420, 2, 0.9, 1.4, 1.1]],
-      enemies: [["spiny", 440, 640, 0, 120], ["bat", 440, 780, 1, 80], ["golem", 670, 850, 2, 40]] },
+      jets: [[250, 2, 0.9, 1.4]],
+      enemies: [["spiny", 510, 760, 0, 80], ["golem", 610, 850, 2, 40]] },
 
     { name: "霓虹都市", theme: "neon", medals: [18, 28], mirror: true,
-      ...around([[420, 250]], [[470, 260]]),
-      tip: "雷射、無人機和守衛機器人，一層比一層密",
-      jets: [[150, 0, 0.8, 1.3], [350, 1, 0.8, 1.4]],
-      boulders: [[830, 560, 3, 170, 2.3]],
-      enemies: [["bat", 430, 680, 1, 90], ["golem", 730, 850, 1, 30], ["spiny", 740, 850, 2, 90],
-        ["slime", 470, 700, 3, 80]] },
+      ...around([[330, 240]], [[470, 260]]),
+      tip: "小心雷射、機器人",
+      jets: [[150, 0, 0.8, 1.3], [450, 3, 0.8, 1.4]],
+      enemies: [["golem", 690, 840, 1, 30], ["spiny", 580, 820, 3, 70]] },
 
     { name: "星空王座", theme: "space", medals: [24, 36],
-      ...up([[250, 90]], [[590, 250], [220, 190]], []),
-      tip: "守衛踏地會放出震波，跳起來躲開！拿到終點的雲之羽翼就能二段跳！",
-      spikes: [[740, 50, 0]], rocks: [[140, 0]],
+      ...up([[200, 90]], [[590, 250], [220, 190]], []),
+      tip: "跳過震波，拿到翅膀",
       crumbles: [[285, 60, 1]],
-      jets: [[420, 0, 0.8, 1.4], [500, 1, 0.8, 1.4, 0.6], [240, 2, 0.8, 1.5]],
-      enemies: [["golem", 500, 720, 0, 50], ["bat", 460, 700, 1, 90], ["spiny", 300, 460, 2, 110],
-        ["golem", 540, 830, 2, 60]] },
+      jets: [[390, 0, 0.8, 1.4], [500, 1, 0.8, 1.4, 0.6], [240, 2, 0.8, 1.5]],
+      enemies: [["golem", 520, 790, 0, 40], ["golem", 460, 820, 2, 45]] },
 
     { name: "雲海浮島", theme: "cloud", medals: [24, 36],
-      ...up([[620, 90]], [[220, 240]], [[250, 90]]),
-      tip: "高牆擋路！在空中再按一次空白鍵，就能二段跳",
-      blocks: [[250, 0], [690, 1], [440, 2]],
-      enemies: [["slime", 380, 580, 0, 60], ["bat", 480, 660, 1, 70], ["golem", 580, 830, 2, 45]] },
+      ...up([[640, 90]], [[220, 240]], [[200, 90]]),
+      tip: "空中再按空白鍵，跳更高",
+      blocks: [[250, 0], [690, 1], [390, 2]],
+      enemies: [["slime", 400, 610, 0, 50], ["golem", 550, 830, 2, 40]] },
 
     { name: "地底礦坑", theme: "mine", medals: [28, 42],
       ...down([], [[350, 240]], []),
-      tip: "戰斧能打碎裂牆與盾牌，小心持盾兵的突刺",
+      tip: "撿戰斧，打破裂牆",
       pickups: [["axe", 150, 0]],
-      cracks: [[290, 0], [250, 2]], blocks: [[720, 0], [720, 1], [700, 2]],
-      drops: [[620, 2, 2.4]],
-      enemies: [["knight", 420, 640, 0, 45], ["slime", 140, 320, 1, 70], ["knight", 380, 580, 2, 55]] },
+      cracks: [[290, 0], [220, 2]], blocks: [[720, 0], [720, 1], [720, 2]],
+      enemies: [["knight", 450, 670, 0, 40], ["slime", 120, 240, 1, 45], ["knight", 380, 640, 2, 45]] },
 
     { name: "機械鐘塔", theme: "clock", medals: [28, 42], mirror: true,
-      ...up([[230, 270]], [[330, 320]], []),
-      tip: "缺口特別寬：二段跳之後，再接衝刺",
-      movers: [[230, 500, 80, 0, 3.6]], blocks: [[620, 0], [270, 2]],
-      jets: [[230, 1, 0.8, 1.5]], spikes: [[420, 50, 2]],
-      enemies: [["knight", 680, 830, 0, 45], ["spiny", 700, 830, 1, 80], ["golem", 540, 830, 2, 55]] },
+      ...up([[130, 270]], [[330, 320]], []),
+      tip: "二段跳，再按 K 衝刺",
+      movers: [[130, 400, 80, 0, 3.6]], blocks: [[490, 0], [270, 2]],
+      jets: [[230, 1, 0.8, 1.5]],
+      enemies: [["knight", 630, 830, 0, 40], ["golem", 450, 820, 2, 45]] },
 
     { name: "雷雨天空城", theme: "storm", medals: [28, 42], mirror: true,
-      ...around([[380, 320]], [[480, 90]], [[480, 250]]),
-      tip: "閃電落下前地面會發光，別急著衝",
-      rocks: [[130, 0]], blocks: [[620, 2]],
-      jets: [[330, 1, 0.8, 1.4], [430, 2, 0.8, 1.5, 0.7], [440, 3, 0.8, 1.6]],
-      enemies: [["bat", 420, 680, 1, 80], ["knight", 670, 820, 2, 45], ["golem", 750, 890, 3, 35]] },
+      ...around([[380, 320]], [[480, 90]], [[430, 90]]),
+      tip: "小心地上的閃電",
+      rocks: [[130, 0]], blocks: [[680, 2]],
+      jets: [[330, 1, 0.8, 1.4], [790, 2, 0.8, 1.5, 0.7]],
+      enemies: [["golem", 640, 870, 3, 35]] },
 
     { name: "龍之巔", theme: "dragon", medals: [45, 68],
-      ...up([[470, 240]], [[300, 320]], []),
-      tip: "最終關！跳過火球、退開吐息、避開隕石的落點",
-      blocks: [[220, 0]], cracks: [[740, 1]],
-      jets: [[350, 0, 0.8, 1.5]],
-      enemies: [["knight", 730, 850, 0, 40], ["spiny", 130, 290, 1, 80], ["dragon", 520, 860, 2, 40]] }
+      ...up([[510, 240]], [[300, 320]], []),
+      tip: "打倒巨龍！",
+      blocks: [[150, 0]], cracks: [[740, 1]],
+      enemies: [["knight", 300, 480, 0, 40], ["dragon", 520, 860, 2, 40]] }
   ];
 })();
 if (typeof module !== "undefined") module.exports = LEVELS;
@@ -5680,11 +5689,7 @@ const Actors = (() => {
       if (act === "breath") {
         const area = Core.reachBox(s, level, i);
         if (area) breath(c, area, b.dir, t, b.y + 38);
-        else if (charging) { // 先標出吐息範圍
-          c.globalAlpha = floor(t * 12) % 2 ? .75 : .35;
-          for (let k = 0; k < move.reach; k += 14) rect(c, "#ff5038", b.dir > 0 ? b.x + b.w + k : b.x - k - 10, e.y - 4, 10, 4);
-          c.globalAlpha = 1;
-        }
+        else if (charging) breathWarning(c, b.dir > 0 ? b.x + b.w : b.x, e.y, b.dir, move.reach, foe.t / move.windup, t, b.y + 38);
       }
       if (charging) { // 驚嘆號：快要出招了
         const x = round(b.x + b.w / 2), y = b.y - (tall ? 52 : 34) + (floor(t * 12) % 2) * 2;
@@ -5748,6 +5753,7 @@ const Actors = (() => {
     return im;
   }
   function player(c, s) {
+    animate(s);
     const x = round(s.x), y = round(s.y), flip = s.facing < 0;
     if (s.dead > 0) {
       const p = 1 - s.dead / DEAD, im = heroImage("jump");
@@ -5783,12 +5789,22 @@ const Actors = (() => {
       if (c.globalAlpha > 0 && c.globalAlpha < 1) put(c, tint(im), x - s.facing * k * 24, y, flip);
       c.globalAlpha = 1;
     }
+    doubleJump(c, s, x, y);
+    const turn = (s.t - motion.at) / SPIN, spin = turn >= 0 && turn < 1 && !s.onGround && s.ladder < 0 && !s.attack && s.dash <= 0;
+    c.save();
+    if (spin) { // 往前翻一圈，武器一起轉
+      c.imageSmoothingEnabled = false;
+      c.translate(x + 14, y + 20);
+      c.rotate(s.facing * round((1 - (1 - turn) ** 2) * 16) * TAU / 16);
+      c.translate(-x - 14, -y - 20);
+    }
     const behind = lag(s) > .5; // 甩到身後時由身體遮住握把
     if (behind) weapon(c, s, x, y);
     // 圖的左右留白都是 10，翻轉後仍對齊碰撞範圍。
     put(c, im, x, y, flip);
     c.globalAlpha = 1;
     if (!behind) weapon(c, s, x, y);
+    c.restore();
   }
 
   // 蓄力時身體往上或往後，出手時落下或前衝。
@@ -5798,6 +5814,32 @@ const Actors = (() => {
     if (foe.act === "slam") return { x: 0, y: done ? 0 : -round(p * 5) * 2 };
     if (foe.act === "thrust") return { x: foe.dir * (done ? (foe.t < move.stop ? 12 : 4) : -round(p * 4) * 2), y: 0 };
     return { x: done ? 0 : -foe.dir * round(p * 3) * 2, y: 0 };
+  }
+  // 吐息預警：紅色區塊是會燒到的範圍，由龍嘴往外填滿就噴火；箭頭指向安全的方向。
+  function breathWarning(c, front, ground, dir, reach, p, t, mouth) {
+    const h = 48, top = ground - h, bar = (from, w, y, k, color) => rect(c, color, dir > 0 ? front + from : front - from - w, y, w, k);
+    c.globalAlpha = .4;
+    bar(0, reach, top, h, "#ff2a2a");
+    c.globalAlpha = .55;
+    bar(0, even(reach * p), top, h, "#ff8a1f");
+    c.globalAlpha = 1;
+    for (let k = 0; k < reach; k += 20) bar(k, 12, top, 4, "#ffe08a");
+    bar(0, reach, ground - 4, 4, "#ff4040");
+    for (let n = 0; n < 3; n++) { // 往外移動的箭頭
+      const x = 14 + even(mod(n * 44 + t * 90, 132));
+      for (let k = 0; k < 6; k++) {
+        const far = k < 3 ? k : 5 - k;
+        bar(x + far * 6 - 2, 14, top + 8 + k * 5, 7, ink);
+        bar(x + far * 6, 10, top + 9 + k * 5, 5, "#ffffff");
+      }
+    }
+    for (let k = 0; k < 7; k++) bar(reach - 4, 8, top - 8 + k * 8, 8, k % 2 ? ink : "#ffd24d"); // 安全線
+    const size = 16 + p * 34; // 龍嘴聚火
+    glow(c, "#ff7a2a", front, mouth, size * 1.6, size * 1.6, .8);
+    for (let i = 0; i < 14; i++) {
+      const q = 1 - mod(t * 1.8 + hash(i, 43), 1), a = hash(i, 44) * TAU;
+      rect(c, FIRE[q < .4 ? 4 : 2], even(front + cos(a) * q * size), even(mouth + sin(a) * q * size), 6, 6);
+    }
   }
   // 從嘴巴（mouth 高度）斜噴到地面，再往前捲。
   function breath(c, a, dir, t, mouth) {
@@ -5881,12 +5923,52 @@ const Actors = (() => {
     const { DASH_WAIT: all, DASH_TIME: time } = Core, p = s.dash > 0 ? min(1, (all - s.dashWait) / .04) : max(0, 1 - (all - time - s.dashWait) / .16);
     return p * p * (3 - 2 * p);
   }
+  // 只影響畫面的動作：sway 是武器上下的慣性（彈簧），spin 是二段跳的翻滾。
+  const SPIN = .4, motion = { t: -1, sway: 0, speed: 0, ready: true, at: -9, x: 0, y: 0 };
+  function animate(s) {
+    const m = motion, dt = s.t - m.t, still = s.onGround || s.ladder >= 0 || s.dead > 0 || s.dash > 0;
+    const goal = still ? 0 : max(-1, min(1, -s.vy / 420)); // 往上跳時武器往下沉，下墜時往上飄
+    if (dt < 0 || dt > .2) Object.assign(m, { sway: goal, speed: 0, at: -9, ready: s.airJump });
+    else for (let left = dt; left > 1e-6; left -= 1 / 120) {
+      const h = min(left, 1 / 120);
+      m.speed += ((goal - m.sway) * 420 - m.speed * 17) * h;
+      m.sway += m.speed * h;
+    }
+    if (m.ready && !s.airJump && !s.onGround) Object.assign(m, { at: s.t, x: s.x + 14, y: s.y + 40 });
+    m.ready = s.airJump;
+    m.t = s.t;
+  }
+  // 二段跳：腳下兩圈光環擴散，背後張開翅膀拍動。
+  function doubleJump(c, s, x, y) {
+    const age = s.t - motion.at;
+    if (age < 0 || age > .55 || s.dead > 0) return;
+    for (let ring = 0; ring < 2; ring++) {
+      const p = (age - ring * .08) / .4;
+      if (p <= 0 || p >= 1) continue;
+      c.globalAlpha = 1 - p;
+      for (let i = 0; i < 28; i++) {
+        const a = i * TAU / 28, r = 10 + p * 46;
+        rect(c, ring ? "#8ff3ea" : "#ffffff", even(motion.x + cos(a) * r), even(motion.y + ring * 6 + sin(a) * r * .3), 4, 4);
+      }
+    }
+    if (s.onGround || s.ladder >= 0) { c.globalAlpha = 1; return; }
+    const flap = sin(age * 26) * .55, open = min(1, age / .07);
+    c.globalAlpha = min(1, (.55 - age) / .15);
+    glow(c, "#8ff3ea", x + 14, y + 20, 70, 56, .5);
+    for (const side of [-1, 1]) for (const [grow, pick] of [[2, () => ink], [0, k => ["#ffffff", "#e4f6ff", "#bfe6ff", "#8fd0f5"][k]]])
+      for (let k = 3; k >= 0; k--) { // 四根羽毛
+        const a = -.75 + k * .38 + flap, long = (40 - k * 6) * open;
+        for (let q = 6; q < long; q += 4) rect(c, pick(k), even(x + 14 + side * cos(a) * q) - 3 - grow, even(y + 20 + sin(a) * q) - 3 - grow, 6 + grow * 2, 6 + grow * 2);
+      }
+    c.globalAlpha = 1;
+  }
   function weapon(c, s, x, y) {
     if (!s.weapon || s.ladder >= 0) return;
     const { facing: dir, attack } = s, hx = x + 14 + dir * 9, hy = y + 29;
     if (!attack) {
       const back = lag(s), bow = s.weapon === "bow";
-      return hold(c, s.weapon, hx - dir * back * (bow ? 26 : 16), hy - back * 2, bow ? -back * .7 : -1 - back * 1.9, dir);
+      const sway = motion.sway * (1 - back);
+      return hold(c, s.weapon, hx - dir * back * (bow ? 26 : 16), hy - back * 2 + sway * 5, bow ? -back * .7 + sway * .6 : -1 - back * 1.9 + sway * (sway > 0 ? 1.15 : .9), dir);
     }
     const w = Core.WEAPONS[attack.type], k = attack.t;
     if (attack.type === "bow") {
@@ -6000,12 +6082,57 @@ const Actors = (() => {
     if (Core.locked(s, level)) lock(ctx, level.flag, now);
     player(ctx, s);
     s.shots.forEach(o => shot(ctx, skin, theme, o, t));
-    s.arrows.forEach(a => hold(ctx, "arrow", a.x - a.dir * 14, a.y, 0, a.dir));
+    s.arrows.forEach(a => {
+      const angle = Math.atan2(a.vy, a.vx); // 箭頭朝著飛行方向，尖端對準實際位置
+      hold(ctx, "arrow", a.x - a.dir * cos(angle) * 14, a.y - sin(angle) * 14, angle, a.dir);
+    });
     ctx.restore();
   }
 
   return { draw, relic };
 })();
+</script>
+<script>// 注音：畫面上給小朋友看的字都要在這裡登記。聲調寫在最後，輕聲「˙」也寫在最後。
+const Zhuyin = (() => {
+  "use strict";
+  const TABLE = `第ㄉㄧˋ 關ㄍㄨㄢ 暮ㄇㄨˋ 色ㄙㄜˋ 山ㄕㄢ 徑ㄐㄧㄥˋ 晨ㄔㄣˊ 霧ㄨˋ 竹ㄓㄨˊ 林ㄌㄧㄣˊ 沙ㄕㄚ 漠ㄇㄛˋ 遺ㄧˊ 跡ㄐㄧ
+    冰ㄅㄧㄥ 雪ㄒㄩㄝˇ 峽ㄒㄧㄚˊ 谷ㄍㄨˇ 熔ㄖㄨㄥˊ 岩ㄧㄢˊ 洞ㄉㄨㄥˋ 窟ㄎㄨ 螢ㄧㄥˊ 光ㄍㄨㄤ 菇ㄍㄨ 月ㄩㄝˋ 夜ㄧㄝˋ 古ㄍㄨˇ 堡ㄅㄠˇ
+    深ㄕㄣ 海ㄏㄞˇ 神ㄕㄣˊ 殿ㄉㄧㄢˋ 霓ㄋㄧˊ 虹ㄏㄨㄥˊ 都ㄉㄨ 市ㄕˋ 星ㄒㄧㄥ 空ㄎㄨㄥ 王ㄨㄤˊ 座ㄗㄨㄛˋ 雲ㄩㄣˊ 浮ㄈㄨˊ 島ㄉㄠˇ
+    地ㄉㄧˋ 底ㄉㄧˇ 礦ㄎㄨㄤˋ 坑ㄎㄥ 機ㄐㄧ 械ㄒㄧㄝˋ 鐘ㄓㄨㄥ 塔ㄊㄚˇ 雷ㄌㄟˊ 雨ㄩˇ 天ㄊㄧㄢ 城ㄔㄥˊ 龍ㄌㄨㄥˊ 之ㄓ 巔ㄉㄧㄢ
+    跳ㄊㄧㄠˋ 過ㄍㄨㄛˋ 石ㄕˊ 走ㄗㄡˇ 到ㄉㄠˋ 旗ㄑㄧˊ 小ㄒㄧㄠˇ 心ㄒㄧㄣ 缺ㄑㄩㄝ 口ㄎㄡˇ 滾ㄍㄨㄣˇ 按ㄢˋ 撿ㄐㄧㄢˇ 長ㄔㄤˊ 劍ㄐㄧㄢˋ 再ㄗㄞˋ
+    攻ㄍㄨㄥ 擊ㄐㄧˊ 柱ㄓㄨˋ 掉ㄉㄧㄠˋ 下ㄒㄧㄚˋ 來ㄌㄞˊ 躲ㄉㄨㄛˇ 開ㄎㄞ 噴ㄆㄣ 火ㄏㄨㄛˇ 拿ㄋㄚˊ 靴ㄒㄩㄝ 起ㄑㄧˇ 衝ㄔㄨㄥ 刺ㄘˋ
+    弓ㄍㄨㄥ 箭ㄐㄧㄢˋ 換ㄏㄨㄢˋ 武ㄨˇ 器ㄑㄧˋ 流ㄌㄧㄡˊ 螃ㄆㄤˊ 蟹ㄒㄧㄝˋ 射ㄕㄜˋ 人ㄖㄣˊ 震ㄓㄣˋ 波ㄅㄛ 翅ㄔˋ 膀ㄅㄤˇ 中ㄓㄨㄥ 白ㄅㄞˊ 鍵ㄐㄧㄢˋ
+    更ㄍㄥˋ 高ㄍㄠ 戰ㄓㄢˋ 斧ㄈㄨˇ 打ㄉㄚˇ 破ㄆㄛˋ 裂ㄌㄧㄝˋ 牆ㄑㄧㄤˊ 二ㄦˋ 段ㄉㄨㄢˋ 上ㄕㄤˋ 的ㄉㄜ˙ 閃ㄕㄢˇ 電ㄉㄧㄢˋ 倒ㄉㄠˇ 巨ㄐㄩˋ
+    學ㄒㄩㄝˊ 會ㄏㄨㄟˋ 新ㄒㄧㄣ 技ㄐㄧˋ 能ㄋㄥˊ 往ㄨㄤˇ 前ㄑㄧㄢˊ 了ㄌㄜ˙ 登ㄉㄥ 頂ㄉㄧㄥˇ 成ㄔㄥˊ 功ㄍㄨㄥ 金ㄐㄧㄣ 銀ㄧㄣˊ 銅ㄊㄨㄥˊ 牌ㄆㄞˊ
+    一ㄧ 玩ㄨㄢˊ 得ㄉㄜˊ 終ㄓㄨㄥ 點ㄉㄧㄢˇ 爬ㄆㄚˊ 樓ㄌㄡˊ 梯ㄊㄧ 重ㄔㄨㄥˊ 十ㄕˊ 五ㄨˇ 境ㄐㄧㄥˋ 始ㄕˇ 遊ㄧㄡˊ 戲ㄒㄧˋ
+    用ㄩㄥˋ 壁ㄅㄧˋ 盾ㄉㄨㄣˋ 就ㄐㄧㄡˋ 你ㄋㄧˇ 好ㄏㄠˇ 棒ㄅㄤˋ 強ㄑㄧㄤˊ 太ㄊㄞˋ 是ㄕˋ 手ㄕㄡˇ 怪ㄍㄨㄞˋ 物ㄨˋ`;
+  // 同一個字在這些詞裡讀音不同。
+  const WORDS = { "空白": ["ㄎㄨㄥˋ", "ㄅㄞˊ"], "石頭": ["ㄕˊ", "ㄊㄡ˙"], "旗子": ["ㄑㄧˊ", "ㄗ˙"], "靴子": ["ㄒㄩㄝ", "ㄗ˙"], "一關": ["ㄧˋ", "ㄍㄨㄢ"] };
+  const sounds = new Map(TABLE.split(/\s+/).map(v => [v[0], v.slice(1)])), missing = new Set();
+
+  // 拆成 [字, 注音]；不是國字時注音為空字串。
+  function split(text) {
+    const out = [];
+    for (let i = 0; i < text.length; i++) {
+      const word = WORDS[text.slice(i, i + 2)];
+      if (word) { out.push([text[i], word[0]], [text[i + 1], word[1]]); i++; continue; }
+      const sound = sounds.get(text[i]) || "";
+      if (!sound && /[\u4e00-\u9fff]/.test(text[i])) missing.add(text[i]);
+      out.push([text[i], sound]);
+    }
+    return out;
+  }
+  // 注音本體與聲調分開，方便直排。
+  const parts = sound => ({ letters: [...sound.replace(/[ˊˇˋ˙]/g, "")], tone: (sound.match(/[ˊˇˋ˙]/) || [""])[0] });
+  const html = text => split(text).map(([char, sound]) => {
+    if (!sound) return char;
+    const { letters, tone } = parts(sound);
+    return `<span class="zh">${char}<i${tone === "˙" ? ' class="light"' : ""}>${letters.map(v => `<em>${v}</em>`).join("")}${tone ? `<u>${tone}</u>` : ""}</i></span>`;
+  }).join("");
+
+  return { split, parts, html, missing };
+})();
+if (typeof module !== "undefined") module.exports = Zhuyin;
 </script>
 <script>// 十五境山徑主程式：按鍵、時間、紀錄、介面與特效。規則在 core.js，關卡在 levels.js。
 // 由 arcade.js 呼叫 open()、close()；載入時不碰畫面，沒有開啟時不處理按鍵也不繪圖。
@@ -6023,9 +6150,11 @@ const Climb = (() => {
   // 正式發布時改為 true：過關才解鎖下一關。
   const LOCKED = false;
   const SKILLS = {
-    dash: { item: "疾風之靴", name: "衝刺", how: "按 K 往前衝，能越過更寬的缺口" },
-    double: { item: "雲之羽翼", name: "二段跳", how: "在空中再按一次空白鍵，能翻過高牆" }
+    dash: { name: "衝刺", how: "按 K 往前衝" },
+    double: { name: "二段跳", how: "空中再按空白鍵" }
   };
+  const HINTS = { hit: "按 J 攻擊小怪", change: "按 R 換武器", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧" };
+  const PRAISE = { gold: "太強了！你是高手！", silver: "你好強！", bronze: "你好棒！" };
   const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略空白鍵，避免誤跳過過關畫面
 
   let save = { best: [], music: true };
@@ -6042,7 +6171,7 @@ const Climb = (() => {
   }
 
   let index = 0, level = levels[0], s = Core.create(level);
-  let started, last, accumulator, result, particles, flash, shake, banner, stepY, wonAt;
+  let swapped = false, started, last, accumulator, result, particles, flash, shake, banner, stepY, wonAt;
   const held = new Set();
   let pressed = {}, lastX = 0;
 
@@ -6060,7 +6189,7 @@ const Climb = (() => {
     index = i;
     level = levels[i];
     reset();
-    $("trailStage").textContent = `第 ${i + 1} 關　${level.name}`;
+    $("trailStage").innerHTML = Zhuyin.html(`第 ${i + 1} 關　${level.name}`);
     Tunes.play(Math.floor(i / 5));
     refresh();
   }
@@ -6068,7 +6197,7 @@ const Climb = (() => {
   function reset() {
     clearInput();
     s = Core.create(level);
-    started = false;
+    started = swapped = false;
     result = null;
     particles = [];
     flash = shake = 0;
@@ -6079,16 +6208,18 @@ const Climb = (() => {
 
   // 說明列：沒有的能力變淡，並顯示手上的武器。
   function gear() {
-    const near = Core.reachable(s, level) >= 0, name = s.weapon && Core.WEAPONS[s.weapon].name;
-    label("trailAct", near ? "J 拾取武器" : name ? `J 攻擊（${name}）` : "J 攻擊");
-    $("trailAct").classList.toggle("off", !near && !name);
+    const near = Core.reachable(s, level) >= 0, act = near ? `J 撿${Core.WEAPONS[level.pickups[Core.reachable(s, level)].type].name}` : "J 攻擊";
+    if ($("trailAct").dataset.text !== act) {
+      $("trailAct").dataset.text = act;
+      $("trailAct").innerHTML = Zhuyin.html(act);
+    }
+    $("trailAct").classList.toggle("off", !near && !s.weapon);
     $("trailSwap").classList.toggle("off", s.owned.length < 2);
     $("trailDash").classList.toggle("off", !level.dash);
     $("trailDouble").classList.toggle("off", !level.double);
   }
 
   function refresh() {
-    $("trailBest").textContent = save.best[index] ? formatTime(save.best[index]) : "--";
     [...$("trailLevels").children].forEach((b, i) => {
       b.setAttribute("aria-current", i === index);
       b.disabled = !open(i);
@@ -6143,6 +6274,7 @@ const Climb = (() => {
   function setup() {
     canvas = $("trailGame");
     ctx = canvas.getContext("2d");
+    document.querySelectorAll("#trail [data-zh]").forEach(e => { e.innerHTML = Zhuyin.html(e.dataset.zh); });
     levels.forEach((_, i) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -6227,6 +6359,27 @@ const Climb = (() => {
     }
   }
 
+  // 煙塵與雲朵：由小變大、慢慢飄散。streak 為衝刺的風切線。
+  function puff(x, y, vx, vy, size, colors, life) {
+    particles.push({ x, y, vx, vy, life, max: life, size, puff: true, g: -30, color: colors[Math.floor(Math.random() * colors.length)] });
+  }
+  function streak(x, y, w, color, life = 0.2) {
+    particles.push({ x, y, vx: -s.facing * 60, vy: 0, life, max: life, size: 2, w, g: 0, color });
+  }
+  const SAND = ["#e8c98c", "#cfa262", "#a87b48", "#f6e2b4"], CLOUD = ["#ffffff", "#e4f6ff", "#bfe6ff"];
+  // 衝刺：在地上揚起沙塵，在空中只有風切線。
+  function dashing(first) {
+    const back = s.x + Core.W / 2 - s.facing * 12, feet = s.y + Core.H;
+    if (s.onGround) {
+      for (let i = 0; i < (first ? 16 : 4); i++)
+        puff(back - s.facing * Math.random() * 14, feet - 3 - Math.random() * 8, -s.facing * (30 + Math.random() * (first ? 210 : 90)), -10 - Math.random() * (first ? 80 : 45), 24 + Math.random() * 22, SAND, 0.45 + Math.random() * 0.45);
+      for (let i = 0; i < (first ? 14 : 2); i++) // 踢起的小石子
+        particles.push({ x: back, y: feet - 4, vx: -s.facing * (80 + Math.random() * 220), vy: -60 - Math.random() * 160, life: 0.5, max: 0.5, size: 4, g: 700, color: SAND[i % 3] });
+    }
+    if (first || Math.random() < 0.6) for (let i = 0; i < (first ? 5 : 1); i++)
+      streak(back - s.facing * (10 + Math.random() * 30), s.y + 4 + Math.random() * 30, 26 + Math.random() * 40, i % 2 ? "#8ff3ea" : "#ffffff");
+  }
+
   const DUST = ["#fff4dc", "#d8c9b8", "#a8998f"], FIRE = ["#fff7c9", "#ffce60", "#ff8a2a", "#ff3d34"];
   function react(event) {
     const feet = s.y + Core.H, mid = s.x + Core.W / 2;
@@ -6235,6 +6388,7 @@ const Climb = (() => {
       const x = b.x + b.w / 2, y = b.y + b.h / 2;
       if (kind === "block") {
         burst(s.x + Core.W / 2 + s.facing * 34, s.y + 14, 8, ["#ffffff", "#dfe6f5", "#ffd24d"], 150, 0.3);
+        if (s.owned.includes("axe") && !hint()) banner = { text: HINTS.shield, life: 2 };
         return Sound.play("block");
       }
       if (kind === "shield" || kind === "crack") {
@@ -6245,17 +6399,21 @@ const Climb = (() => {
       }
       burst(x, y, hp > 0 ? 12 : 34, FIRE, hp > 0 ? 160 : 260, 0.6);
       shake = hp > 0 ? 0.08 : 0.2;
-      if (hp <= 0 && i === level.boss) { flash = 0.2; shake = 0.7; banner = { text: "終點開放了！", life: 2 }; burst(x, y, 60, FIRE, 420, 1.2, 80); }
+      if (hp <= 0 && i === level.boss) { flash = 0.2; shake = 0.7; banner = { text: "終點開了！", life: 2 }; burst(x, y, 60, FIRE, 420, 1.2, 80); }
       return Sound.play(hp > 0 ? "hit" : "kill");
     }
     Sound.play(event);
     if (event === "jump" || event === "land") burst(mid, feet, event === "jump" ? 5 : 8, DUST, 60, 0.3, 20);
     if (event === "crumble") burst(mid, feet + 4, 8, DUST, 70, 0.4);
     if (event === "hurt") { burst(mid, s.y + 20, 22, ["#ff4150", "#fff4cb", "#ffce60"], 190, 0.6); shake = 0.2; }
-    if (event === "double") burst(mid, feet, 10, ["#ffffff", "#bfefff", "#7fd8ff"], 90, 0.35);
-    if (event === "dash") burst(mid - s.facing * 10, s.y + 24, 10, ["#ffffff", "#bfefff", "#44d8d2"], 110, 0.3);
-    if (event === "pickup") { banner = { text: `取得${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }
+    if (event === "double") { // 踩出一朵雲，灑下閃亮的羽毛
+      for (let i = 0; i < 12; i++) puff(mid + (i - 5.5) * 4, feet + 2, (i - 5.5) * 20, 20 + Math.random() * 30, 18 + Math.random() * 14, CLOUD, 0.45 + Math.random() * 0.25);
+      burst(mid, feet - 10, 16, ["#ffffff", "#8ff3ea", "#ffe27a"], 170, 0.6);
+    }
+    if (event === "dash") { dashing(true); shake = Math.max(shake, 0.06); }
+    if (event === "pickup") { banner = { text: `得到${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }
     if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
+    if (event === "swap") swapped = true;
     if (event === "swap") banner = { text: Core.WEAPONS[s.weapon].name, life: 0.7 };
     if (event === "win") finish();
   }
@@ -6267,7 +6425,7 @@ const Climb = (() => {
       save.best[index] = s.t;
       store();
     }
-    result = { medal, previous, better };
+    result = { medal };
     wonAt = performance.now();
     // 過關當下還按著的空白鍵要記住，放開後重新按下才能進下一關。
     const space = held.has("Space");
@@ -6281,6 +6439,7 @@ const Climb = (() => {
   function step() {
     if (!started || s.won) return;
     Core.tick(s, level, input());
+    if (s.dash > 0 && Math.floor(s.t * 60) !== Math.floor((s.t - Core.STEP) * 60)) dashing(false);
     if (s.ladder >= 0 && Math.abs(s.y - stepY) > 14) {
       stepY = s.y;
       Sound.play("climb");
@@ -6296,15 +6455,36 @@ const Climb = (() => {
     return two(cs / 6000) + ":" + two(cs / 100 % 60) + "." + two(cs % 100);
   }
 
+  // 國字右邊直排注音，聲調在注音右側。
+  const FONT = '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
   function text(value, x, y, size, color, align = "center") {
-    ctx.font = `bold ${size}px "Microsoft JhengHei", sans-serif`;
-    ctx.textAlign = align;
+    const small = size * 0.4, side = small * 1.7, step = small * 0.88;
     ctx.lineJoin = "round";
-    ctx.lineWidth = Math.max(4, size / 5);
-    ctx.strokeStyle = ink;
-    ctx.strokeText(value, x, y);
-    ctx.fillStyle = color;
-    ctx.fillText(value, x, y);
+    ctx.textAlign = "left";
+    ctx.font = `bold ${size}px ${FONT}`;
+    const items = Zhuyin.split(value).map(([char, sound]) => ({ char, sound, w: ctx.measureText(char).width + (sound ? side : 0) }));
+    if (align === "center") x -= items.reduce((sum, i) => sum + i.w, 0) / 2;
+    const put = (char, px, py, width) => {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = ink;
+      ctx.strokeText(char, px, py);
+      ctx.fillStyle = color;
+      ctx.fillText(char, px, py);
+    };
+    for (const { char, sound, w } of items) {
+      ctx.font = `bold ${size}px ${FONT}`;
+      put(char, x, y, Math.max(4, size / 6));
+      if (sound) {
+        const { letters, tone } = Zhuyin.parts(sound), left = x + w - side + 1;
+        const top = y - size * 0.38 - letters.length * step / 2 + step * 0.92;
+        ctx.font = `bold ${small}px ${FONT}`;
+        letters.forEach((v, k) => put(v, left, top + k * step, 3));
+        ctx.font = `bold ${small * 1.5}px ${FONT}`;
+        if (tone === "˙") put(tone, left - small * 0.2, top - step * 0.45, 3);
+        else if (tone) put(tone, left + small * 0.8, top + (letters.length - 1) * step + small * 0.1, 3);
+      }
+      x += w;
+    }
   }
 
   function panel(x, y, w, h) {
@@ -6335,44 +6515,93 @@ const Climb = (() => {
   }
 
   function intro() {
-    panel(240, 214, 480, 104);
-    text(`第 ${index + 1} 關　${level.name}`, 480, 254, 26, light);
-    text(level.tip, 480, 284, 17, "#e6e0ff");
-    text(`金牌 ${level.medals[0]} 秒　銀牌 ${level.medals[1]} 秒　按任意操作鍵開始`, 480, 308, 14, THEMES[level.theme].accent);
+    panel(130, 190, 700, 160);
+    text(`第 ${index + 1} 關　${level.name}`, 480, 252, 42, light);
+    text(level.tip, 480, 320, 36, "#ffffff");
+  }
+
+  // 過關的慶祝效果：金牌有旋轉光芒和滿滿的彩帶，銀牌彩帶少一些，銅牌最少。
+  function celebrate(medal, now) {
+    const t = now / 1000, count = { gold: 80, silver: 30, bronze: 10 }[medal];
+    const colors = ["#ff5a6a", "#ffd24d", "#7fe3ff", "#8ff3a0", "#d78bff"];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(170, 36, 620, 468);
+    ctx.clip();
+    if (medal === "gold") {
+      ctx.fillStyle = "#ffd24d";
+      ctx.globalAlpha = 0.13;
+      for (let i = 0; i < 12; i++) {
+        const a = t * 0.4 + i * Math.PI / 6;
+        ctx.beginPath();
+        ctx.moveTo(480, 230);
+        ctx.lineTo(480 + Math.cos(a) * 480, 230 + Math.sin(a) * 480);
+        ctx.lineTo(480 + Math.cos(a + 0.26) * 480, 230 + Math.sin(a + 0.26) * 480);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 ? 1 : -1, spot = (i * 0.618) % 1, fall = (t * (0.16 + (i % 5) * 0.03) + i * 0.377) % 1;
+      const x = 480 + side * (90 + spot * 215) + Math.sin(t * 2 + i) * 8, turn = Math.abs(Math.sin(t * 4 + i));
+      rect(ctx, colors[i % 5], 2 * Math.round(x / 2), 36 + 2 * Math.round(fall * 195), 8, 2 + 2 * Math.round(turn * 4));
+    }
+    ctx.restore();
   }
 
   function victory(now) {
     rect(ctx, "#0f1024a6", 0, 0, 960, 540);
-    const { medal, previous, better } = result, final = index === levels.length - 1, skill = SKILLS[level.grants];
+    const final = index === levels.length - 1, skill = SKILLS[level.grants], { medal } = result;
     const grow = Math.min(1, (now - wonAt) / 350), pop = grow < 1 ? grow * 1.2 : 1;
-    const diff = previous ? Math.abs(s.t - previous).toFixed(2) : "";
-    const record = !previous ? "首次過關，已記錄最佳時間" : better ? `新紀錄！快了 ${diff} 秒` : `最佳 ${formatTime(previous)}，差 ${diff} 秒`;
-    const goal = medal === "gold" ? "已達最高評價" : medal === "silver" ? `金牌目標 ${level.medals[0]} 秒` : `銀牌目標 ${level.medals[1]} 秒`;
-    const keys = `空白鍵 ${final ? "回到第 1 關" : "下一關"}　　ESC 再玩一次`, tint = better ? "#9dffb0" : "#e6e0ff";
-    if (skill) { // 學會技能的關卡：寶物放正中間，成績縮到下方
-      panel(230, 40, 500, 460);
-      text("成功過關！獲得新技能", 480, 90, 30, light);
-      Actors.relic(ctx, level.grants, 480, 186, 3 * pop, now / 1000);
-      text(`${skill.item}：${skill.name}`, 480, 300, 30, "#8ff3ea");
-      text(skill.how, 480, 332, 18, "#ffffff");
-      rect(ctx, "#403958", 270, 352, 420, 2);
-      medalIcon(312, 402, 18, medal);
-      text(`${MEDALS[medal][0]}　${formatTime(s.t)}`, 350, 394, 22, MEDALS[medal][1], "left");
-      text(`${record}　失敗 ${s.deaths} 次`, 350, 420, 14, tint, "left");
-      rect(ctx, "#403958", 270, 440, 420, 2);
-      text(keys, 480, 476, 18, "#fff5dc");
-      return;
+    panel(170, 36, 620, 468);
+    celebrate(medal, now);
+    text("過關！", 480, 98, 48, light);
+    const praise = PRAISE[medal], beat = medal === "gold" ? 1 + 0.05 * Math.sin(now / 140) : 1;
+    if (skill) { // 學會技能的關卡：寶物放正中間，稱讚放在寶物上方
+      text(praise, 480, 154, 38 * beat, MEDALS[medal][1]);
+      Actors.relic(ctx, level.grants, 480, 238, 2.6 * pop, now / 1000);
+      text(`學會${skill.name}！`, 480, 352, 44, "#8ff3ea");
+      text(skill.how, 480, 408, 40, "#ffffff");
+    } else {
+      medalIcon(480, 226, Math.max(4, 2 * Math.round(29 * pop)), medal);
+      text(MEDALS[medal][0], 480, 334, 36, MEDALS[medal][1]);
+      text(praise, 480, 402, 44 * beat, medal === "gold" ? "#ffe27a" : "#ffffff");
     }
-    panel(260, 96, 440, 336);
-    text(final ? "巨龍倒下，登頂成功！" : "成功過關！", 480, 146, 32, light);
-    medalIcon(480, 216, Math.max(4, 2 * Math.round(17 * pop)), medal);
-    text(MEDALS[medal][0], 480, 278, 20, MEDALS[medal][1]);
-    text(formatTime(s.t), 480, 314, 30, gold);
-    text(record, 480, 342, 16, tint);
-    text(`${goal}　失敗 ${s.deaths} 次`, 480, 366, 14, "#bdb6da");
-    rect(ctx, "#403958", 300, 380, 360, 2);
-    text(keys, 480, 409, 18, "#fff5dc");
-    if (final && levels.every((_, i) => save.best[i])) text(`十五關總時間 ${formatTime(save.best.reduce((a, b) => a + b, 0))}`, 480, 470, 20, gold);
+    rect(ctx, "#403958", 210, 426, 540, 2);
+    text(`空白鍵 ${final ? "第 1 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
+  }
+
+  // 拿到長劍的那一關：教按 J 打第一隻小怪。拿到弓箭的那一關：教按 R 換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。
+  function hint() {
+    const got = type => level.pickups.findIndex((v, i) => v.type === type && s.taken[i] && v.f === s.floor);
+    if (s.won) return null;
+    if (got("sword") >= 0) {
+      const i = level.enemies.findIndex((e, n) => e.f === s.floor && s.hp[n] > 0);
+      if (i < 0) return null;
+      const b = Core.foeBox(s, level, i);
+      return { x: b.x + b.w / 2, y: level.floors[s.floor].y, top: b.y, text: HINTS.hit };
+    }
+    if (got("bow") >= 0) return swapped ? null : { x: s.x + Core.W / 2, y: level.floors[s.floor].y, text: HINTS.change };
+    const p = level.pickups.find(v => v.type === "axe");
+    if (!p || !s.owned.includes("axe") || s.floor !== p.f || s.won) return null;
+    const wall = level.cracks.findIndex((b, i) => b.f === p.f && !s.broken[i]);
+    const foe = level.enemies.findIndex((e, i) => e.f === p.f && s.hp[i] > 0 && s.shield[i]);
+    if (wall < 0 && foe < 0) return null;
+    const b = wall >= 0 ? level.cracks[wall] : Core.foeBox(s, level, foe);
+    return { x: b.x + b.w / 2, y: level.floors[p.f].y, text: s.weapon !== "axe" ? HINTS.swap : wall >= 0 ? HINTS.wall : HINTS.shield };
+  }
+
+  // 提示框放在樓板下方，箭頭往上指著目標；最下層沒有空間時，改放上方、箭頭往下指。
+  function drawHint(now) {
+    const h = hint();
+    if (!h) return;
+    const w = 540, x = Math.max(24, Math.min(936 - w, h.x - w / 2)), below = h.y < 400, top = below ? h.y + 52 : h.y - 256, bob = Math.round(Math.sin(now / 130) * 2) * 2;
+    panel(x, top, w, 70);
+    text(h.text, x + w / 2, top + 50, 42, "#ffd24d");
+    if (!below && h.top === undefined) return; // 沒有要指的目標
+    const tip = below ? h.y + 14 + bob : h.top - 14 + bob, way = below ? 1 : -1, bar = (color, at, half, k) => rect(ctx, color, h.x - half, below ? at : at - k, half * 2, k);
+    for (let i = 0; i < 5; i++) bar(ink, tip + way * i * 5, 8 + i * 5, 9);
+    for (let i = 0; i < 4; i++) bar("#ffd24d", tip + way * (4 + i * 5), 4 + i * 5, 5);
   }
 
   function effects(dt) {
@@ -6380,9 +6609,16 @@ const Climb = (() => {
       p.life -= dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vy += 300 * dt;
-      ctx.globalAlpha = Math.max(0, p.life / p.max);
-      rect(ctx, p.color, Math.round(p.x), Math.round(p.y), p.size, p.size);
+      p.vy += (p.g === undefined ? 300 : p.g) * dt;
+      const left = Math.max(0, p.life / p.max), x = Math.round(p.x), y = Math.round(p.y);
+      ctx.globalAlpha = p.puff ? Math.min(0.9, left * 1.5) : left;
+      if (p.puff) { // 十字形的像素雲團
+        p.vx *= 1 - 3 * dt;
+        const r = 4 * Math.round(p.size * (1 - left * left * 0.65) / 4), k = 2 * Math.round(r / 8);
+        rect(ctx, p.color, x - r / 2, y - r / 2 + k, r, r - k * 2);
+        rect(ctx, p.color, x - r / 2 + k, y - r / 2, r - k * 2, r);
+      } else if (p.w) rect(ctx, p.color, s.facing > 0 ? x - p.w : x, y, p.w * left, p.size);
+      else rect(ctx, p.color, x, y, p.size, p.size);
     }
     ctx.globalAlpha = 1;
     particles = particles.filter(p => p.life > 0);
@@ -6393,8 +6629,9 @@ const Climb = (() => {
       flash -= dt;
     }
     if (banner) {
+      const half = Math.max(150, banner.text.length * 30 + 10);
       ctx.globalAlpha = Math.min(1, banner.life * 3);
-      text(banner.text, Math.max(110, Math.min(850, s.x + 14)), s.y < 70 ? s.y + 78 : s.y - 24, 22, "#ffd24d");
+      text(banner.text, Math.max(half, Math.min(960 - half, s.x + 14)), s.y < 80 ? s.y + 90 : s.y - 26, 34, "#ffd24d");
       ctx.globalAlpha = 1;
       if ((banner.life -= dt) <= 0) banner = null;
     }
@@ -6423,8 +6660,8 @@ const Climb = (() => {
     ctx.restore();
     if (s.won) victory(now);
     else if (!started) intro();
+    else drawHint(now);
     label("trailTime", formatTime(s.t));
-    label("trailDeaths", String(s.deaths));
     gear();
     request = requestAnimationFrame(frame);
   }
@@ -6433,7 +6670,7 @@ const Climb = (() => {
     mute(value) { Sound.muted = value; },
     // 測試用：只能讀取，不能改變遊戲。
     music: () => Tunes.state,
-    state: () => ({ ...Core.clone(s), started, index }), level: () => level };
+    state: () => ({ ...Core.clone(s), started, index, hint: (hint() || {}).text }), level: () => level };
 })();
 </script>
 <script>'use strict';
@@ -6541,9 +6778,8 @@ function select(){
 // 十五境山徑有自己的畫面、按鍵和紀錄，不使用難度與二十關流程。
 function selectTrail(){
  scene='select';resetInput();
- panel(subs[3],titles[3],`<p><b>十五個關卡，可任選</b><br>跳過機關、爬上爬下，抵達旗子就過關。<br>失敗退回該層起點，過關時間決定金、銀、銅牌。</p>
- <div id="commands">${row('A / D','左右移動')+row('W / S','上下樓梯')+row('空白鍵','短按小跳、長按大跳，過關後進下一關')+row('J','拾取武器與攻擊，第 3 關起')+row('R','切換武器')+row('K','衝刺，第 6 關起')+row('空中再按空白鍵','二段跳，第 11 關起')+row('ESC','重新開始本關')}</div>
- <div class="actions">${action('start',icon('play')+'開始遊戲')}</div>`);
+ panel(subs[3],Zhuyin.html(titles[3]),`<div class="kids story">${['跳過機關','打倒怪物','走到旗子就過關！'].map(v=>`<div>${Zhuyin.html(v)}</div>`).join('')}</div>
+ <div class="actions kids">${action('start',icon('play')+Zhuyin.html('開始遊戲'))}</div>`);
 }
 function startTrail(){
  modal.close();home.hidden=true;trail.hidden=false;scene='trail';window.scrollTo(0,0);Climb.open();

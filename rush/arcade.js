@@ -103,9 +103,8 @@ function select(){
 // 十五境山徑有自己的畫面、按鍵和紀錄，不使用難度與二十關流程。
 function selectTrail(){
  scene='select';resetInput();
- panel(subs[3],titles[3],`<p><b>十五個關卡，可任選</b><br>跳過機關、爬上爬下，抵達旗子就過關。<br>失敗退回該層起點，過關時間決定金、銀、銅牌。</p>
- <div id="commands">${row('A / D','左右移動')+row('W / S','上下樓梯')+row('空白鍵','短按小跳、長按大跳，過關後進下一關')+row('J','拾取武器與攻擊，第 3 關起')+row('R','切換武器')+row('K','衝刺，第 6 關起')+row('空中再按空白鍵','二段跳，第 11 關起')+row('ESC','重新開始本關')}</div>
- <div class="actions">${action('start',icon('play')+'開始遊戲')}</div>`);
+ panel(subs[3],Zhuyin.html(titles[3]),`<div class="kids story">${['跳過機關','打倒怪物','走到旗子就過關！'].map(v=>`<div>${Zhuyin.html(v)}</div>`).join('')}</div>
+ <div class="actions kids">${action('start',icon('play')+Zhuyin.html('開始遊戲'))}</div>`);
 }
 function startTrail(){
  modal.close();home.hidden=true;trail.hidden=false;scene='trail';window.scrollTo(0,0);Climb.open();

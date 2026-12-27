@@ -57,7 +57,7 @@ function rules(){
  run(s,L,.3,{act:true});assert.equal(s.weapon,null);assert.equal(s.hp[0],1);
  s.x=186;run(s,L,.1,{act:true});assert.deepEqual([s.weapon,s.taken[0]],['sword',true]);
  s.x=48;s.facing=1;run(s,L,.3,{act:true});assert.equal(s.hp[0],0,'長劍一刀打倒小怪');
- // 弓箭平射、不追蹤：站在地上射不到蝙蝠，跳起來才行；射程有限。
+ // 弓箭不追蹤：站在地上射不到蝙蝠，跳起來才行；射程有限。
  const wait=(raw,seconds,each=()=>({}))=>{const [L,s]=make(raw);for(let i=0;i<seconds/H;i++)Core.tick(s,L,{dx:0,dy:0,...each(i,s,L)});return s};
  for(const jump of [false,true]){
   s=wait({enemies:[['bat',160,194,0,0]]},3,(i,s)=>{s.weapon='bow';return {act:true,jump:jump&&i%90===0,hold:true}});
@@ -78,10 +78,21 @@ function rules(){
  const acts=new Set();wait({enemies:[['dragon',700,808,0,0]]},14,(i,s)=>{s.safe=0;s.dead=0;acts.add(s.foes[0].act);return {}});
  for(const act of ['fireball','breath','meteor'])assert(acts.has(act),'巨龍招式 '+act);
  // 盾牌擋下長劍和弓箭，戰斧先破盾再造成傷害。
- [L,s]=make({enemies:[['knight',90,130,0,0]]});s.x=44;s.foes[0].wait=99;
+ [L,s]=make({enemies:[['knight',90,130,0,0]]});s.x=150;s.facing=-1;s.foes[0].wait=99;
  for(const w of ['sword','bow']){s.weapon=w;run(s,L,.8,{act:true});assert.deepEqual([s.shield[0],s.hp[0]],[true,2],w)}
  s.weapon='axe';run(s,L,.8,{act:true});assert.deepEqual([s.shield[0],s.hp[0]],[false,2]);
  run(s,L,.8,{act:true});assert.equal(s.hp[0],0,'戰斧傷害 2');
+ // 盾牌只擋正面：從背後用任何武器都能傷害，盾牌不會破。
+ for(const [w,hp] of [['sword',1],['bow',1],['axe',0]]){
+  [L,s]=make({enemies:[['knight',90,130,0,0]]});s.x=w==='bow'?20:44;Object.assign(s.foes[0],{act:'thrust',t:.9,dir:1});s.weapon=w;run(s,L,.29,{act:true});
+  assert.deepEqual([s.shield[0],s.hp[0]],[true,hp],'背後 '+w);
+ }
+ // 箭先上揚再下墜，落地後停住並消失；跳起來射也不會飛太遠。
+ for(const up of [0,90]){
+  [L,s]=make({});s.weapon='bow';s.y-=up;const y0=s.y+18;Core.tick(s,L,{dx:0,dy:0,act:true});let low=0,high=0,far=0;
+  for(let i=0;i<200;i++){Core.tick(s,L,{dx:0,dy:0});for(const a of s.arrows){low=Math.max(low,a.y);high=Math.max(high,y0-a.y);far=Math.max(far,a.x-s.x-14)}}
+  assert(low===328&&far>180&&far<330,`箭的軌跡 ${low} ${far}`);if(!up)assert(high>2);assert.equal(s.arrows.length,0);
+ }
  // 裂牆只有戰斧能破，而且擋得住衝刺。
  [L,s]=make({cracks:[[90,0]]});run(s,L,.6,{act:true});assert.equal(s.broken[0],false);
  run(s,L,.4,{dash:true});assert(s.x<=62);s.weapon='axe';run(s,L,.8,{act:true});assert.equal(s.broken[0],true);
@@ -106,10 +117,24 @@ else{
  const can=abilities();
  rules();
  assert.equal(LEVELS.length,15);
+ const Zhuyin=require('../rush/climb/zhuyin.js');
+ LEVELS.forEach(l=>Zhuyin.split(l.name+l.tip));Object.values(Core.WEAPONS).forEach(w=>Zhuyin.split(w.name));
+ const lines=require('fs').readFileSync(require('path').join(__dirname,'../rush/climb/game.js'),'utf8').match(/(HINTS|PRAISE) = .*/g);assert.equal(lines.length,2);lines.forEach(v=>Zhuyin.split(v));
+ assert.deepEqual([...Zhuyin.missing],[],'關卡文字都要有注音');
  assert.equal(new Set(LEVELS.map(l=>l.theme)).size,15,'每關背景都不同');
  LEVELS.forEach((raw,n)=>{
   const L=Core.build(raw,n);
   assert.equal(L.enemies.length>0,n>=2,'第 3 關起才有小怪');
+  // 打怪空間：巡邏範圍與走過來那側的 90 像素內，沒有缺口、機關、障礙或起點。
+  for(const e of L.enemies){
+   const f=L.floors[e.f],[a,b]=f.dir>0?[e.x1-90,e.x2]:[e.x1,e.x2+90];
+   const span=(name,x,w=0)=>assert(x+w<=a||x>=b,`第 ${n+1} 關 ${e.type} 離${name}太近：${Math.round(x)}`);
+   span('起點',f.cp,28);f.gaps.forEach(g=>span('缺口',g.x,g.w));
+   for(const name of ['rocks','spikes','blocks','cracks'])L[name].filter(o=>o.f===e.f).forEach(o=>span(name,o.x,o.w));
+   for(const name of ['jets','drops'])L[name].filter(o=>o.f===e.f).forEach(o=>span(name,o.x-9,18));
+   L.boulders.filter(o=>o.f===e.f).forEach(o=>span('滾石',Math.min(o.from,o.to),Math.abs(o.from-o.to)));
+   L.enemies.filter(o=>o!==e&&o.f===e.f).forEach(o=>span('其他敵人',o.x1,o.x2-o.x1));
+  }
   // 沒有移動平台或踏板輔助的最寬缺口
   const bare=Math.max(0,...L.floors.map((f,i)=>Math.max(0,...f.gaps.filter(g=>![...L.movers,...L.crumbles].some(o=>o.f===i&&(o.x===undefined?o.x1:o.x)<g.x+g.w&&(o.x===undefined?o.x1:o.x)>=g.x)).map(g=>g.w))));
   if(n>=5&&n<=9)assert(bare>can.jump+15&&bare<can.dash-15,'第 '+(n+1)+' 關需要衝刺：'+bare);

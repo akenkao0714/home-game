@@ -856,11 +856,7 @@ const Actors = (() => {
       if (act === "breath") {
         const area = Core.reachBox(s, level, i);
         if (area) breath(c, area, b.dir, t, b.y + 38);
-        else if (charging) { // 先標出吐息範圍
-          c.globalAlpha = floor(t * 12) % 2 ? .75 : .35;
-          for (let k = 0; k < move.reach; k += 14) rect(c, "#ff5038", b.dir > 0 ? b.x + b.w + k : b.x - k - 10, e.y - 4, 10, 4);
-          c.globalAlpha = 1;
-        }
+        else if (charging) breathWarning(c, b.dir > 0 ? b.x + b.w : b.x, e.y, b.dir, move.reach, foe.t / move.windup, t, b.y + 38);
       }
       if (charging) { // 驚嘆號：快要出招了
         const x = round(b.x + b.w / 2), y = b.y - (tall ? 52 : 34) + (floor(t * 12) % 2) * 2;
@@ -924,6 +920,7 @@ const Actors = (() => {
     return im;
   }
   function player(c, s) {
+    animate(s);
     const x = round(s.x), y = round(s.y), flip = s.facing < 0;
     if (s.dead > 0) {
       const p = 1 - s.dead / DEAD, im = heroImage("jump");
@@ -959,12 +956,22 @@ const Actors = (() => {
       if (c.globalAlpha > 0 && c.globalAlpha < 1) put(c, tint(im), x - s.facing * k * 24, y, flip);
       c.globalAlpha = 1;
     }
+    doubleJump(c, s, x, y);
+    const turn = (s.t - motion.at) / SPIN, spin = turn >= 0 && turn < 1 && !s.onGround && s.ladder < 0 && !s.attack && s.dash <= 0;
+    c.save();
+    if (spin) { // 往前翻一圈，武器一起轉
+      c.imageSmoothingEnabled = false;
+      c.translate(x + 14, y + 20);
+      c.rotate(s.facing * round((1 - (1 - turn) ** 2) * 16) * TAU / 16);
+      c.translate(-x - 14, -y - 20);
+    }
     const behind = lag(s) > .5; // 甩到身後時由身體遮住握把
     if (behind) weapon(c, s, x, y);
     // 圖的左右留白都是 10，翻轉後仍對齊碰撞範圍。
     put(c, im, x, y, flip);
     c.globalAlpha = 1;
     if (!behind) weapon(c, s, x, y);
+    c.restore();
   }
 
   // 蓄力時身體往上或往後，出手時落下或前衝。
@@ -974,6 +981,32 @@ const Actors = (() => {
     if (foe.act === "slam") return { x: 0, y: done ? 0 : -round(p * 5) * 2 };
     if (foe.act === "thrust") return { x: foe.dir * (done ? (foe.t < move.stop ? 12 : 4) : -round(p * 4) * 2), y: 0 };
     return { x: done ? 0 : -foe.dir * round(p * 3) * 2, y: 0 };
+  }
+  // 吐息預警：紅色區塊是會燒到的範圍，由龍嘴往外填滿就噴火；箭頭指向安全的方向。
+  function breathWarning(c, front, ground, dir, reach, p, t, mouth) {
+    const h = 48, top = ground - h, bar = (from, w, y, k, color) => rect(c, color, dir > 0 ? front + from : front - from - w, y, w, k);
+    c.globalAlpha = .4;
+    bar(0, reach, top, h, "#ff2a2a");
+    c.globalAlpha = .55;
+    bar(0, even(reach * p), top, h, "#ff8a1f");
+    c.globalAlpha = 1;
+    for (let k = 0; k < reach; k += 20) bar(k, 12, top, 4, "#ffe08a");
+    bar(0, reach, ground - 4, 4, "#ff4040");
+    for (let n = 0; n < 3; n++) { // 往外移動的箭頭
+      const x = 14 + even(mod(n * 44 + t * 90, 132));
+      for (let k = 0; k < 6; k++) {
+        const far = k < 3 ? k : 5 - k;
+        bar(x + far * 6 - 2, 14, top + 8 + k * 5, 7, ink);
+        bar(x + far * 6, 10, top + 9 + k * 5, 5, "#ffffff");
+      }
+    }
+    for (let k = 0; k < 7; k++) bar(reach - 4, 8, top - 8 + k * 8, 8, k % 2 ? ink : "#ffd24d"); // 安全線
+    const size = 16 + p * 34; // 龍嘴聚火
+    glow(c, "#ff7a2a", front, mouth, size * 1.6, size * 1.6, .8);
+    for (let i = 0; i < 14; i++) {
+      const q = 1 - mod(t * 1.8 + hash(i, 43), 1), a = hash(i, 44) * TAU;
+      rect(c, FIRE[q < .4 ? 4 : 2], even(front + cos(a) * q * size), even(mouth + sin(a) * q * size), 6, 6);
+    }
   }
   // 從嘴巴（mouth 高度）斜噴到地面，再往前捲。
   function breath(c, a, dir, t, mouth) {
@@ -1057,12 +1090,52 @@ const Actors = (() => {
     const { DASH_WAIT: all, DASH_TIME: time } = Core, p = s.dash > 0 ? min(1, (all - s.dashWait) / .04) : max(0, 1 - (all - time - s.dashWait) / .16);
     return p * p * (3 - 2 * p);
   }
+  // 只影響畫面的動作：sway 是武器上下的慣性（彈簧），spin 是二段跳的翻滾。
+  const SPIN = .4, motion = { t: -1, sway: 0, speed: 0, ready: true, at: -9, x: 0, y: 0 };
+  function animate(s) {
+    const m = motion, dt = s.t - m.t, still = s.onGround || s.ladder >= 0 || s.dead > 0 || s.dash > 0;
+    const goal = still ? 0 : max(-1, min(1, -s.vy / 420)); // 往上跳時武器往下沉，下墜時往上飄
+    if (dt < 0 || dt > .2) Object.assign(m, { sway: goal, speed: 0, at: -9, ready: s.airJump });
+    else for (let left = dt; left > 1e-6; left -= 1 / 120) {
+      const h = min(left, 1 / 120);
+      m.speed += ((goal - m.sway) * 420 - m.speed * 17) * h;
+      m.sway += m.speed * h;
+    }
+    if (m.ready && !s.airJump && !s.onGround) Object.assign(m, { at: s.t, x: s.x + 14, y: s.y + 40 });
+    m.ready = s.airJump;
+    m.t = s.t;
+  }
+  // 二段跳：腳下兩圈光環擴散，背後張開翅膀拍動。
+  function doubleJump(c, s, x, y) {
+    const age = s.t - motion.at;
+    if (age < 0 || age > .55 || s.dead > 0) return;
+    for (let ring = 0; ring < 2; ring++) {
+      const p = (age - ring * .08) / .4;
+      if (p <= 0 || p >= 1) continue;
+      c.globalAlpha = 1 - p;
+      for (let i = 0; i < 28; i++) {
+        const a = i * TAU / 28, r = 10 + p * 46;
+        rect(c, ring ? "#8ff3ea" : "#ffffff", even(motion.x + cos(a) * r), even(motion.y + ring * 6 + sin(a) * r * .3), 4, 4);
+      }
+    }
+    if (s.onGround || s.ladder >= 0) { c.globalAlpha = 1; return; }
+    const flap = sin(age * 26) * .55, open = min(1, age / .07);
+    c.globalAlpha = min(1, (.55 - age) / .15);
+    glow(c, "#8ff3ea", x + 14, y + 20, 70, 56, .5);
+    for (const side of [-1, 1]) for (const [grow, pick] of [[2, () => ink], [0, k => ["#ffffff", "#e4f6ff", "#bfe6ff", "#8fd0f5"][k]]])
+      for (let k = 3; k >= 0; k--) { // 四根羽毛
+        const a = -.75 + k * .38 + flap, long = (40 - k * 6) * open;
+        for (let q = 6; q < long; q += 4) rect(c, pick(k), even(x + 14 + side * cos(a) * q) - 3 - grow, even(y + 20 + sin(a) * q) - 3 - grow, 6 + grow * 2, 6 + grow * 2);
+      }
+    c.globalAlpha = 1;
+  }
   function weapon(c, s, x, y) {
     if (!s.weapon || s.ladder >= 0) return;
     const { facing: dir, attack } = s, hx = x + 14 + dir * 9, hy = y + 29;
     if (!attack) {
       const back = lag(s), bow = s.weapon === "bow";
-      return hold(c, s.weapon, hx - dir * back * (bow ? 26 : 16), hy - back * 2, bow ? -back * .7 : -1 - back * 1.9, dir);
+      const sway = motion.sway * (1 - back);
+      return hold(c, s.weapon, hx - dir * back * (bow ? 26 : 16), hy - back * 2 + sway * 5, bow ? -back * .7 + sway * .6 : -1 - back * 1.9 + sway * (sway > 0 ? 1.15 : .9), dir);
     }
     const w = Core.WEAPONS[attack.type], k = attack.t;
     if (attack.type === "bow") {
@@ -1176,7 +1249,10 @@ const Actors = (() => {
     if (Core.locked(s, level)) lock(ctx, level.flag, now);
     player(ctx, s);
     s.shots.forEach(o => shot(ctx, skin, theme, o, t));
-    s.arrows.forEach(a => hold(ctx, "arrow", a.x - a.dir * 14, a.y, 0, a.dir));
+    s.arrows.forEach(a => {
+      const angle = Math.atan2(a.vy, a.vx); // 箭頭朝著飛行方向，尖端對準實際位置
+      hold(ctx, "arrow", a.x - a.dir * cos(angle) * 14, a.y - sin(angle) * 14, angle, a.dir);
+    });
     ctx.restore();
   }
 

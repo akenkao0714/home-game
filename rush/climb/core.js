@@ -24,13 +24,14 @@ const Core = (() => {
   };
   // 敵人的招式：near 為發動距離，windup 為蓄力，end 為收招，wait 為下次出招前的間隔（秒）。
   const MOVES = {
-    slam: { near: 170, windup: 0.55, end: 0.95, wait: 1.6 },               // 震波往兩側，跳過
-    thrust: { near: 115, windup: 0.45, stop: 0.65, end: 0.95, wait: 1.1, reach: 58 }, // 突刺，後退
+    slam: { near: 170, windup: 0.75, end: 1.15, wait: 2 },               // 震波往兩側，跳過
+    thrust: { near: 115, windup: 0.65, stop: 0.85, end: 1.2, wait: 1.6, reach: 58 }, // 突刺，後退
     fireball: { near: 1000, windup: 0.6, end: 1.1, wait: 1 },              // 貼地火球，跳過
-    breath: { near: 1000, windup: 0.9, stop: 1.6, end: 1.8, wait: 1, reach: 170 },    // 吐息，退開或繞到背後
+    breath: { near: 1000, windup: 1.3, stop: 2, end: 2.2, wait: 1, reach: 170 },    // 吐息，退開或繞到背後
     meteor: { near: 1000, windup: 0.6, end: 1.1, wait: 1.4 }               // 隕石，避開地上的標記
   };
   const SHOCK = { speed: 380, range: 150 }, BALL = { speed: 260, range: 620 }, METEOR = { warn: 0.85, fall: 0.3 };
+  const ARROW = { gravity: 900, stay: 0.5 };
   // every：出手間隔；from、to：有效的時間；reach：攻擊距離。弓箭在 from 時射出。
   const WEAPONS = {
     sword: { name: "長劍", damage: 1, every: 0.32, from: 0.04, to: 0.16, reach: 46, life: 0.22 },
@@ -354,9 +355,9 @@ const Core = (() => {
       o.far < (o.type === "shock" ? SHOCK : BALL).range && (o.type === "shock" || (o.x > 110 && o.x < WIDTH)));
   }
 
-  // 盾牌只有戰斧能破，破盾的那一下不扣血。
-  function strike(s, i, weapon) {
-    if (s.shield[i]) {
+  // 盾牌只擋正面，而且只有戰斧能破；破盾的那一下不扣血。from 為攻擊來的方向，與敵人面向相同就是背後。
+  function strike(s, level, i, weapon, from) {
+    if (s.shield[i] && from !== foeBox(s, level, i).dir) {
       if (weapon === "axe") s.shield[i] = false;
       s.events.push([weapon === "axe" ? "shield" : "block", i]);
       return;
@@ -366,20 +367,30 @@ const Core = (() => {
   }
 
   function shoot(s) {
-    s.arrows.push({ x: s.x + W / 2 + s.facing * 16, y: s.y + 18, dir: s.facing, far: 0, f: s.floor });
+    s.arrows.push({ x: s.x + W / 2 + s.facing * 16, y: s.y + 18, dir: s.facing, vx: WEAPONS.bow.speed, vy: -90, far: 0, f: s.floor, stuck: 0 });
   }
 
+  // 箭先微微上揚再下墜，站著射剛好在射程附近落地；從高處射時，超過射程後減速落下。
   function moveArrows(s, level) {
-    const { speed, range } = WEAPONS.bow;
+    const { range } = WEAPONS.bow;
     for (const a of s.arrows) {
-      a.x += a.dir * speed * STEP;
-      a.far += speed * STEP;
-      const box = { x: a.x - 8, y: a.y - 4, w: 16, h: 8 };
-      if (solids(s, level).some(b => hit(box, b))) { a.far = Infinity; continue; }
+      if (a.stuck) { a.stuck += STEP; continue; }
+      if (a.far > range) a.vx *= 1 - 12 * STEP;
+      a.vy += ARROW.gravity * STEP;
+      a.x += a.dir * a.vx * STEP;
+      a.y += a.vy * STEP;
+      a.far += a.vx * STEP;
+      const box = { x: a.x - 8, y: a.y - 4, w: 16, h: 8 }, ground = level.floors[a.f].y;
+      if (solids(s, level).some(b => hit(box, b))) { a.stuck = ARROW.stay; continue; }
       const i = level.enemies.findIndex((e, n) => s.hp[n] > 0 && e.f === a.f && hit(box, foeBox(s, level, n)));
-      if (i >= 0) { strike(s, i, "bow"); a.far = Infinity; }
+      if (i >= 0) { strike(s, level, i, "bow", a.dir); a.stuck = ARROW.stay; continue; }
+      // 落地後插在地上一下子，不再傷人；缺口上方則繼續往下掉。
+      if (a.y >= ground - 2 && a.y < ground + 12 && level.platforms.some(p => p.f === a.f && a.x >= p.x && a.x <= p.x + p.w)) {
+        a.y = ground - 2;
+        a.stuck = STEP;
+      } else if (a.y > ground + 60) a.stuck = ARROW.stay;
     }
-    if (s.arrows.length) s.arrows = s.arrows.filter(a => a.far < range);
+    if (s.arrows.length) s.arrows = s.arrows.filter(a => a.stuck < ARROW.stay);
   }
 
   function reachable(s, level) {
@@ -420,7 +431,7 @@ const Core = (() => {
     level.enemies.forEach((e, i) => {
       if (s.hp[i] <= 0 || e.f !== s.floor || a.hit.includes(i) || !hit(box, foeBox(s, level, i))) return;
       a.hit.push(i);
-      strike(s, i, a.type);
+      strike(s, level, i, a.type, Math.sign(foeBox(s, level, i).x + e.w / 2 - s.x - W / 2) || s.facing);
     });
     if (a.type === "axe") level.cracks.forEach((b, i) => {
       if (s.broken[i] || b.f !== s.floor || !hit(box, b)) return;

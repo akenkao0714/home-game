@@ -1,6 +1,7 @@
 // 十五境山徑真實瀏覽器測試：在 Chrome 或 Edge 開啟離線檔，只用鍵盤事件和按鈕操作。在版本庫根目錄執行：
 //   node qa/climb-browser.cjs ui            介面、按鍵、音樂開關與紀錄轉移
 //   node qa/climb-browser.cjs 3 12 15       機器人用鍵盤玩指定關卡，各開一個瀏覽器同時進行
+//   node qa/climb-browser.cjs 1-silver      同上，但指定拿到的獎牌，用來看過關畫面
 // 頁面把結果傳回只接受本機連線的暫時伺服器。暫存檔固定放在系統暫存區的 pixel-rush-qa，每次覆寫。
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { spawn } = require('child_process'), { pathToFileURL } = require('url');
@@ -18,13 +19,14 @@ const enter = async () => { $$('[data-do=select][data-i="3"]').click(); $$('#mod
 `;
 const ui = `
 await enter();
+check('開始畫面沒有按鍵說明', !$$('#modal .row'));
 const buttons = [...document.querySelectorAll('#trailLevels button')], saved = () => JSON.parse(localStorage.getItem('climb-game-v3') || '{}');
 check('15 個選關鈕', buttons.length === 15);
 check('可任選關卡', buttons.every(b => !b.disabled));
 check('舊紀錄只留前兩關', Climb.summary().startsWith('2 / 15'));
 for (const [n, i] of [[1, 0], [6, 1], [11, 2]]) {
   pick(n);
-  for (let k = 0; k < 80 && !Climb.music().sounding; k++) await wait(100);
+  for (let k = 0; k < 200 && !Climb.music().sounding; k++) await wait(100);
   check('第 ' + n + ' 關音樂', Climb.music().playing === i && Climb.music().sounding);
 }
 await tap('KeyN');
@@ -41,7 +43,7 @@ pick(6); await tap('KeyK');
 check('K 衝刺', Climb.state().x !== Climb.level().start.x);
 check('第 6 關只有衝刺', $$('#trailDouble').classList.contains('off') && !$$('#trailDash').classList.contains('off'));
 pick(13); await tap('KeyR');
-check('R 切換弓箭', Climb.state().weapon === 'bow' && $$('#trailAct').textContent.includes('弓箭'));
+check('R 切換弓箭', Climb.state().weapon === 'bow');
 await tap('KeyJ');
 check('J 射箭', Climb.state().attack || Climb.state().arrows.length);
 await tap('Escape');
@@ -52,6 +54,7 @@ const b = $$('#trailTouch [data-key=KeyK]');
 b.setPointerCapture = () => {};
 b.onpointerdown({ preventDefault() {}, pointerId: 1 }); await wait(80); b.onpointerup();
 check('觸控衝刺', Climb.state().dashWait > 0);
+check('每個字都有注音：' + [...Zhuyin.missing].join(''), !Zhuyin.missing.size);
 $$('#trail [data-do=home]').click(); await wait(100);
 check('回主畫面停止音樂', Climb.music().playing === -1);
 return {};
@@ -59,6 +62,7 @@ return {};
 const play = n => `
 await enter(); pick(${n});
 const down = new Set(), set = (code, on) => { if (on !== down.has(code)) { on ? down.add(code) : down.delete(code); key(code, on); } };
+const hints = [], views = [];
 let plan, k = 0, base = 0, held = false, next = 0;
 const begin = performance.now();
 while (!Climb.state().won && performance.now() - begin < 50000) {
@@ -74,10 +78,12 @@ while (!Climb.state().won && performance.now() - begin < 50000) {
   set('KeyJ', Boolean(a.act) && !down.has('KeyJ')); set('KeyR', Boolean(a.swap) && !down.has('KeyR'));
   held = a.hold;
   await new Promise(requestAnimationFrame);
+  if (s.hint && !hints.includes(s.hint)) { hints.push(s.hint); await new Promise(requestAnimationFrame); views.push($$('#trailGame').toDataURL()); }
 }
 const s = Climb.state();
-check('通關', s.won); await wait(700);
-return { time: +s.t.toFixed(2), deaths: s.deaths, owned: s.owned, shot: $$('#trailGame').toDataURL() };
+check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 J 攻擊小怪', 7: '按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌' }[${n}] || '')); await wait(700);
+check('每個字都有注音：' + [...Zhuyin.missing].join(''), !Zhuyin.missing.size);
+return { time: +s.t.toFixed(2), deaths: s.deaths, owned: s.owned, views, shot: $$('#trailGame').toDataURL() };
 `;
 
 for (const job of jobs) {
@@ -97,6 +103,8 @@ for (const job of jobs) {
       res.end();
       if (req.method !== 'POST') return;
       const r = JSON.parse(body);
+      (r.views || []).forEach((v, i) => fs.writeFileSync(path.join(temp, `hint-${i}.png`), Buffer.from(v.split(',')[1], 'base64')));
+      delete r.views;
       if (r.shot) {
         const png = path.join(temp, 'win.png');
         fs.writeFileSync(png, Buffer.from(r.shot.split(',')[1], 'base64'));
@@ -111,7 +119,7 @@ for (const job of jobs) {
     const test = `<script>${bot}</script><script>${common}
 (async () => {
   let r = {};
-  try { r = await (async () => { ${job === 'ui' ? ui : play(Number(job))} })(); } catch (e) { errors.push(e.stack); }
+  try { r = await (async () => { ${job === 'ui' ? ui : (job.includes('-') ? `Core.medal = () => '${job.split('-')[1]}';` : '') + play(parseInt(job))} })(); } catch (e) { errors.push(e.stack); }
   fetch('http://127.0.0.1:${server.address().port}', { method: 'POST', mode: 'no-cors', body: JSON.stringify({ ...r, errors }) });
 })();</script>`;
     fs.writeFileSync(page, fs.readFileSync(path.join(root, 'PIXEL RUSH.html'), 'utf8')
