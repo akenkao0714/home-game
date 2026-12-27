@@ -24,7 +24,7 @@ const buttons = [...document.querySelectorAll('#trailLevels button')], saved = (
 check('15 個選關鈕', buttons.length === 15);
 check('可任選關卡', buttons.every(b => !b.disabled));
 check('舊紀錄只留前兩關', Climb.summary().startsWith('2 / 15'));
-for (const [n, i] of [[1, 0], [6, 1], [11, 2]]) {
+for (const [n, i] of [[1, 0], [6, 1], [11, 2], [15, 3]]) {
   pick(n);
   for (let k = 0; k < 200 && !Climb.music().sounding; k++) await wait(100);
   check('第 ' + n + ' 關音樂', Climb.music().playing === i && Climb.music().sounding);

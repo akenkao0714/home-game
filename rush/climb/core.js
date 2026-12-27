@@ -20,7 +20,10 @@ const Core = (() => {
     bat: { w: 34, h: 24, hp: 1, fly: 44 },
     golem: { w: 44, h: 114, hp: 2, moves: ["slam"] },
     knight: { w: 40, h: 64, hp: 2, shield: true, moves: ["thrust"] },
-    dragon: { w: 108, h: 100, hp: 12, moves: ["fireball", "breath", "meteor"] }
+    // boss：打倒才開放終點，會一直面向玩家；slow 為出招間隔的倍數。
+    magma: { w: 72, h: 100, hp: 6, boss: true, slow: 1.4, moves: ["slam", "fireball"] },
+    star: { w: 72, h: 100, hp: 8, boss: true, slow: 1.4, moves: ["breath", "meteor"] },
+    dragon: { w: 108, h: 100, hp: 12, boss: true, moves: ["fireball", "breath", "meteor"] }
   };
   // 敵人的招式：near 為發動距離，windup 為蓄力，end 為收招，wait 為下次出招前的間隔（秒）。
   const MOVES = {
@@ -101,7 +104,7 @@ const Core = (() => {
       flag: { x: X(raw.flag, 6), y: last.y - 70, w: 6, h: 70, f: floors.length - 1 }
     };
     level.solidsBy = floors.map((_, f) => [...level.rocks, ...level.walls, ...level.blocks].filter(b => b.f === undefined || b.f === f));
-    level.boss = level.enemies.findIndex(e => e.type === "dragon");
+    level.boss = level.enemies.findIndex(e => e.boss);
     return level;
   }
 
@@ -134,7 +137,7 @@ const Core = (() => {
   // 敵人目前的位置；出招時會停下腳步並面向玩家。
   function foeBox(s, level, i) {
     const e = level.enemies[i], foe = s.foes[i], b = enemyBox(e, foe.clock);
-    if (foe.act || e.type === "dragon") b.dir = foe.dir;
+    if (foe.act || e.boss) b.dir = foe.dir;
     return b;
   }
   // 突刺與吐息的攻擊範圍，沒有作用時為 null。
@@ -174,7 +177,7 @@ const Core = (() => {
       dead: 0, safe: 0, cooldown: 0, attack: null, arrows: [], owned: [...level.gear], weapon: level.gear[0] || null,
       dash: 0, dashWait: 0, airDash: true, airJump: true,
       hp: level.enemies.map(e => e.hp), shots: [],
-      foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.type === "dragon" ? 1 : 0, next: 0 })), shield: level.enemies.map(e => Boolean(e.shield)),
+      foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.boss ? 1 : 0, next: 0 })), shield: level.enemies.map(e => Boolean(e.shield)),
       broken: level.cracks.map(() => false), taken: level.pickups.map(() => false),
       crumbled: level.crumbles.map(() => -1), deaths: 0, won: false, events: [] };
   }
@@ -321,7 +324,7 @@ const Core = (() => {
       const seen = e.f === s.floor && s.dead <= 0 && s.safe <= 0 && s.ladder < 0;
       if (!foe.act) {
         foe.clock += STEP;
-        if (e.type === "dragon" && seen && Math.abs(away) > 30) foe.dir = Math.sign(away);
+        if (e.boss && seen && Math.abs(away) > 30) foe.dir = Math.sign(away);
         if (seen) foe.wait = Math.max(0, foe.wait - STEP);
         const act = e.moves[foe.next % e.moves.length];
         if (!seen || foe.wait > 0 || Math.abs(away) - b.w / 2 > MOVES[act].near) return;
@@ -343,7 +346,7 @@ const Core = (() => {
       }
       if (foe.act === "fireball" && (at(m.windup) || (rage && at(m.windup + 0.4))))
         s.shots.push({ type: "ball", x: front, y: e.y, f: e.f, dir: foe.dir, far: 0 });
-      if (foe.t >= m.end) Object.assign(foe, { act: null, t: 0, wait: m.wait * (rage ? 0.6 : 1) });
+      if (foe.t >= m.end) Object.assign(foe, { act: null, t: 0, wait: m.wait * (e.slow || 1) * (rage ? 0.6 : 1) });
     });
     for (const o of s.shots) {
       if (o.type === "meteor") { o.t += STEP; continue; }

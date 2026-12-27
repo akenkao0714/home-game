@@ -12,7 +12,7 @@ function play(n,without){
  if(without==='axe'){L.gear=L.gear.filter(w=>w!=='axe');L.pickups=[]}
  const s=Core.create(L);
  let plan,k=0,held=false;
- for(let i=0;!s.won&&s.t<(without?24:36);i++){
+ for(let i=0;!s.won&&s.t<(without?24:50);i++){
   if(i%12===0){const c=Bot.choose(s,L,{plan,k,held});plan=c.plan;k=c.k}
   const a=Bot.intent(s,L,plan,k++);
   Core.tick(s,L,{dx:a.dx,dy:a.dy,hold:a.hold,jump:a.hold&&!held,dash:a.dash,act:a.act,swap:a.swap});
@@ -74,6 +74,12 @@ function rules(){
  for(const [n,act] of ['fireball','breath','meteor'].entries()){
   s=wait({enemies:[['dragon',220,328,0,0]]},3.2,(i,s,L)=>{if(!i){s.foes[0].next=n;s.x=130}return {}});
   assert(s.deaths>0,act+' 會造成傷害');
+ }
+ // 第 5、10、15 關有魔王，打倒才開放終點；小魔王至少兩種招式，而且都打得到人。
+ assert.deepEqual(LEVELS.map((raw,n)=>Core.build(raw,n)).filter(l=>l.boss>=0).map(l=>[l.index+1,l.enemies[l.boss].type]),[[5,'magma'],[10,'star'],[15,'dragon']]);
+ for(const type of ['magma','star']){
+  const moves=Core.build(LEVELS[type==='magma'?4:9],9).enemies.find(e=>e.boss).moves;assert(moves.length>=2);
+  moves.forEach((act,n)=>{s=wait({enemies:[[type,220,292,0,0]]},3.6,(i,s)=>{if(!i){s.foes[0].next=n;s.x=130}return {}});assert(s.deaths>0,type+' '+act)});
  }
  const acts=new Set();wait({enemies:[['dragon',700,808,0,0]]},14,(i,s)=>{s.safe=0;s.dead=0;acts.add(s.foes[0].act);return {}});
  for(const act of ['fireball','breath','meteor'])assert(acts.has(act),'巨龍招式 '+act);

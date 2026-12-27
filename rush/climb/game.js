@@ -54,7 +54,7 @@ const Climb = (() => {
     level = levels[i];
     reset();
     $("trailStage").innerHTML = Zhuyin.html(`第 ${i + 1} 關　${level.name}`);
-    Tunes.play(Math.floor(i / 5));
+    Tunes.play(i === levels.length - 1 ? 3 : Math.floor(i / 5));
     refresh();
   }
 
@@ -70,12 +70,15 @@ const Climb = (() => {
     gear();
   }
 
+  // 說明列的文字：按鍵畫成鍵帽，「_」是長長的空白鍵。
+  const keycaps = value => value.split(" ").map(v => /^[A-Z]$/.test(v) ? `<kbd>${v}</kbd>` : v === "_" ? "<kbd class=\"space\" aria-label=\"空白鍵\"></kbd>" : Zhuyin.html(v)).join("");
+
   // 說明列：沒有的能力變淡，並顯示手上的武器。
   function gear() {
     const near = Core.reachable(s, level) >= 0, act = near ? `J 撿${Core.WEAPONS[level.pickups[Core.reachable(s, level)].type].name}` : "J 攻擊";
     if ($("trailAct").dataset.text !== act) {
       $("trailAct").dataset.text = act;
-      $("trailAct").innerHTML = Zhuyin.html(act);
+      $("trailAct").innerHTML = keycaps(act);
     }
     $("trailAct").classList.toggle("off", !near && !s.weapon);
     $("trailSwap").classList.toggle("off", s.owned.length < 2);
@@ -138,7 +141,7 @@ const Climb = (() => {
   function setup() {
     canvas = $("trailGame");
     ctx = canvas.getContext("2d");
-    document.querySelectorAll("#trail [data-zh]").forEach(e => { e.innerHTML = Zhuyin.html(e.dataset.zh); });
+    document.querySelectorAll("#trail [data-zh]").forEach(e => { e.innerHTML = keycaps(e.dataset.zh); });
     levels.forEach((_, i) => {
       const b = document.createElement("button");
       b.type = "button";

@@ -813,10 +813,63 @@ const Actors = (() => {
     g.rect(ink, 52, 12, 1, 1); g.rect(r[0], 46, 10, 6, 1);
   }
 
-  const PAINT = { slime, spiny, bat, golem, knight, dragon };
-  const FPS = { slime: 5, spiny: 9, bat: 8, golem: 3, knight: 4, dragon: 3 };
+  // 第 5 關小魔王：熔岩巨人。hot 為出招前張嘴發亮。
+  function magma(g, f, theme, s, hot) {
+    const r = ["#a07c88", "#6a5064", "#443048", "#281c30"], lava = ["#fff6b8", "#ffc040", "#f0642c", "#a02838"], k = f ? 1 : 0;
+    for (const [x, l] of [[7, k], [20, 1 - k]]) { g.block(r, x, 37, 9, 9 - l); g.block(r, x - 1, 45 - l, 11, 5); g.rect(lava[2], x + 1, 41, 6, 1); }
+    g.edge();
+    g.poly(lava[2], [[4, 18], [2, 9 + k], [9, 15]]); g.poly(lava[2], [[32, 18], [34, 9 + k], [27, 15]]); // 肩上的火
+    g.poly(lava[1], [[5, 18], [4, 12 + k], [8, 16]]); g.poly(lava[1], [[31, 18], [32, 12 + k], [28, 16]]);
+    g.edge();
+    g.oval(r, 18, 28, 14, 13);
+    for (const [a, b, c, d] of [[8, 24, 12, 29], [12, 29, 9, 35], [27, 22, 25, 28], [25, 28, 28, 34], [16, 38, 20, 36]]) g.line(lava[1], a, b, c, d);
+    g.edge(null);
+    g.oval([r[3], r[3], r[3], r[3]], 18.5, 28, 6, 6); g.oval(lava, 18.5, 28, 4.6, 4.6); g.rect("#ffffff", 16, 25, 2, 2);
+    g.edge();
+    for (const [x, d] of [[0, k], [28, 1 - k]]) { // 手臂與拳頭
+      g.block(r, x, 17, 8, 14 + d); g.block(r, x - 1, 30 + d, 10, 9);
+      g.rect(lava[2], x + 1, 24, 5, 1); for (let i = 0; i < 3; i++) g.rect(lava[1], x + 1 + i * 3, 35 + d, 1, 3);
+    }
+    g.edge();
+    g.poly("#fff0c8", [[11, 8], [5, 5], [5, -1], [9, 3], [13, 5]]); g.poly("#fff0c8", [[26, 8], [32, 5], [32, -1], [28, 3], [24, 5]]);
+    g.edge();
+    g.block(r, 10, 4, 17, 14); g.poly(lava[2], [[12, 5], [14, k], [17, 4], [19, -1 + k], [22, 4], [24, 1 - k], [25, 5]]);
+    g.rect(ink, 12, 8, 14, 4); g.poly(lava[0], [[13, 8], [18, 10], [18, 12], [13, 12]]); g.poly(lava[0], [[26, 8], [21, 10], [21, 12], [26, 12]]);
+    const jaw = hot ? 4 : 2;
+    g.rect(ink, 13, 14, 12, jaw); if (hot) g.rect(lava[1], 14, 15, 10, 2);
+    for (let x = 14; x < 25; x += 3) g.rect("#ffffff", x, 14, 1, 1);
+  }
+
+  // 第 10 關小魔王：星星獨眼怪。hot 為出招前眼睛發亮。
+  function star(g, f, theme, s, hot) {
+    const r = R.violet, d = R.space, k = f ? 1 : 0;
+    g.poly(d[3], [[8, 18], [28, 18], [35, 44 + k], [28, 41], [24, 47 - k], [18, 42], [12, 47 + k], [8, 41], [1, 44 - k]]); // 披風
+    g.edge();
+    for (const [x, l] of [[10, k], [19, 1 - k]]) { g.block(d, x, 38, 7, 8 - l); g.block(R.bronze, x - 1, 45 - l, 10, 4); }
+    g.edge();
+    g.block(d, 9, 23, 18, 16); g.rect(gold, 9, 35, 18, 2); g.rect(R.cyan[2], 16, 34, 4, 4); g.rect("#ffffff", 17, 35, 1, 1);
+    for (const [x, y] of [[12, 27], [22, 30], [15, 31], [24, 26]]) g.rect("#ffffff", x, y, 1, 1);
+    g.edge();
+    for (const [x, l] of [[1, k], [28, 1 - k]]) { // 手臂與光球
+      g.block(d, x, 23, 7, 10); g.oval(R.cyan, x + 3.5, 35 + l, 4.2, 4.2);
+      g.poly(gold, [[x - 1, 25], [x + 3, 19], [x + 8, 25]]);
+    }
+    g.edge();
+    for (let i = 0; i < 5; i++) { // 星形的頭
+      const a = i * TAU / 5 - PI / 2, b = .62;
+      g.poly(r[i === 0 || i === 4 ? 1 : 2], [[18 + cos(a) * 17, 13 + sin(a) * 15], [18 + cos(a + b) * 9, 13 + sin(a + b) * 8], [18 + cos(a - b) * 9, 13 + sin(a - b) * 8]]);
+    }
+    g.oval(r, 18, 13, 10, 9);
+    g.edge();
+    g.oval(["#ffffff", "#ffffff", "#e4e0ff", "#b8b0e0"], 19, 13, 6.5, 6.5);
+    g.oval(hot ? ["#ffffff", "#ffb0e8", "#ff4fb0", "#c01878"] : R.cyan, 21, 13, 4, 4); g.rect(ink, 21, 11, 2, 4); g.rect("#ffffff", 19, 10, 2, 2);
+    g.line(ink, 12, 6, 25, 8, 2); // 生氣的眉毛
+  }
+
+  const PAINT = { slime, spiny, bat, golem, knight, magma, star, dragon };
+  const FPS = { slime: 5, spiny: 9, bat: 8, golem: 3, knight: 4, magma: 3, star: 3, dragon: 3 };
   const enemyImage = (e, f, theme, s, mode) =>
-    bake(`${e.type}${theme}${f}${mode}`, e.w / 2, e.h / 2, e.type === "dragon" ? 8 : 2, g => PAINT[e.type](g, f, theme, s, mode));
+    bake(`${e.type}${theme}${f}${mode}`, e.w / 2, e.h / 2, e.boss ? 8 : 2, g => PAINT[e.type](g, f, theme, s, mode));
 
   const turned = (e, b) => b.dir < 0;
 
@@ -831,7 +884,7 @@ const Actors = (() => {
       seen.hp[i] = s.hp[i];
       const since = seen.at[i] === undefined ? 9 : t - seen.at[i],
         foe = s.foes[i], act = foe.act, move = Core.MOVES[act],
-        charging = Boolean(act) && foe.t < move.windup, hot = e.type === "dragon" && Boolean(act) && foe.t < (move.stop || move.windup + .3),
+        charging = Boolean(act) && foe.t < move.windup, hot = e.boss && Boolean(act) && foe.t < (move.stop || move.windup + .3),
         im = enemyImage(e, floor((act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
       if (s.hp[i] <= 0) {
         if (since < .5) {
@@ -846,7 +899,7 @@ const Actors = (() => {
       if (!e.fly) rect(c, "#1b183277", b.x + 1, e.y - 1, b.w - 2, 3);
       if (tall) glow(c, "#ff3850", b.x + b.w / 2, b.y + b.h / 2, b.w * .95, b.h * .66, .34 + .08 * sin(t * 4));
       put(c, since < .3 && floor(since * 20) % 2 === 0 ? white(im) : im, b.x + posture.x, b.y + posture.y, turned(e, b));
-      if (hot) glow(c, "#ff7a2a", b.dir < 0 ? b.x + 4 : b.x + b.w - 4, b.y + 34, 40, 40, .5 + .3 * sin(t * 30));
+      if (hot) glow(c, e.type === "star" ? "#7ff6ff" : "#ff7a2a", b.dir < 0 ? b.x + 4 : b.x + b.w - 4, b.y + 34, 40, 40, .5 + .3 * sin(t * 30));
       if (act === "slam" && charging) for (const d of [-1, 1]) glow(c, "#ffb347", b.x + b.w / 2 + d * 22, b.y + 90, 24, 24, .5 + .4 * sin(t * 30));
       if (act === "thrust") {
         const out = Core.reachBox(s, level, i) ? 30 : charging ? -10 : 6, hx = b.x + b.w / 2 + b.dir * (12 + out), hy = b.y + b.h - 26;
@@ -855,8 +908,9 @@ const Actors = (() => {
       }
       if (act === "breath") {
         const area = Core.reachBox(s, level, i);
-        if (area) breath(c, area, b.dir, t, b.y + 38);
-        else if (charging) breathWarning(c, b.dir > 0 ? b.x + b.w : b.x, e.y, b.dir, move.reach, foe.t / move.windup, t, b.y + 38);
+        const colors = e.type === "star" ? STYLE.bubble.colors : FIRE, mouth = b.y + (e.type === "star" ? 26 : 38);
+        if (area) breath(c, area, b.dir, t, mouth, colors);
+        else if (charging) breathWarning(c, b.dir > 0 ? b.x + b.w : b.x, e.y, b.dir, move.reach, foe.t / move.windup, t, mouth, colors);
       }
       if (charging) { // 驚嘆號：快要出招了
         const x = round(b.x + b.w / 2), y = b.y - (tall ? 52 : 34) + (floor(t * 12) % 2) * 2;
@@ -974,7 +1028,7 @@ const Actors = (() => {
     return { x: done ? 0 : -foe.dir * round(p * 3) * 2, y: 0 };
   }
   // 吐息預警：紅色區塊是會燒到的範圍，由龍嘴往外填滿就噴火；箭頭指向安全的方向。
-  function breathWarning(c, front, ground, dir, reach, p, t, mouth) {
+  function breathWarning(c, front, ground, dir, reach, p, t, mouth, colors) {
     const h = 48, top = ground - h, bar = (from, w, y, k, color) => rect(c, color, dir > 0 ? front + from : front - from - w, y, w, k);
     c.globalAlpha = .4;
     bar(0, reach, top, h, "#ff2a2a");
@@ -993,20 +1047,20 @@ const Actors = (() => {
     }
     for (let k = 0; k < 7; k++) bar(reach - 4, 8, top - 8 + k * 8, 8, k % 2 ? ink : "#ffd24d"); // 安全線
     const size = 16 + p * 34; // 龍嘴聚火
-    glow(c, "#ff7a2a", front, mouth, size * 1.6, size * 1.6, .8);
+    glow(c, colors[2], front, mouth, size * 1.6, size * 1.6, .8);
     for (let i = 0; i < 14; i++) {
       const q = 1 - mod(t * 1.8 + hash(i, 43), 1), a = hash(i, 44) * TAU;
-      rect(c, FIRE[q < .4 ? 4 : 2], even(front + cos(a) * q * size), even(mouth + sin(a) * q * size), 6, 6);
+      rect(c, colors[q < .4 ? 4 : 2], even(front + cos(a) * q * size), even(mouth + sin(a) * q * size), 6, 6);
     }
   }
   // 從嘴巴（mouth 高度）斜噴到地面，再往前捲。
-  function breath(c, a, dir, t, mouth) {
+  function breath(c, a, dir, t, mouth, colors) {
     const start = dir > 0 ? a.x : a.x + a.w;
-    glow(c, "#ff7a2a", a.x + a.w / 2, a.y + a.h / 2, a.w * .7, 60, .7);
+    glow(c, colors[2], a.x + a.w / 2, a.y + a.h / 2, a.w * .7, 60, .7);
     for (let i = 0; i < 130; i++) {
       const p = mod(t * 2.6 + hash(i, 41), 1), z = 6 + 2 * floor(p * 5), spread = 6 + p * (a.h - 14);
       c.globalAlpha = p > .85 ? .5 : 1;
-      rect(c, FIRE[p < .2 ? 4 : p < .45 ? 3 : p < .75 ? 2 : 1], even(start + dir * p * (a.w - 6) - z / 2), even(mouth + (a.y + a.h / 2 - mouth) * min(1, p / .35) + (hash(i, 42) - .5) * spread - z / 2), z, z);
+      rect(c, colors[p < .2 ? 4 : p < .45 ? 3 : p < .75 ? 2 : 1], even(start + dir * p * (a.w - 6) - z / 2), even(mouth + (a.y + a.h / 2 - mouth) * min(1, p / .35) + (hash(i, 42) - .5) * spread - z / 2), z, z);
     }
     c.globalAlpha = 1;
   }

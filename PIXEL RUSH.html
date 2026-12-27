@@ -92,8 +92,11 @@ b{color:var(--tone)}
 #trailLevels .gold{background:#ffc931}#trailLevels .silver{background:#dfe6f2}#trailLevels .bronze{background:#d8844a}
 #trailScreen{outline:2px solid var(--tone);box-shadow:0 0 22px var(--glow);overflow:hidden;background:#060623}
 #trailGame{outline:0;aspect-ratio:16/9;image-rendering:auto;touch-action:none}
-#trailControls{display:flex;flex-wrap:wrap;justify-content:center;gap:.1em 1.1em;font-size:1.2em;font-weight:bold;color:#fff;padding:.3em .9em;background:#07061de0;text-align:center}
-#trailControls>span{display:inline-flex;align-items:center;white-space:pre}#trailControls .off{display:none}#trailMusic.off{opacity:.45;text-decoration:line-through}#trailLevels button:disabled{opacity:.35}
+#trailControls{display:flex;flex-wrap:wrap;justify-content:center;gap:.1em .85em;font-size:1.12em;font-weight:bold;color:#fff;padding:.3em .9em;background:#07061de0;text-align:center}
+#trailControls>span{display:inline-flex;align-items:center;white-space:pre}#trailControls .off{display:none}
+#trailControls kbd{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.5em;margin:0 .22em .16em 0;padding:0 .3em;border-radius:.28em;background:linear-gradient(#fff,#dcd8f0);color:#1b1740;font:inherit;line-height:1;box-shadow:0 .16em 0 #8a82b8,0 .16em 0 2px #0d0a24,0 0 0 2px #0d0a24}
+#trailControls kbd.space{min-width:2.7em}#trailControls kbd.space::after{content:"";width:1.3em;height:.32em;border:.12em solid #1b1740;border-top:0;margin-top:.2em}
+#trailMusic.off{opacity:.45;text-decoration:line-through}#trailLevels button:disabled{opacity:.35}
 #touch,#trailTouch{display:none}
 #letters{display:contents}#touch[data-mode=type]>button{display:none}
 @media(pointer:coarse){
@@ -152,7 +155,7 @@ b{color:var(--tone)}
 <div id="trailInfo"><nav id="trailLevels" aria-label="選擇關卡"></nav>
 <b id="trailTime">00:00.00</b></div>
 <div id="trailScreen"><canvas width="960" height="540" tabindex="0" id="trailGame" aria-label="十五境山徑遊戲畫面"></canvas></div>
-<div id="trailControls"><span data-zh="A D 走"></span><span data-zh="W S 爬"></span><span data-zh="空白鍵 跳"></span><span id="trailAct"></span><span id="trailDash" data-zh="K 衝刺"></span><span id="trailSwap" data-zh="R 換武器"></span><span id="trailDouble" data-zh="再按 二段跳"></span></div>
+<div id="trailControls"><span data-zh="A D 走"></span><span data-zh="W S 爬"></span><span data-zh="_ 跳"></span><span id="trailAct"></span><span id="trailDash" data-zh="K 衝刺"></span><span id="trailSwap" data-zh="R 換武器"></span><span id="trailDouble" data-zh="_ _ 二段跳"></span></div>
 <div id="trailTouch"><button data-key="KeyA">←</button><button data-key="KeyD">→</button><button data-key="KeyW">↑</button><button data-key="KeyS">↓</button><button data-key="Space">跳</button><button data-key="KeyJ">攻擊</button><button data-key="KeyK">衝刺</button><button data-key="KeyR">換武器</button><button data-key="Escape">重來</button></div>
 </main>
 <dialog id="modal" aria-labelledby="heading"></dialog>
@@ -2075,7 +2078,10 @@ const Core = (() => {
     bat: { w: 34, h: 24, hp: 1, fly: 44 },
     golem: { w: 44, h: 114, hp: 2, moves: ["slam"] },
     knight: { w: 40, h: 64, hp: 2, shield: true, moves: ["thrust"] },
-    dragon: { w: 108, h: 100, hp: 12, moves: ["fireball", "breath", "meteor"] }
+    // boss：打倒才開放終點，會一直面向玩家；slow 為出招間隔的倍數。
+    magma: { w: 72, h: 100, hp: 6, boss: true, slow: 1.4, moves: ["slam", "fireball"] },
+    star: { w: 72, h: 100, hp: 8, boss: true, slow: 1.4, moves: ["breath", "meteor"] },
+    dragon: { w: 108, h: 100, hp: 12, boss: true, moves: ["fireball", "breath", "meteor"] }
   };
   // 敵人的招式：near 為發動距離，windup 為蓄力，end 為收招，wait 為下次出招前的間隔（秒）。
   const MOVES = {
@@ -2156,7 +2162,7 @@ const Core = (() => {
       flag: { x: X(raw.flag, 6), y: last.y - 70, w: 6, h: 70, f: floors.length - 1 }
     };
     level.solidsBy = floors.map((_, f) => [...level.rocks, ...level.walls, ...level.blocks].filter(b => b.f === undefined || b.f === f));
-    level.boss = level.enemies.findIndex(e => e.type === "dragon");
+    level.boss = level.enemies.findIndex(e => e.boss);
     return level;
   }
 
@@ -2189,7 +2195,7 @@ const Core = (() => {
   // 敵人目前的位置；出招時會停下腳步並面向玩家。
   function foeBox(s, level, i) {
     const e = level.enemies[i], foe = s.foes[i], b = enemyBox(e, foe.clock);
-    if (foe.act || e.type === "dragon") b.dir = foe.dir;
+    if (foe.act || e.boss) b.dir = foe.dir;
     return b;
   }
   // 突刺與吐息的攻擊範圍，沒有作用時為 null。
@@ -2229,7 +2235,7 @@ const Core = (() => {
       dead: 0, safe: 0, cooldown: 0, attack: null, arrows: [], owned: [...level.gear], weapon: level.gear[0] || null,
       dash: 0, dashWait: 0, airDash: true, airJump: true,
       hp: level.enemies.map(e => e.hp), shots: [],
-      foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.type === "dragon" ? 1 : 0, next: 0 })), shield: level.enemies.map(e => Boolean(e.shield)),
+      foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.boss ? 1 : 0, next: 0 })), shield: level.enemies.map(e => Boolean(e.shield)),
       broken: level.cracks.map(() => false), taken: level.pickups.map(() => false),
       crumbled: level.crumbles.map(() => -1), deaths: 0, won: false, events: [] };
   }
@@ -2376,7 +2382,7 @@ const Core = (() => {
       const seen = e.f === s.floor && s.dead <= 0 && s.safe <= 0 && s.ladder < 0;
       if (!foe.act) {
         foe.clock += STEP;
-        if (e.type === "dragon" && seen && Math.abs(away) > 30) foe.dir = Math.sign(away);
+        if (e.boss && seen && Math.abs(away) > 30) foe.dir = Math.sign(away);
         if (seen) foe.wait = Math.max(0, foe.wait - STEP);
         const act = e.moves[foe.next % e.moves.length];
         if (!seen || foe.wait > 0 || Math.abs(away) - b.w / 2 > MOVES[act].near) return;
@@ -2398,7 +2404,7 @@ const Core = (() => {
       }
       if (foe.act === "fireball" && (at(m.windup) || (rage && at(m.windup + 0.4))))
         s.shots.push({ type: "ball", x: front, y: e.y, f: e.f, dir: foe.dir, far: 0 });
-      if (foe.t >= m.end) Object.assign(foe, { act: null, t: 0, wait: m.wait * (rage ? 0.6 : 1) });
+      if (foe.t >= m.end) Object.assign(foe, { act: null, t: 0, wait: m.wait * (e.slow || 1) * (rage ? 0.6 : 1) });
     });
     for (const o of s.shots) {
       if (o.type === "meteor") { o.t += STEP; continue; }
@@ -2669,12 +2675,12 @@ const LEVELS = (() => {
       spikes: [[730, 40, 1], [450, 40, 2]],
       enemies: [["slime", 580, 820, 0, 45], ["slime", 610, 860, 2, 45]] },
 
-    { name: "熔岩洞窟", theme: "lava", medals: [19, 28],
+    { name: "熔岩洞窟", theme: "lava", medals: [30, 45],
       ...around([], [[690, 90], [480, 90]]),
-      tip: "躲開噴火，拿到靴子",
+      tip: "打倒熔岩怪，拿到靴子",
       rocks: [[130, 0]],
       jets: [[390, 1, 1, 1.5], [710, 1, 1, 1.5, 1.6], [630, 2, 0.9, 1.4]],
-      enemies: [["slime", 490, 670, 1, 45], ["slime", 540, 800, 3, 50]] },
+      enemies: [["slime", 490, 670, 1, 45], ["magma", 520, 800, 3, 40]] },
 
     { name: "螢光菇林", theme: "mushroom", medals: [18, 25], mirror: true,
       ...loop([[120, 240]], [[260, 240]]),
@@ -2702,12 +2708,12 @@ const LEVELS = (() => {
       jets: [[150, 0, 0.8, 1.3], [450, 3, 0.8, 1.4]],
       enemies: [["golem", 690, 840, 1, 30], ["spiny", 580, 820, 3, 70]] },
 
-    { name: "星空王座", theme: "space", medals: [24, 36],
+    { name: "星空王座", theme: "space", medals: [34, 50],
       ...up([[200, 90]], [[590, 250], [220, 190]], []),
-      tip: "跳過震波，拿到翅膀",
+      tip: "打倒星星怪，拿到翅膀",
       crumbles: [[285, 60, 1]],
       jets: [[390, 0, 0.8, 1.4], [500, 1, 0.8, 1.4, 0.6], [240, 2, 0.8, 1.5]],
-      enemies: [["golem", 520, 790, 0, 40], ["golem", 460, 820, 2, 45]] },
+      enemies: [["golem", 520, 790, 0, 40], ["star", 480, 820, 2, 40]] },
 
     { name: "雲海浮島", theme: "cloud", medals: [24, 36],
       ...up([[640, 90]], [[220, 240]], [[200, 90]]),
@@ -2736,11 +2742,12 @@ const LEVELS = (() => {
       jets: [[330, 1, 0.8, 1.4], [790, 2, 0.8, 1.5, 0.7]],
       enemies: [["golem", 640, 870, 3, 35]] },
 
-    { name: "龍之巔", theme: "dragon", medals: [45, 68],
-      ...up([[510, 240]], [[300, 320]], []),
+    { name: "龍之巔", theme: "dragon", medals: [60, 90],
+      ...up([[560, 200]], [[240, 310]], []),
       tip: "打倒巨龍！",
-      blocks: [[150, 0]], cracks: [[740, 1]],
-      enemies: [["knight", 300, 480, 0, 40], ["dragon", 520, 860, 2, 40]] }
+      blocks: [[110, 0]], cracks: [[760, 1]],
+      enemies: [["slime", 245, 325, 0, 45], ["knight", 420, 545, 0, 40], ["golem", 565, 665, 1, 35], ["spiny", 100, 148, 1, 30],
+        ["slime", 190, 390, 2, 55], ["dragon", 520, 860, 2, 40]] }
   ];
 })();
 if (typeof module !== "undefined") module.exports = LEVELS;
@@ -2836,7 +2843,7 @@ const Sound = (() => {
   };
 })();
 </script>
-<script>// 背景音樂：每 5 關一首，整首先算成一段波形再循環播放，不需要音檔。
+<script>// 背景音樂：每 5 關一首，最後一關有魔王專用的一首；整首先算成一段波形再循環播放，不需要音檔。
 // makeMusic 不能用到外面的變數，因為它的原始碼會整段交給背景執行緒計算，避免畫面停頓。
 const makeMusic = () => {
   "use strict";
@@ -2862,10 +2869,19 @@ const makeMusic = () => {
       melody: [...A3, "G5:1 G5:1 A#5:1 G5:1 D6:3 C6:1", "A5:2 F5:2 D5:2 F5:2", "E5:2 A5:2 C#6:3 D6:1", "E6:2 C#6:2 A5:4",
         "D6:3 C6:1 A#5:2 F5:2", "E6:3 D6:1 C6:2 G5:2", "E6:2 C6:1 A5:1 E5:2 A5:2", "F6:3 E6:1 D6:4",
         "D6:2 A#5:1 G5:1 A#5:2 D6:2", "F6:2 D6:1 A#5:1 D6:2 F6:2", "E6:1 C#6:1 A5:1 C#6:1 E6:2 C#6:2", "A5:1 C#6:1 E6:2 G6:4",
-        ...A3, "G5:1 A#5:1 D6:2 G6:3 F6:1", "E6:2 C#6:2 A5:2 C#6:2", "E6:1 F6:1 E6:1 C#6:1 A5:2 C#6:2", "D6:6 -:2"] }
+        ...A3, "G5:1 A#5:1 D6:2 G6:3 F6:1", "E6:2 C#6:2 A5:2 C#6:2", "E6:1 F6:1 E6:1 C#6:1 A5:2 C#6:2", "D6:6 -:2"] },
+    // 半音上下擠壓的低音、警報般的顫音與連打大鼓，先壓低再爆發。
+    { name: "巨龍來襲", levels: "第 15 關", bpm: 178, boss: true,
+      chords: "Em Em F F Em Em D# B Em C Am B Em C F B Em F Em D# Am Em F B",
+      melody: ["E4:1 E4:1 F4:1 E4:1 A#4:2 A4:2", "E4:1 E4:1 F4:1 E4:1 G4:3 F4:1", "F4:1 F4:1 G4:1 F4:1 B4:2 A#4:2", "F4:1 G4:1 G#4:1 A4:1 A#4:4",
+        "E5:1 E5:1 F5:1 E5:1 A#5:2 A5:2", "E5:1 E5:1 F5:1 E5:1 G5:3 F5:1", "D#5:1 E5:1 F5:1 F#5:1 G5:2 A5:2", "B5:4 -:1 B5:1 D#6:1 B5:1",
+        "E6:3 D6:1 B5:2 G5:2", "C6:3 B5:1 G5:2 E5:2", "A5:3 C6:1 E6:2 D6:2", "D#6:3 C6:1 B5:4",
+        "E6:3 F6:1 E6:2 B5:2", "G6:3 E6:1 C6:2 G5:2", "F6:2 E6:1 C6:1 A5:2 C6:2", "B5:1 C6:1 B5:1 A5:1 B5:4",
+        "E5:1 B5:1 E6:2 D#6:1 E6:1 F6:2", "F5:1 C6:1 F6:2 E6:1 F6:1 G6:2", "E6:1 D#6:1 E6:1 B5:1 G5:2 B5:2", "A#5:1 A5:1 A#5:1 F5:1 D#5:2 F5:2",
+        "A5:2 C6:2 E6:2 A6:2", "G6:1 F6:1 E6:1 D#6:1 E6:4", "F6:2 C6:2 A5:2 F5:2", "B5:1 C6:1 C#6:1 D6:1 D#6:2 -:2"] }
   ];
   const TONES = { C: [48, 52, 55], G: [43, 47, 50], Am: [45, 48, 52], F: [41, 45, 48], Em: [40, 43, 47],
-    E: [40, 44, 47], Dm: [38, 41, 45], "A#": [46, 50, 53], Gm: [43, 46, 50], A: [45, 49, 52] };
+    E: [40, 44, 47], Dm: [38, 41, 45], "A#": [46, 50, 53], Gm: [43, 46, 50], A: [45, 49, 52], B: [47, 51, 54], "D#": [39, 43, 46] };
   const midi = n => 12 * (Number(n[n.length - 1]) + 1) + (n[1] === "#" ? 1 : 0) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[n[0]];
   const hz = m => 440 * 2 ** ((m - 69) / 12);
 
@@ -2899,6 +2915,8 @@ const makeMusic = () => {
     const hat = (at, volume) => { let last = 0; add(at, 0.04, (t, k) => {
       const v = noise(), high = v - last; last = v; return high * volume * (1 - k) ** 2; }); };
 
+    const tom = (at, note) => add(at, 0.24, (t, k) =>
+      Math.sin(2 * Math.PI * (hz(note) * t + 2.2 * (1 - Math.exp(-t * 22)))) * 0.34 * (1 - k) ** 2);
     const crash = at => { let last = 0; add(at, 1.1, (t, k) => {
       const v = noise(), high = v - last; last = v; return high * 0.09 * (1 - k) ** 3; }); };
     for (let b = 0; b < BARS; b++) {
@@ -2917,9 +2935,10 @@ const makeMusic = () => {
       }
       for (let i = 0; i < 16; i++) {
         const order = middle ? [0, 1, 2, 1] : [0, 2, 1, 2];
-        pulse(at + i * beat / 4, beat * 0.22, chord[order[i % 4]] + (i % 8 > 3 ? 24 : 12), 0.125, 0.045);
+        if (song.boss && !middle) pulse(at + i * beat / 4, beat * 0.22, chord[0] + 24 + (i % 2), 0.125, i % 4 ? 0.035 : 0.06); // 半音顫音，像警報
+        else pulse(at + i * beat / 4, beat * 0.22, chord[order[i % 4]] + (i % 8 > 3 ? 24 : 12), 0.125, 0.045);
       }
-      (song.light ? [0, 0, 12, 0, 7, 0, 12, 7] : [0, 0, 12, 0, 0, 12, 0, 12]).forEach((up, i) => bass(at + i * beat / 2, beat * 0.44, chord[0] + up));
+      (song.boss ? [0, 0, 1, 0, 0, 12, 1, 0] : song.light ? [0, 0, 12, 0, 7, 0, 12, 7] : [0, 0, 12, 0, 0, 12, 0, 12]).forEach((up, i) => bass(at + i * beat / 2, beat * 0.44, chord[0] + up));
       for (let i = 0; i < 8; i++) hat(at + i * beat / 2, i % 2 ? 0.07 : 0.04);
       // light 是輕快編曲：沒有強力和弦與重鼓。
       if (song.light) {
@@ -2931,6 +2950,7 @@ const makeMusic = () => {
       for (let i = 0; i < 8; i++) for (const up of [0, 7])
         pulse(at + i * beat / 2, beat * (i % 3 ? 0.2 : 0.42), chord[0] + 12 + up, 0.5, i % 3 ? 0.035 : 0.06);
       if (b % 8 === 0) crash(at);
+      if (song.boss) (b % 4 === 3 ? [2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75] : [0, 0.75, 1.5]).forEach((i, n) => tom(at + i * beat, b % 4 === 3 ? 50 - n * 1.5 : 38));
       [0, 1, 2, 3, ...(middle ? [1.5, 2.5] : [2.5])].forEach(i => kick(at + i * beat));
       [1, 3, ...(b % 8 === 7 ? [2.5, 2.75, 3.25, 3.5, 3.75] : b % 4 === 3 ? [3.5] : [])].forEach(i => snare(at + i * beat));
     }
@@ -5646,10 +5666,63 @@ const Actors = (() => {
     g.rect(ink, 52, 12, 1, 1); g.rect(r[0], 46, 10, 6, 1);
   }
 
-  const PAINT = { slime, spiny, bat, golem, knight, dragon };
-  const FPS = { slime: 5, spiny: 9, bat: 8, golem: 3, knight: 4, dragon: 3 };
+  // 第 5 關小魔王：熔岩巨人。hot 為出招前張嘴發亮。
+  function magma(g, f, theme, s, hot) {
+    const r = ["#a07c88", "#6a5064", "#443048", "#281c30"], lava = ["#fff6b8", "#ffc040", "#f0642c", "#a02838"], k = f ? 1 : 0;
+    for (const [x, l] of [[7, k], [20, 1 - k]]) { g.block(r, x, 37, 9, 9 - l); g.block(r, x - 1, 45 - l, 11, 5); g.rect(lava[2], x + 1, 41, 6, 1); }
+    g.edge();
+    g.poly(lava[2], [[4, 18], [2, 9 + k], [9, 15]]); g.poly(lava[2], [[32, 18], [34, 9 + k], [27, 15]]); // 肩上的火
+    g.poly(lava[1], [[5, 18], [4, 12 + k], [8, 16]]); g.poly(lava[1], [[31, 18], [32, 12 + k], [28, 16]]);
+    g.edge();
+    g.oval(r, 18, 28, 14, 13);
+    for (const [a, b, c, d] of [[8, 24, 12, 29], [12, 29, 9, 35], [27, 22, 25, 28], [25, 28, 28, 34], [16, 38, 20, 36]]) g.line(lava[1], a, b, c, d);
+    g.edge(null);
+    g.oval([r[3], r[3], r[3], r[3]], 18.5, 28, 6, 6); g.oval(lava, 18.5, 28, 4.6, 4.6); g.rect("#ffffff", 16, 25, 2, 2);
+    g.edge();
+    for (const [x, d] of [[0, k], [28, 1 - k]]) { // 手臂與拳頭
+      g.block(r, x, 17, 8, 14 + d); g.block(r, x - 1, 30 + d, 10, 9);
+      g.rect(lava[2], x + 1, 24, 5, 1); for (let i = 0; i < 3; i++) g.rect(lava[1], x + 1 + i * 3, 35 + d, 1, 3);
+    }
+    g.edge();
+    g.poly("#fff0c8", [[11, 8], [5, 5], [5, -1], [9, 3], [13, 5]]); g.poly("#fff0c8", [[26, 8], [32, 5], [32, -1], [28, 3], [24, 5]]);
+    g.edge();
+    g.block(r, 10, 4, 17, 14); g.poly(lava[2], [[12, 5], [14, k], [17, 4], [19, -1 + k], [22, 4], [24, 1 - k], [25, 5]]);
+    g.rect(ink, 12, 8, 14, 4); g.poly(lava[0], [[13, 8], [18, 10], [18, 12], [13, 12]]); g.poly(lava[0], [[26, 8], [21, 10], [21, 12], [26, 12]]);
+    const jaw = hot ? 4 : 2;
+    g.rect(ink, 13, 14, 12, jaw); if (hot) g.rect(lava[1], 14, 15, 10, 2);
+    for (let x = 14; x < 25; x += 3) g.rect("#ffffff", x, 14, 1, 1);
+  }
+
+  // 第 10 關小魔王：星星獨眼怪。hot 為出招前眼睛發亮。
+  function star(g, f, theme, s, hot) {
+    const r = R.violet, d = R.space, k = f ? 1 : 0;
+    g.poly(d[3], [[8, 18], [28, 18], [35, 44 + k], [28, 41], [24, 47 - k], [18, 42], [12, 47 + k], [8, 41], [1, 44 - k]]); // 披風
+    g.edge();
+    for (const [x, l] of [[10, k], [19, 1 - k]]) { g.block(d, x, 38, 7, 8 - l); g.block(R.bronze, x - 1, 45 - l, 10, 4); }
+    g.edge();
+    g.block(d, 9, 23, 18, 16); g.rect(gold, 9, 35, 18, 2); g.rect(R.cyan[2], 16, 34, 4, 4); g.rect("#ffffff", 17, 35, 1, 1);
+    for (const [x, y] of [[12, 27], [22, 30], [15, 31], [24, 26]]) g.rect("#ffffff", x, y, 1, 1);
+    g.edge();
+    for (const [x, l] of [[1, k], [28, 1 - k]]) { // 手臂與光球
+      g.block(d, x, 23, 7, 10); g.oval(R.cyan, x + 3.5, 35 + l, 4.2, 4.2);
+      g.poly(gold, [[x - 1, 25], [x + 3, 19], [x + 8, 25]]);
+    }
+    g.edge();
+    for (let i = 0; i < 5; i++) { // 星形的頭
+      const a = i * TAU / 5 - PI / 2, b = .62;
+      g.poly(r[i === 0 || i === 4 ? 1 : 2], [[18 + cos(a) * 17, 13 + sin(a) * 15], [18 + cos(a + b) * 9, 13 + sin(a + b) * 8], [18 + cos(a - b) * 9, 13 + sin(a - b) * 8]]);
+    }
+    g.oval(r, 18, 13, 10, 9);
+    g.edge();
+    g.oval(["#ffffff", "#ffffff", "#e4e0ff", "#b8b0e0"], 19, 13, 6.5, 6.5);
+    g.oval(hot ? ["#ffffff", "#ffb0e8", "#ff4fb0", "#c01878"] : R.cyan, 21, 13, 4, 4); g.rect(ink, 21, 11, 2, 4); g.rect("#ffffff", 19, 10, 2, 2);
+    g.line(ink, 12, 6, 25, 8, 2); // 生氣的眉毛
+  }
+
+  const PAINT = { slime, spiny, bat, golem, knight, magma, star, dragon };
+  const FPS = { slime: 5, spiny: 9, bat: 8, golem: 3, knight: 4, magma: 3, star: 3, dragon: 3 };
   const enemyImage = (e, f, theme, s, mode) =>
-    bake(`${e.type}${theme}${f}${mode}`, e.w / 2, e.h / 2, e.type === "dragon" ? 8 : 2, g => PAINT[e.type](g, f, theme, s, mode));
+    bake(`${e.type}${theme}${f}${mode}`, e.w / 2, e.h / 2, e.boss ? 8 : 2, g => PAINT[e.type](g, f, theme, s, mode));
 
   const turned = (e, b) => b.dir < 0;
 
@@ -5664,7 +5737,7 @@ const Actors = (() => {
       seen.hp[i] = s.hp[i];
       const since = seen.at[i] === undefined ? 9 : t - seen.at[i],
         foe = s.foes[i], act = foe.act, move = Core.MOVES[act],
-        charging = Boolean(act) && foe.t < move.windup, hot = e.type === "dragon" && Boolean(act) && foe.t < (move.stop || move.windup + .3),
+        charging = Boolean(act) && foe.t < move.windup, hot = e.boss && Boolean(act) && foe.t < (move.stop || move.windup + .3),
         im = enemyImage(e, floor((act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
       if (s.hp[i] <= 0) {
         if (since < .5) {
@@ -5679,7 +5752,7 @@ const Actors = (() => {
       if (!e.fly) rect(c, "#1b183277", b.x + 1, e.y - 1, b.w - 2, 3);
       if (tall) glow(c, "#ff3850", b.x + b.w / 2, b.y + b.h / 2, b.w * .95, b.h * .66, .34 + .08 * sin(t * 4));
       put(c, since < .3 && floor(since * 20) % 2 === 0 ? white(im) : im, b.x + posture.x, b.y + posture.y, turned(e, b));
-      if (hot) glow(c, "#ff7a2a", b.dir < 0 ? b.x + 4 : b.x + b.w - 4, b.y + 34, 40, 40, .5 + .3 * sin(t * 30));
+      if (hot) glow(c, e.type === "star" ? "#7ff6ff" : "#ff7a2a", b.dir < 0 ? b.x + 4 : b.x + b.w - 4, b.y + 34, 40, 40, .5 + .3 * sin(t * 30));
       if (act === "slam" && charging) for (const d of [-1, 1]) glow(c, "#ffb347", b.x + b.w / 2 + d * 22, b.y + 90, 24, 24, .5 + .4 * sin(t * 30));
       if (act === "thrust") {
         const out = Core.reachBox(s, level, i) ? 30 : charging ? -10 : 6, hx = b.x + b.w / 2 + b.dir * (12 + out), hy = b.y + b.h - 26;
@@ -5688,8 +5761,9 @@ const Actors = (() => {
       }
       if (act === "breath") {
         const area = Core.reachBox(s, level, i);
-        if (area) breath(c, area, b.dir, t, b.y + 38);
-        else if (charging) breathWarning(c, b.dir > 0 ? b.x + b.w : b.x, e.y, b.dir, move.reach, foe.t / move.windup, t, b.y + 38);
+        const colors = e.type === "star" ? STYLE.bubble.colors : FIRE, mouth = b.y + (e.type === "star" ? 26 : 38);
+        if (area) breath(c, area, b.dir, t, mouth, colors);
+        else if (charging) breathWarning(c, b.dir > 0 ? b.x + b.w : b.x, e.y, b.dir, move.reach, foe.t / move.windup, t, mouth, colors);
       }
       if (charging) { // 驚嘆號：快要出招了
         const x = round(b.x + b.w / 2), y = b.y - (tall ? 52 : 34) + (floor(t * 12) % 2) * 2;
@@ -5807,7 +5881,7 @@ const Actors = (() => {
     return { x: done ? 0 : -foe.dir * round(p * 3) * 2, y: 0 };
   }
   // 吐息預警：紅色區塊是會燒到的範圍，由龍嘴往外填滿就噴火；箭頭指向安全的方向。
-  function breathWarning(c, front, ground, dir, reach, p, t, mouth) {
+  function breathWarning(c, front, ground, dir, reach, p, t, mouth, colors) {
     const h = 48, top = ground - h, bar = (from, w, y, k, color) => rect(c, color, dir > 0 ? front + from : front - from - w, y, w, k);
     c.globalAlpha = .4;
     bar(0, reach, top, h, "#ff2a2a");
@@ -5826,20 +5900,20 @@ const Actors = (() => {
     }
     for (let k = 0; k < 7; k++) bar(reach - 4, 8, top - 8 + k * 8, 8, k % 2 ? ink : "#ffd24d"); // 安全線
     const size = 16 + p * 34; // 龍嘴聚火
-    glow(c, "#ff7a2a", front, mouth, size * 1.6, size * 1.6, .8);
+    glow(c, colors[2], front, mouth, size * 1.6, size * 1.6, .8);
     for (let i = 0; i < 14; i++) {
       const q = 1 - mod(t * 1.8 + hash(i, 43), 1), a = hash(i, 44) * TAU;
-      rect(c, FIRE[q < .4 ? 4 : 2], even(front + cos(a) * q * size), even(mouth + sin(a) * q * size), 6, 6);
+      rect(c, colors[q < .4 ? 4 : 2], even(front + cos(a) * q * size), even(mouth + sin(a) * q * size), 6, 6);
     }
   }
   // 從嘴巴（mouth 高度）斜噴到地面，再往前捲。
-  function breath(c, a, dir, t, mouth) {
+  function breath(c, a, dir, t, mouth, colors) {
     const start = dir > 0 ? a.x : a.x + a.w;
-    glow(c, "#ff7a2a", a.x + a.w / 2, a.y + a.h / 2, a.w * .7, 60, .7);
+    glow(c, colors[2], a.x + a.w / 2, a.y + a.h / 2, a.w * .7, 60, .7);
     for (let i = 0; i < 130; i++) {
       const p = mod(t * 2.6 + hash(i, 41), 1), z = 6 + 2 * floor(p * 5), spread = 6 + p * (a.h - 14);
       c.globalAlpha = p > .85 ? .5 : 1;
-      rect(c, FIRE[p < .2 ? 4 : p < .45 ? 3 : p < .75 ? 2 : 1], even(start + dir * p * (a.w - 6) - z / 2), even(mouth + (a.y + a.h / 2 - mouth) * min(1, p / .35) + (hash(i, 42) - .5) * spread - z / 2), z, z);
+      rect(c, colors[p < .2 ? 4 : p < .45 ? 3 : p < .75 ? 2 : 1], even(start + dir * p * (a.w - 6) - z / 2), even(mouth + (a.y + a.h / 2 - mouth) * min(1, p / .35) + (hash(i, 42) - .5) * spread - z / 2), z, z);
     }
     c.globalAlpha = 1;
   }
@@ -6199,7 +6273,7 @@ const Climb = (() => {
     level = levels[i];
     reset();
     $("trailStage").innerHTML = Zhuyin.html(`第 ${i + 1} 關　${level.name}`);
-    Tunes.play(Math.floor(i / 5));
+    Tunes.play(i === levels.length - 1 ? 3 : Math.floor(i / 5));
     refresh();
   }
 
@@ -6215,12 +6289,15 @@ const Climb = (() => {
     gear();
   }
 
+  // 說明列的文字：按鍵畫成鍵帽，「_」是長長的空白鍵。
+  const keycaps = value => value.split(" ").map(v => /^[A-Z]$/.test(v) ? `<kbd>${v}</kbd>` : v === "_" ? "<kbd class=\"space\" aria-label=\"空白鍵\"></kbd>" : Zhuyin.html(v)).join("");
+
   // 說明列：沒有的能力變淡，並顯示手上的武器。
   function gear() {
     const near = Core.reachable(s, level) >= 0, act = near ? `J 撿${Core.WEAPONS[level.pickups[Core.reachable(s, level)].type].name}` : "J 攻擊";
     if ($("trailAct").dataset.text !== act) {
       $("trailAct").dataset.text = act;
-      $("trailAct").innerHTML = Zhuyin.html(act);
+      $("trailAct").innerHTML = keycaps(act);
     }
     $("trailAct").classList.toggle("off", !near && !s.weapon);
     $("trailSwap").classList.toggle("off", s.owned.length < 2);
@@ -6283,7 +6360,7 @@ const Climb = (() => {
   function setup() {
     canvas = $("trailGame");
     ctx = canvas.getContext("2d");
-    document.querySelectorAll("#trail [data-zh]").forEach(e => { e.innerHTML = Zhuyin.html(e.dataset.zh); });
+    document.querySelectorAll("#trail [data-zh]").forEach(e => { e.innerHTML = keycaps(e.dataset.zh); });
     levels.forEach((_, i) => {
       const b = document.createElement("button");
       b.type = "button";
