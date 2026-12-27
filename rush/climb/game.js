@@ -83,7 +83,6 @@ const Climb = (() => {
     $("trailAct").classList.toggle("off", !near && !s.weapon);
     $("trailSwap").classList.toggle("off", s.owned.length < 2);
     $("trailDash").classList.toggle("off", !level.dash);
-    $("trailDouble").classList.toggle("off", !level.double);
   }
 
   function refresh() {
