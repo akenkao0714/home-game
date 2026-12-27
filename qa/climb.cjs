@@ -57,9 +57,28 @@ function rules(){
  run(s,L,.3,{act:true});assert.equal(s.weapon,null);assert.equal(s.hp[0],1);
  s.x=186;run(s,L,.1,{act:true});assert.deepEqual([s.weapon,s.taken[0]],['sword',true]);
  s.x=48;s.facing=1;run(s,L,.3,{act:true});assert.equal(s.hp[0],0,'長劍一刀打倒小怪');
- // 弓箭自動瞄準空中的蝙蝠；盾牌擋下長劍和弓箭，戰斧先破盾再造成傷害。
- [L,s]=make({enemies:[['bat',300,334,0,0]]});s.weapon='bow';run(s,L,1.5,{act:true});assert.equal(s.hp[0],0,'弓箭打中蝙蝠');
- [L,s]=make({enemies:[['knight',90,130,0,0]]});s.x=44;
+ // 弓箭平射、不追蹤：站在地上射不到蝙蝠，跳起來才行；射程有限。
+ const wait=(raw,seconds,each=()=>({}))=>{const [L,s]=make(raw);for(let i=0;i<seconds/H;i++)Core.tick(s,L,{dx:0,dy:0,...each(i,s,L)});return s};
+ for(const jump of [false,true]){
+  s=wait({enemies:[['bat',160,194,0,0]]},3,(i,s)=>{s.weapon='bow';return {act:true,jump:jump&&i%90===0,hold:true}});
+  assert.equal(s.hp[0],jump?0:1,'弓箭不追蹤');
+ }
+ for(const [x,hp] of [[230,0],[330,1]])assert.equal(wait({enemies:[['slime',x,x+32,0,0]]},1.5,(i,s)=>{s.weapon='bow';return {act:true}}).hp[0],hp,'弓箭射程');
+ // 血量兩格以上的敵人會出招：站著不動會受傷，離太遠則不出招。
+ LEVELS.forEach((raw,n)=>Core.build(raw,n).enemies.forEach(e=>assert.equal(Boolean(e.moves),e.hp>1,e.type)));
+ for(const [type,w,near] of [['golem',44,160],['knight',40,115]]){
+  assert(wait({enemies:[[type,near,near+w,0,0]]},2).deaths>0,type+' 會攻擊');
+  assert.equal(wait({enemies:[[type,500,500+w,0,0]]},4).foes[0].next,0,type+' 太遠不出招');
+ }
+ // 巨龍三種招式都會輪到，而且每一種都打得到站著不動的人。
+ for(const [n,act] of ['fireball','breath','meteor'].entries()){
+  s=wait({enemies:[['dragon',220,328,0,0]]},3.2,(i,s,L)=>{if(!i){s.foes[0].next=n;s.x=130}return {}});
+  assert(s.deaths>0,act+' 會造成傷害');
+ }
+ const acts=new Set();wait({enemies:[['dragon',700,808,0,0]]},14,(i,s)=>{s.safe=0;s.dead=0;acts.add(s.foes[0].act);return {}});
+ for(const act of ['fireball','breath','meteor'])assert(acts.has(act),'巨龍招式 '+act);
+ // 盾牌擋下長劍和弓箭，戰斧先破盾再造成傷害。
+ [L,s]=make({enemies:[['knight',90,130,0,0]]});s.x=44;s.foes[0].wait=99;
  for(const w of ['sword','bow']){s.weapon=w;run(s,L,.8,{act:true});assert.deepEqual([s.shield[0],s.hp[0]],[true,2],w)}
  s.weapon='axe';run(s,L,.8,{act:true});assert.deepEqual([s.shield[0],s.hp[0]],[false,2]);
  run(s,L,.8,{act:true});assert.equal(s.hp[0],0,'戰斧傷害 2');

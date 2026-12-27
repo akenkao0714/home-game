@@ -33,7 +33,7 @@ const Bot = (() => {
     if (!s.weapon || s.cooldown > 0 || s.attack) return {};
     const ahead = b => { const d = s.facing > 0 ? b.x - s.x - C.W : s.x - b.x - b.w; return d > -40 && d < 40; };
     const crack = L.cracks.some((b, i) => !s.broken[i] && b.f === s.floor && ahead(b));
-    const foe = L.enemies.findIndex((e, i) => s.hp[i] > 0 && e.f === s.floor && ahead(C.enemyBox(e, s.t)));
+    const foe = L.enemies.findIndex((e, i) => s.hp[i] > 0 && e.f === s.floor && ahead(C.foeBox(s, L, i)));
     if (!crack && foe < 0) return {};
     const want = (crack || s.shield[foe]) && s.owned.includes("axe") ? "axe" : "sword";
     return s.owned.includes(want) && s.weapon !== want ? { swap: true } : { act: true };

@@ -818,7 +818,7 @@ const Actors = (() => {
   const enemyImage = (e, f, theme, s, mode) =>
     bake(`${e.type}${theme}${f}${mode}`, e.w / 2, e.h / 2, e.type === "dragon" ? 8 : 2, g => PAINT[e.type](g, f, theme, s, mode));
 
-  const turned = (e, b) => e.type === "dragon" || b.dir < 0;
+  const turned = (e, b) => b.dir < 0;
 
   // 記住血量變化的時間，用來畫受擊閃光與消滅爆散。
   const seen = { level: null, t: 0, hp: [], at: [], box: [] };
@@ -827,11 +827,12 @@ const Actors = (() => {
     if (seen.level !== level || t < seen.t) Object.assign(seen, { level, hp: [...s.hp], at: [], box: [] });
     seen.t = t;
     level.enemies.forEach((e, i) => {
-      if (s.hp[i] < seen.hp[i]) { seen.at[i] = t; seen.box[i] = Core.enemyBox(e, t); }
+      if (s.hp[i] < seen.hp[i]) { seen.at[i] = t; seen.box[i] = Core.foeBox(s, level, i); }
       seen.hp[i] = s.hp[i];
       const since = seen.at[i] === undefined ? 9 : t - seen.at[i],
-        hot = e.type === "dragon" && t > 1 && Core.BALL.every - t % Core.BALL.every < Core.BALL.warn,
-        im = enemyImage(e, floor(t * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
+        foe = s.foes[i], act = foe.act, move = Core.MOVES[act],
+        charging = Boolean(act) && foe.t < move.windup, hot = e.type === "dragon" && Boolean(act) && foe.t < (move.stop || move.windup + .3),
+        im = enemyImage(e, floor((act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
       if (s.hp[i] <= 0) {
         if (since < .5) {
           const b = seen.box[i], p = since / .5;
@@ -840,12 +841,31 @@ const Actors = (() => {
         }
         return;
       }
-      const b = Core.enemyBox(e, t), tall = e.hp > 1;
+      const b = Core.foeBox(s, level, i), tall = e.hp > 1;
+      const posture = pose(e, foe, move);
       if (!e.fly) rect(c, "#1b183277", b.x + 1, e.y - 1, b.w - 2, 3);
       if (tall) glow(c, "#ff3850", b.x + b.w / 2, b.y + b.h / 2, b.w * .95, b.h * .66, .34 + .08 * sin(t * 4));
-      put(c, since < .3 && floor(since * 20) % 2 === 0 ? white(im) : im, b.x, b.y, turned(e, b));
-      if (hot) glow(c, "#ff7a2a", b.x + 4, b.y + 34, 40, 40, .5 + .3 * sin(t * 30));
-      if (e.type === "dragon") Core.fireballs(e, t).forEach(o => fireball(c, o, t));
+      put(c, since < .3 && floor(since * 20) % 2 === 0 ? white(im) : im, b.x + posture.x, b.y + posture.y, turned(e, b));
+      if (hot) glow(c, "#ff7a2a", b.dir < 0 ? b.x + 4 : b.x + b.w - 4, b.y + 34, 40, 40, .5 + .3 * sin(t * 30));
+      if (act === "slam" && charging) for (const d of [-1, 1]) glow(c, "#ffb347", b.x + b.w / 2 + d * 22, b.y + 90, 24, 24, .5 + .4 * sin(t * 30));
+      if (act === "thrust") {
+        const out = Core.reachBox(s, level, i) ? 30 : charging ? -10 : 6, hx = b.x + b.w / 2 + b.dir * (12 + out), hy = b.y + b.h - 26;
+        if (out === 30) for (let k = 0; k < 3; k++) { c.globalAlpha = .6 - k * .15; rect(c, "#ffffff", b.dir > 0 ? hx - 16 : hx - 34, hy - 10 + k * 8, 50, 2); c.globalAlpha = 1; }
+        hold(c, "sword", hx, hy, 0, b.dir);
+      }
+      if (act === "breath") {
+        const area = Core.reachBox(s, level, i);
+        if (area) breath(c, area, b.dir, t, b.y + 38);
+        else if (charging) { // 先標出吐息範圍
+          c.globalAlpha = floor(t * 12) % 2 ? .75 : .35;
+          for (let k = 0; k < move.reach; k += 14) rect(c, "#ff5038", b.dir > 0 ? b.x + b.w + k : b.x - k - 10, e.y - 4, 10, 4);
+          c.globalAlpha = 1;
+        }
+      }
+      if (charging) { // 驚嘆號：快要出招了
+        const x = round(b.x + b.w / 2), y = b.y - (tall ? 52 : 34) + (floor(t * 12) % 2) * 2;
+        rect(c, ink, x - 7, y, 14, 30); rect(c, "#ff4040", x - 5, y + 2, 10, 26); rect(c, "#ffffff", x - 2, y + 5, 4, 12); rect(c, "#ffffff", x - 2, y + 20, 4, 4);
+      }
       if (tall) {
         const x = round(b.x + b.w / 2 - e.hp * 7), y = b.y - 16;
         rect(c, ink, x - 2, y - 2, e.hp * 14 + 2, 12);
@@ -947,12 +967,58 @@ const Actors = (() => {
     if (!behind) weapon(c, s, x, y);
   }
 
-  function fireball(c, { x, y }, t) {
+  // 蓄力時身體往上或往後，出手時落下或前衝。
+  function pose(e, foe, move) {
+    if (!move) return { x: 0, y: 0 };
+    const p = min(1, foe.t / move.windup), done = foe.t >= move.windup;
+    if (foe.act === "slam") return { x: 0, y: done ? 0 : -round(p * 5) * 2 };
+    if (foe.act === "thrust") return { x: foe.dir * (done ? (foe.t < move.stop ? 12 : 4) : -round(p * 4) * 2), y: 0 };
+    return { x: done ? 0 : -foe.dir * round(p * 3) * 2, y: 0 };
+  }
+  // 從嘴巴（mouth 高度）斜噴到地面，再往前捲。
+  function breath(c, a, dir, t, mouth) {
+    const start = dir > 0 ? a.x : a.x + a.w;
+    glow(c, "#ff7a2a", a.x + a.w / 2, a.y + a.h / 2, a.w * .7, 60, .7);
+    for (let i = 0; i < 130; i++) {
+      const p = mod(t * 2.6 + hash(i, 41), 1), z = 6 + 2 * floor(p * 5), spread = 6 + p * (a.h - 14);
+      c.globalAlpha = p > .85 ? .5 : 1;
+      rect(c, FIRE[p < .2 ? 4 : p < .45 ? 3 : p < .75 ? 2 : 1], even(start + dir * p * (a.w - 6) - z / 2), even(mouth + (a.y + a.h / 2 - mouth) * min(1, p / .35) + (hash(i, 42) - .5) * spread - z / 2), z, z);
+    }
+    c.globalAlpha = 1;
+  }
+  function shot(c, s, theme, o, t) {
+    const b = Core.shotBox(o);
+    if (o.type === "ball") return fireball(c, b, t, o.dir);
+    if (o.type === "shock") {
+      const { rock } = THEMES[theme].skin;
+      c.globalAlpha = min(1, (Core.SHOCK.range - o.far) / 40 + .3);
+      for (let k = 0; k < 4; k++) {
+        const h = max(4, 26 - k * 7), x = even(o.x - o.dir * k * 11);
+        rect(c, ink, x - 6, o.y - h - 2, 12, h + 2); rect(c, rock[1], x - 4, o.y - h, 8, h); rect(c, "#ffe08a", x - 4, o.y - h, 8, 4);
+      }
+      c.globalAlpha = 1;
+      return;
+    }
+    const { warn, fall } = Core.METEOR;
+    if (o.t < 0) return;
+    if (o.t < warn + fall) { // 落點標記
+      c.globalAlpha = floor(t * 14) % 2 ? 1 : .7;
+      rect(c, ink, o.x - 22, o.y - 10, 44, 10); rect(c, "#fff07a", o.x - 20, o.y - 8, 40, 6); rect(c, "#ff4040", o.x - 14, o.y - 6, 28, 2);
+      for (let y = o.y - 28; y > o.y - 140; y -= 18) { rect(c, ink, o.x - 3, y - 1, 6, 12); rect(c, "#fff07a", o.x - 2, y, 4, 10); }
+      c.globalAlpha = 1;
+      if (o.t < warn) return;
+      for (let k = 1; k < 7; k++) { c.globalAlpha = 1 - k / 7; rect(c, FIRE[max(0, 4 - k)], b.x + k * 2, b.y - k * 14, 28 - k * 4, 14); }
+      c.globalAlpha = 1;
+      put(c, boulder(s, theme, mod(floor(t * 20), TURN)), b.x - 2, b.y - 2);
+    } else burst(c, o.x, o.y - 10, min(1, (o.t - warn - fall) / .25), ["#fffbe2", "#ffd24d", "#ff8c2b", "#7f5a74"], 10, 40);
+  }
+
+  function fireball(c, { x, y }, t, dir) {
     glow(c, "#ff7a2a", x + 13, y + 13, 40, 34, .6);
     for (let i = 0; i < 5; i++) {
       const p = mod(t * 4 + i / 5, 1);
       c.globalAlpha = 1 - p;
-      rect(c, FIRE[1 + i % 3], even(x + 20 + p * 34), even(y + 6 + i * 4 - p * 8), 6, 4);
+      rect(c, FIRE[1 + i % 3], even(x + 10 - dir * (10 + p * 34)), even(y + 6 + i * 4 - p * 8), 6, 4);
     }
     c.globalAlpha = 1;
     put(c, bake("fireball" + floor(t * 12) % 2, 13, 13, 1, g => {
@@ -1109,7 +1175,8 @@ const Actors = (() => {
     if (level.grants && !s.won) relic(ctx, level.grants, level.flag.x + 3, level.flag.y - 32 + 2 * round(sin(now * 2.4) * 2), 1, now);
     if (Core.locked(s, level)) lock(ctx, level.flag, now);
     player(ctx, s);
-    s.arrows.forEach(a => hold(ctx, "arrow", a.x - a.dir * 14, a.y, Math.atan(a.slope), a.dir));
+    s.shots.forEach(o => shot(ctx, skin, theme, o, t));
+    s.arrows.forEach(a => hold(ctx, "arrow", a.x - a.dir * 14, a.y, 0, a.dir));
     ctx.restore();
   }
 

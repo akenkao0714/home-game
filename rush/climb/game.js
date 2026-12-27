@@ -222,7 +222,7 @@ const Climb = (() => {
   function react(event) {
     const feet = s.y + Core.H, mid = s.x + Core.W / 2;
     if (Array.isArray(event)) {
-      const [kind, i, hp] = event, b = kind === "crack" ? level.cracks[i] : Core.enemyBox(level.enemies[i], s.t);
+      const [kind, i, hp] = event, b = kind === "crack" ? level.cracks[i] : Core.foeBox(s, level, i);
       const x = b.x + b.w / 2, y = b.y + b.h / 2;
       if (kind === "block") {
         burst(s.x + Core.W / 2 + s.facing * 34, s.y + 14, 8, ["#ffffff", "#dfe6f5", "#ffd24d"], 150, 0.3);
@@ -246,6 +246,7 @@ const Climb = (() => {
     if (event === "double") burst(mid, feet, 10, ["#ffffff", "#bfefff", "#7fd8ff"], 90, 0.35);
     if (event === "dash") burst(mid - s.facing * 10, s.y + 24, 10, ["#ffffff", "#bfefff", "#44d8d2"], 110, 0.3);
     if (event === "pickup") { banner = { text: `取得${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }
+    if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
     if (event === "swap") banner = { text: Core.WEAPONS[s.weapon].name, life: 0.7 };
     if (event === "win") finish();
   }

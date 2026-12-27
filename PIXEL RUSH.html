@@ -2066,14 +2066,23 @@ const Core = (() => {
     slime: { w: 32, h: 24, hp: 1 },
     spiny: { w: 36, h: 22, hp: 1 },
     bat: { w: 34, h: 24, hp: 1, fly: 44 },
-    golem: { w: 44, h: 114, hp: 2 },
-    knight: { w: 40, h: 64, hp: 2, shield: true },
-    dragon: { w: 108, h: 100, hp: 6 }
+    golem: { w: 44, h: 114, hp: 2, moves: ["slam"] },
+    knight: { w: 40, h: 64, hp: 2, shield: true, moves: ["thrust"] },
+    dragon: { w: 108, h: 100, hp: 12, moves: ["fireball", "breath", "meteor"] }
   };
+  // 敵人的招式：near 為發動距離，windup 為蓄力，end 為收招，wait 為下次出招前的間隔（秒）。
+  const MOVES = {
+    slam: { near: 170, windup: 0.55, end: 0.95, wait: 1.6 },               // 震波往兩側，跳過
+    thrust: { near: 115, windup: 0.45, stop: 0.65, end: 0.95, wait: 1.1, reach: 58 }, // 突刺，後退
+    fireball: { near: 1000, windup: 0.6, end: 1.1, wait: 1 },              // 貼地火球，跳過
+    breath: { near: 1000, windup: 0.9, stop: 1.6, end: 1.8, wait: 1, reach: 170 },    // 吐息，退開或繞到背後
+    meteor: { near: 1000, windup: 0.6, end: 1.1, wait: 1.4 }               // 隕石，避開地上的標記
+  };
+  const SHOCK = { speed: 380, range: 150 }, BALL = { speed: 260, range: 620 }, METEOR = { warn: 0.85, fall: 0.3 };
   // every：出手間隔；from、to：有效的時間；reach：攻擊距離。弓箭在 from 時射出。
   const WEAPONS = {
     sword: { name: "長劍", damage: 1, every: 0.32, from: 0.04, to: 0.16, reach: 46, life: 0.22 },
-    bow: { name: "弓箭", damage: 1, every: 0.6, from: 0.12, to: 0.12, life: 0.3, speed: 640, range: 430 },
+    bow: { name: "弓箭", damage: 1, every: 0.6, from: 0.12, to: 0.12, life: 0.3, speed: 640, range: 220 },
     axe: { name: "戰斧", damage: 2, every: 0.7, from: 0.18, to: 0.32, reach: 54, life: 0.44 }
   };
   // 依關卡自動配備，任選關卡也能通過；取得的那一關要自己拿。索引從 0 起算。
@@ -2169,16 +2178,23 @@ const Core = (() => {
     return boxes;
   }
 
-  // 巨龍固定時間朝入口方向吐火球，貼地前進，可以跳過。
-  const BALL = { every: 2.6, speed: 240, end: 130, warn: 0.6 };
-  function fireballs(e, t) {
-    const boxes = [];
-    for (let at = Math.floor(t / BALL.every) * BALL.every; at > 0; at -= BALL.every) {
-      const x = enemyBox(e, at).x - BALL.speed * (t - at);
-      if (x < BALL.end) break;
-      boxes.push({ x, y: e.y - 28, w: 26, h: 26 });
-    }
-    return boxes;
+  // 敵人目前的位置；出招時會停下腳步並面向玩家。
+  function foeBox(s, level, i) {
+    const e = level.enemies[i], foe = s.foes[i], b = enemyBox(e, foe.clock);
+    if (foe.act || e.type === "dragon") b.dir = foe.dir;
+    return b;
+  }
+  // 突刺與吐息的攻擊範圍，沒有作用時為 null。
+  function reachBox(s, level, i) {
+    const { act, t, dir } = s.foes[i], m = MOVES[act];
+    if (!m || !m.reach || t < m.windup || t > m.stop) return null;
+    const b = foeBox(s, level, i), h = act === "breath" ? 44 : 20;
+    return { x: dir > 0 ? b.x + b.w : b.x - m.reach, y: b.y + b.h - (act === "breath" ? h : 36), w: m.reach, h };
+  }
+  function shotBox(o) {
+    if (o.type === "meteor") return { x: o.x - 14, y: o.y - 28 - 260 * Math.max(0, 1 - (o.t - METEOR.warn) / METEOR.fall), w: 28, h: 28 };
+    const size = o.type === "shock" ? 24 : 26;
+    return { x: o.x - size / 2, y: o.y - size, w: size, h: size };
   }
 
   function jetPhase(j, t) {
@@ -2204,13 +2220,15 @@ const Core = (() => {
       ladder: -1, floor: 0, mover: -1, buffer: 0, coyote: 0, rising: false, detached: false,
       dead: 0, safe: 0, cooldown: 0, attack: null, arrows: [], owned: [...level.gear], weapon: level.gear[0] || null,
       dash: 0, dashWait: 0, airDash: true, airJump: true,
-      hp: level.enemies.map(e => e.hp), shield: level.enemies.map(e => Boolean(e.shield)),
+      hp: level.enemies.map(e => e.hp), shots: [],
+      foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.type === "dragon" ? 1 : 0, next: 0 })), shield: level.enemies.map(e => Boolean(e.shield)),
       broken: level.cracks.map(() => false), taken: level.pickups.map(() => false),
       crumbled: level.crumbles.map(() => -1), deaths: 0, won: false, events: [] };
   }
 
   function clone(s) {
     return { ...s, attack: s.attack && { ...s.attack, hit: [...s.attack.hit] }, arrows: s.arrows.map(a => ({ ...a })),
+      foes: s.foes.map(f => ({ ...f })), shots: s.shots.map(o => ({ ...o })),
       owned: [...s.owned], hp: [...s.hp], shield: [...s.shield], broken: [...s.broken], taken: [...s.taken],
       crumbled: [...s.crumbled], events: [] };
   }
@@ -2314,7 +2332,8 @@ const Core = (() => {
     const f = level.floors[s.floor];
     Object.assign(s, { x: f.cp, y: f.y - H, vx: 0, vy: 0, onGround: true, facing: f.dir, dead: 0,
       safe: SAFE, rising: false, detached: false, coyote: COYOTE,
-      dashWait: 0, airDash: true, airJump: true });
+      dashWait: 0, airDash: true, airJump: true, shots: [] });
+    s.foes.forEach(foe => { if (foe.act) Object.assign(foe, { act: null, wait: 1 }); });
     s.events.push("respawn");
   }
 
@@ -2329,10 +2348,58 @@ const Core = (() => {
       level.boulders.some(b => near(b) && boulderBoxes(b, s.t).some(o => hit(me, { x: o.x + 4, y: o.y + 4, w: 24, h: 28 }))) ||
       level.enemies.some((e, i) => {
         if (s.hp[i] <= 0 || !near(e)) return false;
-        const b = enemyBox(e, s.t);
-        return hit(me, { x: b.x + 3, y: b.y + 3, w: b.w - 6, h: b.h - 3 }) ||
-          (e.type === "dragon" && fireballs(e, s.t).some(o => hit(me, { x: o.x + 4, y: o.y + 4, w: 18, h: 20 })));
+        const b = foeBox(s, level, i), reach = reachBox(s, level, i);
+        return hit(me, { x: b.x + 3, y: b.y + 3, w: b.w - 6, h: b.h - 3 }) || Boolean(reach && hit(me, reach));
+      }) ||
+      s.shots.some(o => {
+        if (!near(o) || (o.type === "meteor" && (o.t < METEOR.warn || o.t > METEOR.warn + METEOR.fall))) return false;
+        const b = shotBox(o);
+        return hit(me, { x: b.x + 4, y: b.y + 4, w: b.w - 8, h: b.h - 4 });
       });
+  }
+
+  // 血量兩格以上的敵人：玩家在同一層且夠近就蓄力出招，其餘時間照常巡邏。
+  function moveFoes(s, level) {
+    level.enemies.forEach((e, i) => {
+      const foe = s.foes[i];
+      if (s.hp[i] <= 0) return;
+      if (!e.moves) { foe.clock += STEP; return; }
+      const b = enemyBox(e, foe.clock), away = s.x + W / 2 - b.x - b.w / 2, rage = e.type === "dragon" && s.hp[i] * 2 <= e.hp;
+      const seen = e.f === s.floor && s.dead <= 0 && s.safe <= 0 && s.ladder < 0;
+      if (!foe.act) {
+        foe.clock += STEP;
+        if (e.type === "dragon" && seen && Math.abs(away) > 30) foe.dir = Math.sign(away);
+        if (seen) foe.wait = Math.max(0, foe.wait - STEP);
+        const act = e.moves[foe.next % e.moves.length];
+        if (!seen || foe.wait > 0 || Math.abs(away) - b.w / 2 > MOVES[act].near) return;
+        Object.assign(foe, { act, t: 0, dir: Math.sign(away) || foe.dir, next: foe.next + 1 });
+        s.events.push("warn");
+        return;
+      }
+      const m = MOVES[foe.act], before = foe.t, at = time => before < time && foe.t >= time;
+      foe.t += STEP;
+      const front = foe.dir > 0 ? b.x + b.w : b.x;
+      if (at(m.windup)) {
+        s.events.push(foe.act);
+        if (foe.act === "slam") for (const dir of [-1, 1]) s.shots.push({ type: "shock", x: b.x + b.w / 2 + dir * b.w / 2, y: e.y, f: e.f, dir, far: 0 });
+        // 落點以玩家為中心散開，中間留有空隙；入口附近不會落下。
+        if (foe.act === "meteor") [0, -1, 1, -2, 2].forEach((k, n) => {
+          const x = s.x + W / 2 + k * 115;
+          if (x > 120 && x < WIDTH - 20) s.shots.push({ type: "meteor", x, y: e.y, f: e.f, t: -n * 0.12 });
+        });
+      }
+      if (foe.act === "fireball" && (at(m.windup) || (rage && at(m.windup + 0.4))))
+        s.shots.push({ type: "ball", x: front, y: e.y, f: e.f, dir: foe.dir, far: 0 });
+      if (foe.t >= m.end) Object.assign(foe, { act: null, t: 0, wait: m.wait * (rage ? 0.6 : 1) });
+    });
+    for (const o of s.shots) {
+      if (o.type === "meteor") { o.t += STEP; continue; }
+      const { speed } = o.type === "shock" ? SHOCK : BALL;
+      o.x += o.dir * speed * STEP;
+      o.far += speed * STEP;
+    }
+    if (s.shots.length) s.shots = s.shots.filter(o => o.type === "meteor" ? o.t < METEOR.warn + METEOR.fall + 0.25 :
+      o.far < (o.type === "shock" ? SHOCK : BALL).range && (o.type === "shock" || (o.x > 110 && o.x < WIDTH)));
   }
 
   // 盾牌只有戰斧能破，破盾的那一下不扣血。
@@ -2346,28 +2413,18 @@ const Core = (() => {
     s.events.push(["enemy", i, s.hp[i]]);
   }
 
-  // 朝前方同一層最近的敵人瞄準，仰角有限；沒有目標就平射。
-  function shoot(s, level) {
-    const { speed, range } = WEAPONS.bow, x = s.x + W / 2 + s.facing * 16, y = s.y + 18;
-    let best = range, slope = 0;
-    level.enemies.forEach((e, i) => {
-      if (s.hp[i] <= 0 || e.f !== s.floor) return;
-      const b = enemyBox(e, s.t), away = (b.x + b.w / 2 - x) * s.facing;
-      const aim = (Math.max(b.y + 8, Math.min(y, b.y + b.h - 8)) - y) / Math.max(1, away);
-      if (away > 0 && away < best && Math.abs(aim) < 0.8) { best = away; slope = aim; }
-    });
-    s.arrows.push({ x, y, dir: s.facing, slope, far: 0, f: s.floor, vx: s.facing * speed });
+  function shoot(s) {
+    s.arrows.push({ x: s.x + W / 2 + s.facing * 16, y: s.y + 18, dir: s.facing, far: 0, f: s.floor });
   }
 
   function moveArrows(s, level) {
-    const { range } = WEAPONS.bow;
+    const { speed, range } = WEAPONS.bow;
     for (const a of s.arrows) {
-      a.x += a.vx * STEP;
-      a.y += Math.abs(a.vx) * a.slope * STEP;
-      a.far += Math.abs(a.vx) * STEP;
+      a.x += a.dir * speed * STEP;
+      a.far += speed * STEP;
       const box = { x: a.x - 8, y: a.y - 4, w: 16, h: 8 };
       if (solids(s, level).some(b => hit(box, b))) { a.far = Infinity; continue; }
-      const i = level.enemies.findIndex((e, n) => s.hp[n] > 0 && e.f === a.f && hit(box, enemyBox(e, s.t)));
+      const i = level.enemies.findIndex((e, n) => s.hp[n] > 0 && e.f === a.f && hit(box, foeBox(s, level, n)));
       if (i >= 0) { strike(s, i, "bow"); a.far = Infinity; }
     }
     if (s.arrows.length) s.arrows = s.arrows.filter(a => a.far < range);
@@ -2402,14 +2459,14 @@ const Core = (() => {
     a.t += STEP;
     if (s.ladder >= 0 || a.t > w.life) { s.attack = null; return; }
     if (a.type === "bow") {
-      if (before < w.from && a.t >= w.from) shoot(s, level);
+      if (before < w.from && a.t >= w.from) shoot(s);
       return;
     }
     if (a.t < w.from || a.t > w.to) return;
     // 從身體中間開始算，貼身的敵人也打得到。
     const box = { x: s.facing > 0 ? s.x + W / 2 : s.x + W / 2 - W / 2 - w.reach, y: s.y - 24, w: W / 2 + w.reach, h: H + 24 };
     level.enemies.forEach((e, i) => {
-      if (s.hp[i] <= 0 || e.f !== s.floor || a.hit.includes(i) || !hit(box, enemyBox(e, s.t))) return;
+      if (s.hp[i] <= 0 || e.f !== s.floor || a.hit.includes(i) || !hit(box, foeBox(s, level, i))) return;
       a.hit.push(i);
       strike(s, i, a.type);
     });
@@ -2427,6 +2484,7 @@ const Core = (() => {
     s.safe = Math.max(0, s.safe - STEP);
     s.cooldown = Math.max(0, s.cooldown - STEP);
     s.dashWait = Math.max(0, s.dashWait - STEP);
+    moveFoes(s, level);
     moveArrows(s, level);
     if (s.dead > 0) {
       s.dead -= STEP;
@@ -2506,7 +2564,7 @@ const Core = (() => {
     return time <= level.medals[0] ? "gold" : time <= level.medals[1] ? "silver" : "bronze";
   }
 
-  return { STEP, W, H, WEAPONS, DASH_TIME, DASH_WAIT, BALL, locked, reachable, fireballs, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
+  return { STEP, W, H, WEAPONS, DASH_TIME, DASH_WAIT, MOVES, METEOR, SHOCK, locked, reachable, foeBox, reachBox, shotBox, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
     enemyBox, boulderBoxes, jetPhase, dropBox, crumbleSolid };
 })();
 if (typeof module !== "undefined") module.exports = Core;
@@ -2586,10 +2644,10 @@ const LEVELS = (() => {
 
     { name: "冰雪峽谷", theme: "ice", medals: [20, 30],
       ...down([], [[330, 270]], [[260, 90]]),
-      tip: "冰柱晃動就要落下；吊刺底下請短按空白鍵小跳",
+      tip: "冰柱晃動就要落下，看準空檔再通過",
       drops: [[240, 0, 2.4], [400, 0, 2.4, 0.8], [560, 0, 2.4, 1.6]], rocks: [[640, 0]],
       movers: [[330, 600, 84, 1, 4]],
-      spikes: [[730, 40, 1], [480, 40, 2], [690, 40, 2]], hangs: [[440, 120, 2], [650, 120, 2]],
+      spikes: [[730, 40, 1], [480, 40, 2], [690, 40, 2]],
       enemies: [["slime", 690, 850, 0, 50], ["slime", 110, 310, 1, 60], ["slime", 770, 890, 2, 50]] },
 
     { name: "熔岩洞窟", theme: "lava", medals: [19, 28],
@@ -2609,7 +2667,7 @@ const LEVELS = (() => {
 
     { name: "月夜古堡", theme: "castle", medals: [20, 30], mirror: true,
       ...up([[470, 80]], [[390, 260]], []),
-      tip: "撿起弓箭，會自動瞄準前方的蝙蝠。按 R 切換武器",
+      tip: "撿起弓箭，跳起來才射得到蝙蝠。按 R 切換武器",
       pickups: [["bow", 140, 0]],
       spikes: [[230, 50, 0]], rocks: [[250, 2]],
       enemies: [["bat", 300, 460, 0, 70], ["bat", 580, 780, 0, 80], ["slime", 170, 370, 1, 70],
@@ -2633,7 +2691,7 @@ const LEVELS = (() => {
 
     { name: "星空王座", theme: "space", medals: [24, 36],
       ...up([[250, 90]], [[590, 250], [220, 190]], []),
-      tip: "打倒王座守衛，拿到終點的雲之羽翼就能二段跳！",
+      tip: "守衛踏地會放出震波，跳起來躲開！拿到終點的雲之羽翼就能二段跳！",
       spikes: [[740, 50, 0]], rocks: [[140, 0]],
       crumbles: [[285, 60, 1]],
       jets: [[420, 0, 0.8, 1.4], [500, 1, 0.8, 1.4, 0.6], [240, 2, 0.8, 1.5]],
@@ -2648,7 +2706,7 @@ const LEVELS = (() => {
 
     { name: "地底礦坑", theme: "mine", medals: [28, 42],
       ...down([], [[350, 240]], []),
-      tip: "戰斧能打碎裂牆，也能破除盾牌",
+      tip: "戰斧能打碎裂牆與盾牌，小心持盾兵的突刺",
       pickups: [["axe", 150, 0]],
       cracks: [[290, 0], [250, 2]], blocks: [[720, 0], [720, 1], [700, 2]],
       drops: [[620, 2, 2.4]],
@@ -2668,9 +2726,9 @@ const LEVELS = (() => {
       jets: [[330, 1, 0.8, 1.4], [430, 2, 0.8, 1.5, 0.7], [440, 3, 0.8, 1.6]],
       enemies: [["bat", 420, 680, 1, 80], ["knight", 670, 820, 2, 45], ["golem", 750, 890, 3, 35]] },
 
-    { name: "龍之巔", theme: "dragon", medals: [36, 54],
+    { name: "龍之巔", theme: "dragon", medals: [45, 68],
       ...up([[470, 240]], [[300, 320]], []),
-      tip: "最終關！跳過火球，打倒巨龍才能抵達終點",
+      tip: "最終關！跳過火球、退開吐息、避開隕石的落點",
       blocks: [[220, 0]], cracks: [[740, 1]],
       jets: [[350, 0, 0.8, 1.5]],
       enemies: [["knight", 730, 850, 0, 40], ["spiny", 130, 290, 1, 80], ["dragon", 520, 860, 2, 40]] }
@@ -2745,6 +2803,12 @@ const Sound = (() => {
     block: () => { tone(1500, 1100, 0.12, { volume: 0.16 }); tone(2300, 1900, 0.1, { type: "triangle", volume: 0.2 }); },
     shield: () => { hiss(5000, 500, 0.25, 0.5); tone(900, 120, 0.22); },
     crack: () => { hiss(2400, 120, 0.4, 0.8); tone(110, 42, 0.35, { type: "sine", volume: 0.6 }); },
+    warn: () => tone(880, 1180, 0.09, { volume: 0.13 }),
+    slam: () => { hiss(900, 80, 0.32, 0.7); tone(95, 38, 0.3, { type: "sine", volume: 0.6 }); },
+    thrust: () => { hiss(4200, 1800, 0.1, 0.35); tone(700, 1000, 0.07, { type: "triangle", volume: 0.15 }); },
+    fireball: () => { hiss(700, 2600, 0.25, 0.5); tone(160, 90, 0.25, { type: "sawtooth", volume: 0.18 }); },
+    breath: () => { hiss(500, 1800, 0.7, 0.6); tone(80, 60, 0.6, { type: "sawtooth", volume: 0.16 }); },
+    meteor: () => { tone(150, 70, 0.5, { type: "sawtooth", volume: 0.25 }); hiss(300, 1200, 0.5, 0.4); },
     pickup: () => tune([523, 659, 784, 1047], 0.07, 0.2),
     ability: () => tune([392, 523, 659, 784, 1047, 1319, 1568], 0.09, 0.42),
     hit: () => { tone(300, 120, 0.12); hiss(3000, 400, 0.12, 0.4); },
@@ -5578,7 +5642,7 @@ const Actors = (() => {
   const enemyImage = (e, f, theme, s, mode) =>
     bake(`${e.type}${theme}${f}${mode}`, e.w / 2, e.h / 2, e.type === "dragon" ? 8 : 2, g => PAINT[e.type](g, f, theme, s, mode));
 
-  const turned = (e, b) => e.type === "dragon" || b.dir < 0;
+  const turned = (e, b) => b.dir < 0;
 
   // 記住血量變化的時間，用來畫受擊閃光與消滅爆散。
   const seen = { level: null, t: 0, hp: [], at: [], box: [] };
@@ -5587,11 +5651,12 @@ const Actors = (() => {
     if (seen.level !== level || t < seen.t) Object.assign(seen, { level, hp: [...s.hp], at: [], box: [] });
     seen.t = t;
     level.enemies.forEach((e, i) => {
-      if (s.hp[i] < seen.hp[i]) { seen.at[i] = t; seen.box[i] = Core.enemyBox(e, t); }
+      if (s.hp[i] < seen.hp[i]) { seen.at[i] = t; seen.box[i] = Core.foeBox(s, level, i); }
       seen.hp[i] = s.hp[i];
       const since = seen.at[i] === undefined ? 9 : t - seen.at[i],
-        hot = e.type === "dragon" && t > 1 && Core.BALL.every - t % Core.BALL.every < Core.BALL.warn,
-        im = enemyImage(e, floor(t * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
+        foe = s.foes[i], act = foe.act, move = Core.MOVES[act],
+        charging = Boolean(act) && foe.t < move.windup, hot = e.type === "dragon" && Boolean(act) && foe.t < (move.stop || move.windup + .3),
+        im = enemyImage(e, floor((act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
       if (s.hp[i] <= 0) {
         if (since < .5) {
           const b = seen.box[i], p = since / .5;
@@ -5600,12 +5665,31 @@ const Actors = (() => {
         }
         return;
       }
-      const b = Core.enemyBox(e, t), tall = e.hp > 1;
+      const b = Core.foeBox(s, level, i), tall = e.hp > 1;
+      const posture = pose(e, foe, move);
       if (!e.fly) rect(c, "#1b183277", b.x + 1, e.y - 1, b.w - 2, 3);
       if (tall) glow(c, "#ff3850", b.x + b.w / 2, b.y + b.h / 2, b.w * .95, b.h * .66, .34 + .08 * sin(t * 4));
-      put(c, since < .3 && floor(since * 20) % 2 === 0 ? white(im) : im, b.x, b.y, turned(e, b));
-      if (hot) glow(c, "#ff7a2a", b.x + 4, b.y + 34, 40, 40, .5 + .3 * sin(t * 30));
-      if (e.type === "dragon") Core.fireballs(e, t).forEach(o => fireball(c, o, t));
+      put(c, since < .3 && floor(since * 20) % 2 === 0 ? white(im) : im, b.x + posture.x, b.y + posture.y, turned(e, b));
+      if (hot) glow(c, "#ff7a2a", b.dir < 0 ? b.x + 4 : b.x + b.w - 4, b.y + 34, 40, 40, .5 + .3 * sin(t * 30));
+      if (act === "slam" && charging) for (const d of [-1, 1]) glow(c, "#ffb347", b.x + b.w / 2 + d * 22, b.y + 90, 24, 24, .5 + .4 * sin(t * 30));
+      if (act === "thrust") {
+        const out = Core.reachBox(s, level, i) ? 30 : charging ? -10 : 6, hx = b.x + b.w / 2 + b.dir * (12 + out), hy = b.y + b.h - 26;
+        if (out === 30) for (let k = 0; k < 3; k++) { c.globalAlpha = .6 - k * .15; rect(c, "#ffffff", b.dir > 0 ? hx - 16 : hx - 34, hy - 10 + k * 8, 50, 2); c.globalAlpha = 1; }
+        hold(c, "sword", hx, hy, 0, b.dir);
+      }
+      if (act === "breath") {
+        const area = Core.reachBox(s, level, i);
+        if (area) breath(c, area, b.dir, t, b.y + 38);
+        else if (charging) { // 先標出吐息範圍
+          c.globalAlpha = floor(t * 12) % 2 ? .75 : .35;
+          for (let k = 0; k < move.reach; k += 14) rect(c, "#ff5038", b.dir > 0 ? b.x + b.w + k : b.x - k - 10, e.y - 4, 10, 4);
+          c.globalAlpha = 1;
+        }
+      }
+      if (charging) { // 驚嘆號：快要出招了
+        const x = round(b.x + b.w / 2), y = b.y - (tall ? 52 : 34) + (floor(t * 12) % 2) * 2;
+        rect(c, ink, x - 7, y, 14, 30); rect(c, "#ff4040", x - 5, y + 2, 10, 26); rect(c, "#ffffff", x - 2, y + 5, 4, 12); rect(c, "#ffffff", x - 2, y + 20, 4, 4);
+      }
       if (tall) {
         const x = round(b.x + b.w / 2 - e.hp * 7), y = b.y - 16;
         rect(c, ink, x - 2, y - 2, e.hp * 14 + 2, 12);
@@ -5707,12 +5791,58 @@ const Actors = (() => {
     if (!behind) weapon(c, s, x, y);
   }
 
-  function fireball(c, { x, y }, t) {
+  // 蓄力時身體往上或往後，出手時落下或前衝。
+  function pose(e, foe, move) {
+    if (!move) return { x: 0, y: 0 };
+    const p = min(1, foe.t / move.windup), done = foe.t >= move.windup;
+    if (foe.act === "slam") return { x: 0, y: done ? 0 : -round(p * 5) * 2 };
+    if (foe.act === "thrust") return { x: foe.dir * (done ? (foe.t < move.stop ? 12 : 4) : -round(p * 4) * 2), y: 0 };
+    return { x: done ? 0 : -foe.dir * round(p * 3) * 2, y: 0 };
+  }
+  // 從嘴巴（mouth 高度）斜噴到地面，再往前捲。
+  function breath(c, a, dir, t, mouth) {
+    const start = dir > 0 ? a.x : a.x + a.w;
+    glow(c, "#ff7a2a", a.x + a.w / 2, a.y + a.h / 2, a.w * .7, 60, .7);
+    for (let i = 0; i < 130; i++) {
+      const p = mod(t * 2.6 + hash(i, 41), 1), z = 6 + 2 * floor(p * 5), spread = 6 + p * (a.h - 14);
+      c.globalAlpha = p > .85 ? .5 : 1;
+      rect(c, FIRE[p < .2 ? 4 : p < .45 ? 3 : p < .75 ? 2 : 1], even(start + dir * p * (a.w - 6) - z / 2), even(mouth + (a.y + a.h / 2 - mouth) * min(1, p / .35) + (hash(i, 42) - .5) * spread - z / 2), z, z);
+    }
+    c.globalAlpha = 1;
+  }
+  function shot(c, s, theme, o, t) {
+    const b = Core.shotBox(o);
+    if (o.type === "ball") return fireball(c, b, t, o.dir);
+    if (o.type === "shock") {
+      const { rock } = THEMES[theme].skin;
+      c.globalAlpha = min(1, (Core.SHOCK.range - o.far) / 40 + .3);
+      for (let k = 0; k < 4; k++) {
+        const h = max(4, 26 - k * 7), x = even(o.x - o.dir * k * 11);
+        rect(c, ink, x - 6, o.y - h - 2, 12, h + 2); rect(c, rock[1], x - 4, o.y - h, 8, h); rect(c, "#ffe08a", x - 4, o.y - h, 8, 4);
+      }
+      c.globalAlpha = 1;
+      return;
+    }
+    const { warn, fall } = Core.METEOR;
+    if (o.t < 0) return;
+    if (o.t < warn + fall) { // 落點標記
+      c.globalAlpha = floor(t * 14) % 2 ? 1 : .7;
+      rect(c, ink, o.x - 22, o.y - 10, 44, 10); rect(c, "#fff07a", o.x - 20, o.y - 8, 40, 6); rect(c, "#ff4040", o.x - 14, o.y - 6, 28, 2);
+      for (let y = o.y - 28; y > o.y - 140; y -= 18) { rect(c, ink, o.x - 3, y - 1, 6, 12); rect(c, "#fff07a", o.x - 2, y, 4, 10); }
+      c.globalAlpha = 1;
+      if (o.t < warn) return;
+      for (let k = 1; k < 7; k++) { c.globalAlpha = 1 - k / 7; rect(c, FIRE[max(0, 4 - k)], b.x + k * 2, b.y - k * 14, 28 - k * 4, 14); }
+      c.globalAlpha = 1;
+      put(c, boulder(s, theme, mod(floor(t * 20), TURN)), b.x - 2, b.y - 2);
+    } else burst(c, o.x, o.y - 10, min(1, (o.t - warn - fall) / .25), ["#fffbe2", "#ffd24d", "#ff8c2b", "#7f5a74"], 10, 40);
+  }
+
+  function fireball(c, { x, y }, t, dir) {
     glow(c, "#ff7a2a", x + 13, y + 13, 40, 34, .6);
     for (let i = 0; i < 5; i++) {
       const p = mod(t * 4 + i / 5, 1);
       c.globalAlpha = 1 - p;
-      rect(c, FIRE[1 + i % 3], even(x + 20 + p * 34), even(y + 6 + i * 4 - p * 8), 6, 4);
+      rect(c, FIRE[1 + i % 3], even(x + 10 - dir * (10 + p * 34)), even(y + 6 + i * 4 - p * 8), 6, 4);
     }
     c.globalAlpha = 1;
     put(c, bake("fireball" + floor(t * 12) % 2, 13, 13, 1, g => {
@@ -5869,7 +5999,8 @@ const Actors = (() => {
     if (level.grants && !s.won) relic(ctx, level.grants, level.flag.x + 3, level.flag.y - 32 + 2 * round(sin(now * 2.4) * 2), 1, now);
     if (Core.locked(s, level)) lock(ctx, level.flag, now);
     player(ctx, s);
-    s.arrows.forEach(a => hold(ctx, "arrow", a.x - a.dir * 14, a.y, Math.atan(a.slope), a.dir));
+    s.shots.forEach(o => shot(ctx, skin, theme, o, t));
+    s.arrows.forEach(a => hold(ctx, "arrow", a.x - a.dir * 14, a.y, 0, a.dir));
     ctx.restore();
   }
 
@@ -6100,7 +6231,7 @@ const Climb = (() => {
   function react(event) {
     const feet = s.y + Core.H, mid = s.x + Core.W / 2;
     if (Array.isArray(event)) {
-      const [kind, i, hp] = event, b = kind === "crack" ? level.cracks[i] : Core.enemyBox(level.enemies[i], s.t);
+      const [kind, i, hp] = event, b = kind === "crack" ? level.cracks[i] : Core.foeBox(s, level, i);
       const x = b.x + b.w / 2, y = b.y + b.h / 2;
       if (kind === "block") {
         burst(s.x + Core.W / 2 + s.facing * 34, s.y + 14, 8, ["#ffffff", "#dfe6f5", "#ffd24d"], 150, 0.3);
@@ -6124,6 +6255,7 @@ const Climb = (() => {
     if (event === "double") burst(mid, feet, 10, ["#ffffff", "#bfefff", "#7fd8ff"], 90, 0.35);
     if (event === "dash") burst(mid - s.facing * 10, s.y + 24, 10, ["#ffffff", "#bfefff", "#44d8d2"], 110, 0.3);
     if (event === "pickup") { banner = { text: `取得${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }
+    if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
     if (event === "swap") banner = { text: Core.WEAPONS[s.weapon].name, life: 0.7 };
     if (event === "win") finish();
   }
