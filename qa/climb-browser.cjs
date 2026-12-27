@@ -1,4 +1,4 @@
-// 十五境山徑真實瀏覽器測試：在 Chrome 或 Edge 開啟離線檔，只用鍵盤事件和按鈕操作。在版本庫根目錄執行：
+// 小不點真實瀏覽器測試：在 Chrome 或 Edge 開啟離線檔，只用鍵盤事件和按鈕操作。在版本庫根目錄執行：
 //   node qa/climb-browser.cjs ui            介面、按鍵、音樂開關與紀錄轉移
 //   node qa/climb-browser.cjs 3 12 15       機器人用鍵盤玩指定關卡，各開一個瀏覽器同時進行
 //   node qa/climb-browser.cjs 1-silver      同上，但指定拿到的獎牌，用來看過關畫面

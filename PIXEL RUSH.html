@@ -154,7 +154,7 @@ b{color:var(--tone)}
 <b id="trailStage"></b><nav><button class="tool" id="trailMusic">♪</button><button class="tool audio" data-do="sound"></button></nav></div>
 <div id="trailInfo"><nav id="trailLevels" aria-label="選擇關卡"></nav>
 <b id="trailTime">00:00.00</b></div>
-<div id="trailScreen"><canvas width="960" height="540" tabindex="0" id="trailGame" aria-label="十五境山徑遊戲畫面"></canvas></div>
+<div id="trailScreen"><canvas width="960" height="540" tabindex="0" id="trailGame" aria-label="小不點遊戲畫面"></canvas></div>
 <div id="trailControls"><span data-zh="_ 跳"></span><span id="trailAct"></span><span id="trailDash" data-zh="K 衝刺"></span><span id="trailSwap" data-zh="R 換武器"></span></div>
 <div id="trailTouch"><button data-key="KeyA">←</button><button data-key="KeyD">→</button><button data-key="KeyW">↑</button><button data-key="KeyS">↓</button><button data-key="Space">跳</button><button data-key="KeyJ">攻擊</button><button data-key="KeyK">衝刺</button><button data-key="KeyR">換武器</button><button data-key="Escape">重來</button></div>
 </main>
@@ -6199,7 +6199,7 @@ const Zhuyin = (() => {
     更ㄍㄥˋ 高ㄍㄠ 戰ㄓㄢˋ 斧ㄈㄨˇ 打ㄉㄚˇ 破ㄆㄛˋ 裂ㄌㄧㄝˋ 牆ㄑㄧㄤˊ 二ㄦˋ 段ㄉㄨㄢˋ 上ㄕㄤˋ 的ㄉㄜ˙ 閃ㄕㄢˇ 電ㄉㄧㄢˋ 倒ㄉㄠˇ 巨ㄐㄩˋ
     學ㄒㄩㄝˊ 會ㄏㄨㄟˋ 新ㄒㄧㄣ 技ㄐㄧˋ 能ㄋㄥˊ 往ㄨㄤˇ 前ㄑㄧㄢˊ 了ㄌㄜ˙ 登ㄉㄥ 頂ㄉㄧㄥˇ 成ㄔㄥˊ 功ㄍㄨㄥ 金ㄐㄧㄣ 銀ㄧㄣˊ 銅ㄊㄨㄥˊ 牌ㄆㄞˊ
     一ㄧ 玩ㄨㄢˊ 得ㄉㄜˊ 終ㄓㄨㄥ 點ㄉㄧㄢˇ 爬ㄆㄚˊ 樓ㄌㄡˊ 梯ㄊㄧ 重ㄔㄨㄥˊ 十ㄕˊ 五ㄨˇ 境ㄐㄧㄥˋ 始ㄕˇ 遊ㄧㄡˊ 戲ㄒㄧˋ
-    用ㄩㄥˋ 壁ㄅㄧˋ 盾ㄉㄨㄣˋ 就ㄐㄧㄡˋ 你ㄋㄧˇ 好ㄏㄠˇ 棒ㄅㄤˋ 強ㄑㄧㄤˊ 太ㄊㄞˋ 是ㄕˋ 手ㄕㄡˇ 怪ㄍㄨㄞˋ 物ㄨˋ`;
+    用ㄩㄥˋ 壁ㄅㄧˋ 盾ㄉㄨㄣˋ 就ㄐㄧㄡˋ 不ㄅㄨˋ 你ㄋㄧˇ 好ㄏㄠˇ 棒ㄅㄤˋ 強ㄑㄧㄤˊ 太ㄊㄞˋ 是ㄕˋ 手ㄕㄡˇ 怪ㄍㄨㄞˋ 物ㄨˋ`;
   // 同一個字在這些詞裡讀音不同。
   const WORDS = { "空白": ["ㄎㄨㄥˋ", "ㄅㄞˊ"], "石頭": ["ㄕˊ", "ㄊㄡ˙"], "旗子": ["ㄑㄧˊ", "ㄗ˙"], "靴子": ["ㄒㄩㄝ", "ㄗ˙"], "一關": ["ㄧˋ", "ㄍㄨㄢ"] };
   const sounds = new Map(TABLE.split(/\s+/).map(v => [v[0], v.slice(1)])), missing = new Set();
@@ -6228,7 +6228,7 @@ const Zhuyin = (() => {
 })();
 if (typeof module !== "undefined") module.exports = Zhuyin;
 </script>
-<script>// 十五境山徑主程式：按鍵、時間、紀錄、介面與特效。規則在 core.js，關卡在 levels.js。
+<script>// 小不點主程式：按鍵、時間、紀錄、介面與特效。規則在 core.js，關卡在 levels.js。
 // 由 arcade.js 呼叫 open()、close()；載入時不碰畫面，沒有開啟時不處理按鍵也不繪圖。
 const Climb = (() => {
   "use strict";
@@ -6801,7 +6801,7 @@ function logo(){
  }
 }
 logo();
-const titles=['紙飛機','陀螺對決','打小強','十五境山徑'],subs=['PAPER PLANE','SPIN CLASH','ROACH SMASH','FIFTEEN TRAILS'];
+const titles=['紙飛機','陀螺對決','打小強','小不點'],subs=['PAPER PLANE','SPIN CLASH','ROACH SMASH','LITTLE DOT'];
 const moves=[
  [['移動滑鼠','上下左右控制飛行，無需點擊'],['飛行物','從前方迎面飛來，提早移開'],['三次機會','被撞到 3 次就失敗'],['擦身而過','貼近閃過可獲得額外分數']],
  [['按住再放開','滑鼠左鍵或空白鍵，金區發射'],['WASD / Shift','控制陀螺方向／鎖定衝撞'],['碰撞時','依序按出畫面上的 3 個英文字母'],['評價','1 秒內 PERFECT，2 秒內 GOOD，3 秒內 NICE'],['E','雷霆裂擊，下次碰撞破甲加傷']],
@@ -6871,7 +6871,7 @@ function select(){
  <div id="commands">${moves[id].map(v=>row(...v)).join('')}</div>
  <div class="actions">${action('start',icon('play')+'從第 1 關開始')}</div>`);
 }
-// 十五境山徑有自己的畫面、按鍵和紀錄，不使用難度與二十關流程。
+// 小不點有自己的畫面、按鍵和紀錄，不使用難度與二十關流程。
 function selectTrail(){
  scene='select';resetInput();
  panel(subs[3],Zhuyin.html(titles[3]),`<div class="kids story">${['跳過機關','打倒怪物','走到旗子就過關！'].map(v=>`<div>${Zhuyin.html(v)}</div>`).join('')}</div>
@@ -6936,14 +6936,14 @@ const commands={
  home:lobby,start(){id===3?startTrail():start()},next:advance,restart(){runScore=0;level=1;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
  sound(){mute=!mute;sync();save();if(scene==='play')canvas.focus();if(scene==='trail')Climb.focus()},
  select(i){id=i;i===3?selectTrail():select()},
- help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>十五境山徑共 15 關，可任選。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('十五境山徑','WASD 移動與爬梯，空白鍵跳，J 攻擊，K 衝刺，R 換武器')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（十五境山徑的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
+ help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>小不點共 15 關，可任選。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('小不點','WASD 移動與爬梯，空白鍵跳，J 攻擊，K 衝刺，R 換武器')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（小不點的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
  scores(){
   const rows=titles.map((name,i)=>{
    if(i===3)return row(name,Climb.summary());
    let scores=Array.from({length:20},(_,l)=>record(i,l+1)).filter(Boolean);
    return row(name,scores.length+' / 20 關　'+scores.reduce((s,v)=>s+v.score,0).toLocaleString()+' 分');
   }).join('');
-  panel('HIGH SCORES','個人戰績',rows+'<p>累計每關的最高通關分數。十五境山徑記錄最佳時間。<br>'+(persistent?'紀錄保存在目前的瀏覽器。':'目前無法儲存進度。')+'</p><div class="actions">'+action('home','返回')+'</div>','home',0);
+  panel('HIGH SCORES','個人戰績',rows+'<p>累計每關的最高通關分數。小不點記錄最佳時間。<br>'+(persistent?'紀錄保存在目前的瀏覽器。':'目前無法儲存進度。')+'</p><div class="actions">'+action('home','返回')+'</div>','home',0);
  }
 };
 document.addEventListener('click',e=>{

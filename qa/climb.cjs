@@ -1,5 +1,5 @@
 'use strict';
-// 十五境山徑：機器人用正式規則跑完十五關，並確認少了武器、衝刺或二段跳就過不了該關。各關平行執行。
+// 小不點：機器人用正式規則跑完十五關，並確認少了武器、衝刺或二段跳就過不了該關。各關平行執行。
 const assert=require('assert'),{fork}=require('child_process');
 const Core=require('../rush/climb/core.js'),LEVELS=require('../rush/climb/levels.js'),Bot=require('./climb-bot.js');
 const H=Core.STEP;

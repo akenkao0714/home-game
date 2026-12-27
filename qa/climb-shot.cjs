@@ -1,4 +1,4 @@
-// 十五境山徑截圖：機器人玩到指定秒數的真實畫面。在版本庫根目錄執行：
+// 小不點截圖：機器人玩到指定秒數的真實畫面。在版本庫根目錄執行：
 //   node qa/climb-shot.cjs <輸出資料夾> <關卡:秒數[:武器]> [...]
 // 每個時間點輸出一張 PNG。需要 Chrome 或 Edge。暫存檔固定放在系統暫存區的 pixel-rush-qa，每次覆寫。
 const fs=require('fs'),os=require('os'),path=require('path'),{execFile}=require('child_process'),{pathToFileURL}=require('url');

@@ -1,4 +1,4 @@
-// 十五境山徑主程式：按鍵、時間、紀錄、介面與特效。規則在 core.js，關卡在 levels.js。
+// 小不點主程式：按鍵、時間、紀錄、介面與特效。規則在 core.js，關卡在 levels.js。
 // 由 arcade.js 呼叫 open()、close()；載入時不碰畫面，沒有開啟時不處理按鍵也不繪圖。
 const Climb = (() => {
   "use strict";
