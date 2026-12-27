@@ -6565,7 +6565,7 @@ const Climb = (() => {
     } else {
       medalIcon(480, 226, Math.max(4, 2 * Math.round(29 * pop)), medal);
       text(MEDALS[medal][0], 480, 334, 36, MEDALS[medal][1]);
-      text(praise, 480, 402, 44 * beat, medal === "gold" ? "#ffe27a" : "#ffffff");
+      text(praise, 480, 402, (medal === "gold" ? 39 : 44) * beat, medal === "gold" ? "#ffe27a" : "#ffffff");
     }
     rect(ctx, "#403958", 210, 426, 540, 2);
     text(`空白鍵 ${final ? "第 1 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
