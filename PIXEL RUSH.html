@@ -2873,7 +2873,7 @@ const makeMusic = () => {
 
 const Tunes = (() => {
   "use strict";
-  const VOLUME = 0.3, waves = [];
+  const VOLUME = 0.27, waves = [];
   let ac = null, gain, source = null, playing = -1, wanted = -1, off = false, away = false;
 
   function compute(i, rate) {
@@ -6211,29 +6211,36 @@ const Climb = (() => {
 
   function victory(now) {
     rect(ctx, "#0f1024a6", 0, 0, 960, 540);
+    const { medal, previous, better } = result, final = index === levels.length - 1, skill = SKILLS[level.grants];
+    const grow = Math.min(1, (now - wonAt) / 350), pop = grow < 1 ? grow * 1.2 : 1;
+    const diff = previous ? Math.abs(s.t - previous).toFixed(2) : "";
+    const record = !previous ? "首次過關，已記錄最佳時間" : better ? `新紀錄！快了 ${diff} 秒` : `最佳 ${formatTime(previous)}，差 ${diff} 秒`;
+    const goal = medal === "gold" ? "已達最高評價" : medal === "silver" ? `金牌目標 ${level.medals[0]} 秒` : `銀牌目標 ${level.medals[1]} 秒`;
+    const keys = `空白鍵 ${final ? "回到第 1 關" : "下一關"}　　ESC 再玩一次`, tint = better ? "#9dffb0" : "#e6e0ff";
+    if (skill) { // 學會技能的關卡：寶物放正中間，成績縮到下方
+      panel(230, 40, 500, 460);
+      text("成功過關！獲得新技能", 480, 90, 30, light);
+      Actors.relic(ctx, level.grants, 480, 186, 3 * pop, now / 1000);
+      text(`${skill.item}：${skill.name}`, 480, 300, 30, "#8ff3ea");
+      text(skill.how, 480, 332, 18, "#ffffff");
+      rect(ctx, "#403958", 270, 352, 420, 2);
+      medalIcon(312, 402, 18, medal);
+      text(`${MEDALS[medal][0]}　${formatTime(s.t)}`, 350, 394, 22, MEDALS[medal][1], "left");
+      text(`${record}　失敗 ${s.deaths} 次`, 350, 420, 14, tint, "left");
+      rect(ctx, "#403958", 270, 440, 420, 2);
+      text(keys, 480, 476, 18, "#fff5dc");
+      return;
+    }
     panel(260, 96, 440, 336);
-    const { medal, previous, better } = result, final = index === levels.length - 1;
-    const grow = Math.min(1, (now - wonAt) / 350), done = levels.every((_, i) => save.best[i]);
     text(final ? "巨龍倒下，登頂成功！" : "成功過關！", 480, 146, 32, light);
-    medalIcon(480, 216, Math.max(4, 2 * Math.round(17 * (grow < 1 ? grow * 1.2 : 1))), medal);
+    medalIcon(480, 216, Math.max(4, 2 * Math.round(17 * pop)), medal);
     text(MEDALS[medal][0], 480, 278, 20, MEDALS[medal][1]);
     text(formatTime(s.t), 480, 314, 30, gold);
-    const diff = previous ? Math.abs(s.t - previous).toFixed(2) : "";
-    text(!previous ? "首次過關，已記錄最佳時間" : better ? `新紀錄！快了 ${diff} 秒` : `最佳 ${formatTime(previous)}，差 ${diff} 秒`,
-      480, 342, 16, better ? "#9dffb0" : "#e6e0ff");
-    const goal = medal === "gold" ? "已達最高評價" : medal === "silver" ? `金牌目標 ${level.medals[0]} 秒` : `銀牌目標 ${level.medals[1]} 秒`;
+    text(record, 480, 342, 16, tint);
     text(`${goal}　失敗 ${s.deaths} 次`, 480, 366, 14, "#bdb6da");
     rect(ctx, "#403958", 300, 380, 360, 2);
-    text(`空白鍵 ${final ? "回到第 1 關" : "下一關"}　　ESC 再玩一次`, 480, 409, 18, "#fff5dc");
-    const learned = SKILLS[level.grants];
-    if (learned) {
-      const pop = Math.min(1, Math.max(0, (now - wonAt - 350) / 300));
-      panel(250, 452, 460, 74);
-      if (pop > 0) Actors.relic(ctx, level.grants, 306, 489, 1.4 * (pop < 1 ? pop * 1.25 : 1), now / 1000);
-      text(`取得${learned.item}，學會「${learned.name}」！`, 372, 484, 20, "#8ff3ea", "left");
-      text(learned.how, 372, 510, 15, "#e6e0ff", "left");
-    }
-    if (final && done) text(`十五關總時間 ${formatTime(save.best.reduce((a, b) => a + b, 0))}`, 480, 470, 20, gold);
+    text(keys, 480, 409, 18, "#fff5dc");
+    if (final && levels.every((_, i) => save.best[i])) text(`十五關總時間 ${formatTime(save.best.reduce((a, b) => a + b, 0))}`, 480, 470, 20, gold);
   }
 
   function effects(dt) {
