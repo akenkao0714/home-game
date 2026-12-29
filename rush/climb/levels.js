@@ -11,6 +11,7 @@
 //   cracks   [x, 樓層]（裂牆，要戰斧）
 // 給小朋友玩：敵人巡邏範圍內不放機關，玩家走過來的那一側至少留 90 像素空地（測試會檢查）。
 // 能跨越的缺口寬度：一般跳躍約 180、衝刺約 300、二段跳約 280、衝刺加二段跳約 400。
+// 第 5、10、15 關之後各接一個 BOSS 關（arena）。no 是關卡編號，BOSS 關沿用前一關的編號與裝備，打倒 BOSS 才會學到新技能。
 // medals 為 [金, 銀] 秒數上限，其餘過關為銅牌。
 const LEVELS = (() => {
   "use strict";
@@ -53,7 +54,10 @@ const LEVELS = (() => {
     walls: [[300, 180, 20, 300]], ladders: [[220, 0, 1], [860, 1, 2], [360, 2, 3]], flag: 910
   });
 
-  return [
+  // BOSS 關：一整層平地，只有玩家和 BOSS。
+  const arena = (enemy, x1, x2) => ({ arena: true, flag: 900, floors: [{ y: 480, x: [0, 960], cp: 40, dir: 1 }], enemies: [[enemy, x1, x2, 0, 40]] });
+
+  const list = [
     { name: "暮色山徑", theme: "dusk", medals: [16, 21], ...loop(),
       tip: "跳過石頭，走到旗子",
       rocks: [[220, 0], [400, 0], [420, 1], [240, 1], [300, 2], [520, 2]] },
@@ -80,12 +84,14 @@ const LEVELS = (() => {
       spikes: [[730, 40, 1], [450, 40, 2]],
       enemies: [["slime", 580, 820, 0, 45], ["slime", 610, 860, 2, 45]] },
 
-    { name: "熔岩洞窟", theme: "lava", medals: [30, 45],
+    { name: "熔岩洞窟", theme: "lava", medals: [20, 30],
       ...around([], [[690, 90], [480, 90]]),
-      tip: "打倒熔岩怪，拿到靴子",
+      tip: "小心噴火、小怪",
       rocks: [[130, 0]],
       jets: [[390, 1, 1, 1.5], [710, 1, 1, 1.5, 1.6], [630, 2, 0.9, 1.4]],
-      enemies: [["slime", 490, 670, 1, 45], ["magma", 520, 800, 3, 40]] },
+      enemies: [["slime", 490, 670, 1, 45], ["slime", 490, 620, 3, 45], ["slime", 715, 850, 3, 45]] },
+
+    { name: "熔岩怪", theme: "lava", medals: [20, 30], ...arena("magma", 480, 800), tip: "打倒熔岩怪，拿到靴子" },
 
     { name: "螢光菇林", theme: "mushroom", medals: [18, 25], mirror: true,
       ...loop([[120, 240]], [[260, 240]]),
@@ -113,12 +119,14 @@ const LEVELS = (() => {
       jets: [[150, 0, 0.8, 1.3], [450, 3, 0.8, 1.4]],
       enemies: [["golem", 690, 840, 1, 30], ["spiny", 580, 820, 3, 70]] },
 
-    { name: "星空王座", theme: "space", medals: [34, 50],
+    { name: "星空王座", theme: "space", medals: [24, 36],
       ...up([[200, 90]], [[590, 250], [220, 190]], []),
-      tip: "打倒星星怪，拿到翅膀",
+      tip: "小心雷射、缺口",
       crumbles: [[285, 60, 1]],
       jets: [[390, 0, 0.8, 1.4], [500, 1, 0.8, 1.4, 0.6], [240, 2, 0.8, 1.5]],
-      enemies: [["golem", 520, 790, 0, 40], ["star", 480, 820, 2, 40]] },
+      enemies: [["golem", 520, 790, 0, 40], ["spiny", 480, 600, 2, 50], ["golem", 690, 850, 2, 35]] },
+
+    { name: "星星怪", theme: "space", medals: [20, 30], ...arena("star", 480, 820), tip: "打倒星星怪，拿到翅膀" },
 
     { name: "雲海浮島", theme: "cloud", medals: [24, 36],
       ...up([[640, 90]], [[220, 240]], [[200, 90]]),
@@ -147,12 +155,16 @@ const LEVELS = (() => {
       jets: [[330, 1, 0.8, 1.4], [790, 2, 0.8, 1.5, 0.7]],
       enemies: [["golem", 640, 870, 3, 35]] },
 
-    { name: "龍之巔", theme: "dragon", medals: [60, 90],
+    { name: "龍之巔", theme: "dragon", medals: [34, 50],
       ...up([[560, 200]], [[240, 310]], []),
-      tip: "打倒巨龍！",
+      tip: "打破裂牆，登上山頂",
       blocks: [[110, 0]], cracks: [[760, 1]],
       enemies: [["slime", 245, 325, 0, 45], ["knight", 420, 545, 0, 40], ["golem", 565, 665, 1, 35], ["spiny", 100, 148, 1, 30],
-        ["slime", 190, 390, 2, 55], ["dragon", 520, 860, 2, 40]] }
+        ["slime", 190, 390, 2, 55], ["knight", 520, 670, 2, 40], ["golem", 770, 870, 2, 35]] },
+
+    { name: "巨龍", theme: "dragon", medals: [30, 45], ...arena("dragon", 440, 860), tip: "打倒巨龍！" }
   ];
+  let no = 0;
+  return list.map(l => ({ ...l, no: l.arena ? no : ++no }));
 })();
 if (typeof module !== "undefined") module.exports = LEVELS;

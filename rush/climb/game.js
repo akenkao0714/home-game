@@ -7,7 +7,9 @@ const Climb = (() => {
   const { rect, ink, gold, light } = Px;
   const levels = LEVELS.map((raw, i) => Core.build(raw, i));
   const sceneries = [];
-  const SAVE = "climb-game-v3", OLD = "climb-game-v2", KEPT = 2; // 舊紀錄只有前 2 關地形沒變
+  const SAVE = "climb-game-v4";
+  // 舊紀錄只沿用沒變的關卡：v3 是 BOSS 還在第 5、10、15 關裡的時候，v2 只有前 2 關地形相同。
+  const OLD = [["climb-game-v3", no => no % 5 !== 0], ["climb-game-v2", no => no <= 2]];
   const MEDALS = { gold: ["金牌", "#ffc931", "#fff0a8", "#b9780f"], silver: ["銀牌", "#cdd7e8", "#ffffff", "#7c88a3"],
     bronze: ["銅牌", "#d8844a", "#ffc797", "#8a4722"] };
   const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyZ", "KeyX", "KeyC", "KeyR", "Escape"]);
@@ -25,9 +27,11 @@ const Climb = (() => {
   try {
     const stored = JSON.parse(localStorage.getItem(SAVE));
     if (stored && Array.isArray(stored.best)) save = { best: stored.best, music: stored.music !== false };
-    else {
-      const old = JSON.parse(localStorage.getItem(OLD));
-      if (old && Array.isArray(old.best)) save.best = old.best.slice(0, KEPT);
+    else for (const [key, same] of OLD) {
+      const old = JSON.parse(localStorage.getItem(key));
+      if (!old || !Array.isArray(old.best)) continue;
+      save = { best: levels.map(l => !l.arena && same(l.no) && old.best[l.no - 1] || null), music: old.music !== false };
+      break;
     }
   } catch { /* 無法讀取紀錄時從空白開始 */ }
   function store() {
@@ -46,6 +50,7 @@ const Climb = (() => {
     last = null;
   }
 
+  const title = l => l.arena ? "BOSS 關" : `第 ${l.no} 關`;
   const open = i => !LOCKED || i === 0 || Boolean(save.best[i - 1]);
 
   function choose(i) {
@@ -53,8 +58,8 @@ const Climb = (() => {
     index = i;
     level = levels[i];
     reset();
-    $("trailStage").innerHTML = Zhuyin.html(`第 ${i + 1} 關　${level.name}`);
-    Tunes.play(i === levels.length - 1 ? 3 : Math.floor(i / 5));
+    $("trailStage").innerHTML = Zhuyin.html(`${title(level)}　${level.name}`);
+    Tunes.play(level.arena ? 3 : Math.floor((level.no - 1) / 5));
     refresh();
   }
 
@@ -90,9 +95,10 @@ const Climb = (() => {
       b.setAttribute("aria-current", i === index);
       b.disabled = !open(i);
       const medal = save.best[i] ? Core.medal(levels[i], save.best[i]) : "";
-      b.innerHTML = `${i + 1}${medal ? `<i class="${medal}"></i>` : ""}`;
+      b.classList.toggle("boss", levels[i].arena);
+      b.innerHTML = `${levels[i].arena ? "BOSS" : levels[i].no}${medal ? `<i class="${medal}"></i>` : ""}`;
       b.title = levels[i].name + (medal ? `：${MEDALS[medal][0]} ${formatTime(save.best[i])}` : "");
-      b.setAttribute("aria-label", `第 ${i + 1} 關 ${b.title}`);
+      b.setAttribute("aria-label", `${title(levels[i])} ${b.title}`);
     });
   }
 
@@ -266,7 +272,7 @@ const Climb = (() => {
       burst(x, y, hp > 0 ? 12 : 34, FIRE, hp > 0 ? 160 : 260, 0.6);
       shake = hp > 0 ? 0.08 : 0.2;
       if (hp <= 0 && i === level.boss) { flash = 0.2; shake = 0.7; banner = { text: "終點開了！", life: 2 }; burst(x, y, 60, FIRE, 420, 1.2, 80); }
-      return Sound.play(hp > 0 ? "hit" : "kill");
+      return Sound.play(hp <= 0 ? "kill" : level.enemies[i].boss ? "bosshit" : "hit");
     }
     Sound.play(event);
     if (event === "jump" || event === "land") burst(mid, feet, event === "jump" ? 5 : 8, DUST, 60, 0.3, 20);
@@ -382,7 +388,7 @@ const Climb = (() => {
 
   function intro() {
     panel(130, 190, 700, 160);
-    text(`第 ${index + 1} 關　${level.name}`, 480, 252, 42, light);
+    text(`${title(level)}　${level.name}`, 480, 252, 42, light);
     text(level.tip, 480, 320, 36, "#ffffff");
   }
 
@@ -434,7 +440,7 @@ const Climb = (() => {
       text(praise, 480, 402, (medal === "gold" ? 39 : 44) * beat, medal === "gold" ? "#ffe27a" : "#ffffff");
     }
     rect(ctx, "#403958", 210, 426, 540, 2);
-    text(`Z ${final ? "第 1 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
+    text(`Z ${final ? "第 1 關" : levels[index + 1].arena ? "BOSS 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
   }
 
   // 拿到長劍的那一關：教按 X 打第一隻小怪。拿到弓箭的那一關：教按 R 換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。

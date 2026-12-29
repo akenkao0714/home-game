@@ -1000,7 +1000,7 @@ const Actors = (() => {
       c.restore();
       return;
     }
-    const pose = s.ladder >= 0 ? "climb" + mod(floor(s.y / 14), 2) : !s.onGround ? "jump" : s.vx && floor(s.t * 10) % 2 ? "walk" : "stand";
+    const pose = s.ladder >= 0 ? "climb" + mod(floor(s.y / 14), 2) : !s.onGround ? "jump" : s.walk && floor(s.t * 10) % 2 ? "walk" : "stand";
     const faint = s.safe > 0 && floor(s.safe * 14) % 2;
     if (s.onGround) rect(c, "#28193177", x - 2, y + 38, 32, 2);
     if (faint) c.globalAlpha = .35;
@@ -1318,8 +1318,8 @@ const Actors = (() => {
     level.pickups.forEach((o, i) => { if (!s.taken[i]) pickup(ctx, o, now); });
     enemies(ctx, s, skin, level);
     flag(ctx, level.flag, now);
-    // 寶物懸在旗桿上方，過關時就由玩家取得。
-    if (level.grants && !s.won) relic(ctx, level.grants, level.flag.x + 3, level.flag.y - 32 + 2 * round(sin(now * 2.4) * 2), 1, now);
+    // 打倒 BOSS 後寶物才出現，懸在旗桿上方，過關時就由玩家取得。
+    if (level.grants && !s.won && !Core.locked(s, level)) relic(ctx, level.grants, level.flag.x + 3, level.flag.y - 32 + 2 * round(sin(now * 2.4) * 2), 1, now);
     if (Core.locked(s, level)) lock(ctx, level.flag, now);
     player(ctx, s);
     s.shots.forEach(o => shot(ctx, skin, theme, o, t));

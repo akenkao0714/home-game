@@ -45,6 +45,7 @@ const Core = (() => {
   const GEAR = [["sword", 3], ["bow", 7], ["axe", 12]], DASH_FROM = 5, DOUBLE_FROM = 10;
 
   function build(raw, index) {
+    if (raw.no) index = raw.no - 1; // 裝備與技能依關卡編號決定，BOSS 關與前一關相同
     const flip = raw.mirror;
     const X = (x, w = 0) => flip ? WIDTH - x - w : x;
     const range = (a, b) => flip ? [WIDTH - b, WIDTH - a] : [a, b];
@@ -64,10 +65,10 @@ const Core = (() => {
     const list = (name, fn) => (raw[name] || []).map(fn);
     const last = floors[floors.length - 1];
     const level = {
-      index, name: raw.name, theme: raw.theme, tip: raw.tip, medals: raw.medals,
+      no: index + 1, arena: Boolean(raw.arena), name: raw.name, theme: raw.theme, tip: raw.tip, medals: raw.medals,
       dash: index >= DASH_FROM, double: index >= DOUBLE_FROM,
       gear: GEAR.filter(([, from]) => index >= from).map(([name]) => name),
-      grants: index === DASH_FROM - 1 ? "dash" : index === DOUBLE_FROM - 1 ? "double" : null,
+      grants: !raw.arena ? null : index === DASH_FROM - 1 ? "dash" : index === DOUBLE_FROM - 1 ? "double" : null,
       floors, platforms,
       walls: list("walls", ([x, y, w, h]) => ({ x: X(x, w), y, w, h })),
       ladders: list("ladders", ([x, from, to]) => {
@@ -173,7 +174,7 @@ const Core = (() => {
 
   function create(level) {
     return { t: 0, x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, facing: 1 * level.floors[0].dir,
-      ladder: -1, floor: 0, mover: -1, buffer: 0, coyote: 0, rising: false, detached: false, mount: false,
+      ladder: -1, floor: 0, mover: -1, buffer: 0, coyote: 0, rising: false, detached: false, mount: false, walk: 0,
       dead: 0, safe: 0, cooldown: 0, attack: null, arrows: [], owned: [...level.gear], weapon: level.gear[0] || null,
       dash: 0, dashWait: 0, airDash: true, airJump: true,
       hp: level.enemies.map(e => e.hp), shots: [],
@@ -220,6 +221,7 @@ const Core = (() => {
     }
     s.vx = (s.dash > 0 ? DASH_SPEED : SPEED) * dx;
     if (dx) s.facing = dx;
+    s.walk = dx; // 被石頭或牆擋住時速度是 0，仍要有走路動作
     if (dx && shiftX(s, level, s.vx * STEP)) s.vx = 0;
 
     if (takeoff) {
@@ -447,6 +449,7 @@ const Core = (() => {
   function tick(s, level, input) {
     if (s.won) return;
     s.t += STEP;
+    s.walk = 0;
     s.safe = Math.max(0, s.safe - STEP);
     s.cooldown = Math.max(0, s.cooldown - STEP);
     s.dashWait = Math.max(0, s.dashWait - STEP);
@@ -520,7 +523,7 @@ const Core = (() => {
     if (s.safe <= 0 && dangerous(s, level)) return die(s, "hurt");
     if (s.floor === level.flag.f && !locked(s, level) && hit({ x: s.x, y: s.y, w: W, h: H }, level.flag)) {
       s.won = true;
-      s.vx = s.vy = 0;
+      s.vx = s.vy = s.walk = 0;
       s.events.push("win");
     }
   }

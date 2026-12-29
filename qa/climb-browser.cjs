@@ -1,6 +1,7 @@
 // 小不點真實瀏覽器測試：在 Chrome 或 Edge 開啟離線檔，只用鍵盤事件和按鈕操作。在版本庫根目錄執行：
 //   node qa/climb-browser.cjs ui            介面、按鍵、音樂開關與紀錄轉移
-//   node qa/climb-browser.cjs 3 12 15       機器人用鍵盤玩指定關卡，各開一個瀏覽器同時進行
+//   node qa/climb-browser.cjs sound         算出攻擊音效的音量，確認比音樂清楚
+//   node qa/climb-browser.cjs 3 12 B5       機器人用鍵盤玩指定關卡，各開一個瀏覽器同時進行；B5 是第 5 關後面的 BOSS 關
 //   node qa/climb-browser.cjs 1-silver      同上，但指定拿到的獎牌，用來看過關畫面
 // 頁面把結果傳回只接受本機連線的暫時伺服器。暫存檔固定放在系統暫存區的 pixel-rush-qa，每次覆寫。
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
@@ -14,17 +15,19 @@ const $$ = q => document.querySelector(q), wait = ms => new Promise(r => setTime
 const key = (code, on) => window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true }));
 const tap = async code => { key(code, true); await wait(60); key(code, false); await wait(60); };
 const check = (name, ok) => { if (!ok) errors.push('檢查失敗：' + name); };
-const pick = n => document.querySelectorAll('#trailLevels button')[n - 1].click();
+const find = code => LEVELS.findIndex(l => (l.arena ? 'B' : '') + l.no === String(code));
+const pick = code => document.querySelectorAll('#trailLevels button')[find(code)].click();
 const enter = async () => { $$('[data-do=select][data-i="3"]').click(); $$('#modal [data-do=start]').click(); await wait(200); };
 `;
 const ui = `
 await enter();
 check('開始畫面沒有按鍵說明', !$$('#modal .row'));
-const buttons = [...document.querySelectorAll('#trailLevels button')], saved = () => JSON.parse(localStorage.getItem('climb-game-v3') || '{}');
-check('15 個選關鈕', buttons.length === 15);
+const buttons = [...document.querySelectorAll('#trailLevels button')], saved = () => JSON.parse(localStorage.getItem('climb-game-v4') || '{}');
+check('15 關與 3 個 BOSS 關', buttons.map(b => b.textContent).join() === '1,2,3,4,5,BOSS,6,7,8,9,10,BOSS,11,12,13,14,15,BOSS');
+check('選關鈕的字沒有超出按鈕', buttons.every(b => { const r = document.createRange(); r.selectNodeContents(b.firstChild); return r.getBoundingClientRect().width <= b.clientWidth; }));
 check('可任選關卡', buttons.every(b => !b.disabled));
-check('舊紀錄只留前兩關', Climb.summary().startsWith('2 / 15'));
-for (const [n, i] of [[1, 0], [6, 1], [11, 2], [15, 3]]) {
+check('舊紀錄只留前兩關', Climb.summary().startsWith('2 / 18'));
+for (const [n, i] of [[1, 0], [6, 1], [11, 2], [15, 2], ['B5', 3]]) {
   pick(n);
   for (let k = 0; k < 200 && !Climb.music().sounding; k++) await wait(100);
   check('第 ' + n + ' 關音樂', Climb.music().playing === i && Climb.music().sounding);
@@ -65,8 +68,29 @@ $$('#trail [data-do=home]').click(); await wait(100);
 check('回主畫面停止音樂', Climb.music().playing === -1);
 return {};
 `;
+const sound = `
+const audio = ${JSON.stringify(fs.readFileSync(path.join(root, 'rush/climb/audio.js'), 'utf8'))};
+// 最大聲的 0.1 秒平均音量。
+const loud = (data, scale, rate) => { let top = 0; const n = rate / 10; for (let i = 0; i + n <= data.length; i += 441) { let sum = 0; for (let k = 0; k < n; k++) sum += data[i + k] ** 2; top = Math.max(top, Math.sqrt(sum / n) * scale); } return +top.toFixed(3); };
+const volume = {}, rate = 44100;
+for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill']) {
+  let context;
+  const fake = { AudioContext: function () { context = new OfflineAudioContext(1, rate, rate); context.resume = () => {}; return context; } };
+  const kit = new Function('window', audio + ';return Sound')(fake);
+  kit.start(); kit.play(name);
+  const data = (await context.startRendering()).getChannelData(0);
+  volume[name] = loud(data, 1, rate);
+  check(name + ' 沒有破音', data.every(v => Math.abs(v) < 1));
+}
+const maker = makeMusic();
+let music = 0;
+for (const i of [0, 3]) { const d = maker.render(maker.SONGS[i], 11025); let sum = 0; for (const v of d) sum += v * v; music = Math.max(music, Math.sqrt(sum / d.length) * 0.27); }
+volume.music = +music.toFixed(3);
+for (const name in volume) if (name !== 'music') check(name + ' 比音樂清楚', volume[name] > music * 1.3);
+return { volume };
+`;
 const play = n => `
-await enter(); pick(${n});
+await enter(); pick('${n}');
 const down = new Set(), set = (code, on) => { if (on !== down.has(code)) { on ? down.add(code) : down.delete(code); key(code, on); } };
 const hints = [], views = [];
 let plan, k = 0, base = 0, held = false, next = 0;
@@ -87,7 +111,7 @@ while (!Climb.state().won && performance.now() - begin < 50000) {
   if (s.hint && !hints.includes(s.hint)) { hints.push(s.hint); await new Promise(requestAnimationFrame); views.push($$('#trailGame').toDataURL()); }
 }
 const s = Climb.state();
-check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌' }[${n}] || '')); await wait(700);
+check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌' }['${n}'] || '')); await wait(700);
 check('每個字都有注音：' + [...Zhuyin.missing].join(''), !Zhuyin.missing.size);
 return { time: +s.t.toFixed(2), deaths: s.deaths, owned: s.owned, views, shot: $$('#trailGame').toDataURL() };
 `;
@@ -125,7 +149,7 @@ for (const job of jobs) {
     const test = `<script>${bot}</script><script>${common}
 (async () => {
   let r = {};
-  try { r = await (async () => { ${job === 'ui' ? ui : (job.includes('-') ? `Core.medal = () => '${job.split('-')[1]}';` : '') + play(parseInt(job))} })(); } catch (e) { errors.push(e.stack); }
+  try { r = await (async () => { ${job === 'ui' ? ui : job === 'sound' ? sound : (job.includes('-') ? `Core.medal = () => '${job.split('-')[1]}';` : '') + play(job.split('-')[0])} })(); } catch (e) { errors.push(e.stack); }
   fetch('http://127.0.0.1:${server.address().port}', { method: 'POST', mode: 'no-cors', body: JSON.stringify({ ...r, errors }) });
 })();</script>`;
     fs.writeFileSync(page, fs.readFileSync(path.join(root, 'PIXEL RUSH.html'), 'utf8')

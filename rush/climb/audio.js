@@ -45,6 +45,24 @@ const Sound = (() => {
     n.start(at);
     n.stop(at + length);
   }
+  // 揮動聲：只留一段音高的雜音，由低掃到高再降下來，聽起來像劃過空氣。
+  function swish(low, high, length, volume, delay = 0) {
+    const at = ac.currentTime + delay, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    n.buffer = noise;
+    f.type = "bandpass";
+    f.Q.value = 1.4;
+    f.frequency.setValueAtTime(low, at);
+    f.frequency.exponentialRampToValueAtTime(high, at + length * 0.45);
+    f.frequency.exponentialRampToValueAtTime(low, at + length);
+    g.gain.setValueAtTime(0.001, at);
+    g.gain.exponentialRampToValueAtTime(volume, at + length * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.001, at + length);
+    n.connect(f);
+    f.connect(g);
+    g.connect(out);
+    n.start(at);
+    n.stop(at + length);
+  }
   const tune = (notes, gap, length) => notes.forEach((n, i) =>
     tone(n, n, length, { delay: i * gap, volume: 0.22, type: "triangle" }));
 
@@ -58,9 +76,9 @@ const Sound = (() => {
     respawn: () => tune([392, 523], 0.07, 0.12),
     double: () => tone(380, 820, 0.13, { volume: 0.2 }),
     dash: () => { hiss(900, 5200, 0.16, 0.5); tone(240, 700, 0.12, { type: "triangle", volume: 0.25 }); },
-    sword: () => { hiss(5200, 1400, 0.1, 0.35); tone(900, 420, 0.08, { type: "triangle", volume: 0.15 }); },
-    bow: () => { tone(180, 520, 0.08, { type: "triangle", volume: 0.3 }); hiss(3000, 6000, 0.09, 0.2, 0.1); },
-    axe: () => { hiss(1600, 300, 0.24, 0.5); tone(210, 80, 0.24, { type: "sawtooth", volume: 0.16 }); },
+    sword: () => { swish(1100, 5200, 0.2, 4.4); tone(2500, 1700, 0.14, { type: "triangle", volume: 0.45 }); },
+    bow: () => { tone(180, 520, 0.1, { type: "triangle", volume: 1 }); tone(420, 150, 0.18, { volume: 0.55, delay: 0.11 }); swish(2400, 6000, 0.22, 3.2, 0.11); },
+    axe: () => { swish(260, 1500, 0.38, 5.5); tone(190, 70, 0.32, { type: "sawtooth", volume: 0.65 }); },
     swap: () => tone(620, 780, 0.05, { volume: 0.12 }),
     block: () => { tone(1500, 1100, 0.12, { volume: 0.16 }); tone(2300, 1900, 0.1, { type: "triangle", volume: 0.2 }); },
     shield: () => { hiss(5000, 500, 0.25, 0.5); tone(900, 120, 0.22); },
@@ -73,8 +91,9 @@ const Sound = (() => {
     meteor: () => { tone(150, 70, 0.5, { type: "sawtooth", volume: 0.25 }); hiss(300, 1200, 0.5, 0.4); },
     pickup: () => tune([523, 659, 784, 1047], 0.07, 0.2),
     ability: () => tune([392, 523, 659, 784, 1047, 1319, 1568], 0.09, 0.42),
-    hit: () => { tone(300, 120, 0.12); hiss(3000, 400, 0.12, 0.4); },
-    kill: () => { tone(500, 60, 0.3); hiss(4000, 200, 0.3, 0.5); },
+    hit: () => { tone(240, 60, 0.18, { type: "sine", volume: 1.1 }); tone(520, 170, 0.12, { volume: 0.45 }); hiss(5000, 500, 0.13, 0.9); },
+    bosshit: () => { tone(170, 42, 0.28, { type: "sine", volume: 1.3 }); tone(360, 90, 0.2, { type: "sawtooth", volume: 0.5 }); hiss(3600, 260, 0.22, 1.1); },
+    kill: () => { tone(200, 45, 0.3, { type: "sine", volume: 1.1 }); tone(620, 70, 0.28, { volume: 0.45 }); hiss(5000, 200, 0.32, 0.9); [784, 1175].forEach((n, i) => tone(n, n, 0.14, { type: "triangle", volume: 0.4, delay: 0.14 + i * 0.08 })); },
     win: () => tune([523, 659, 784, 1047, 1319], 0.1, 0.3),
     medal: () => tune([1047, 1568, 2093], 0.08, 0.4)
   };

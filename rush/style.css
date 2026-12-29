@@ -82,9 +82,10 @@ b{color:var(--tone)}
 #trailInfo{display:flex;align-items:center;gap:1.1em;white-space:nowrap}
 #trailInfo b{font-family:Consolas,monospace;font-size:1.2em}
 #trailLevels{flex:1;gap:.35em}
-#trailLevels button{flex:1;min-width:0;height:2.1em;background:#201c43;border:2px solid #443b69;color:#cbc7ed}
+#trailLevels button{position:relative;flex:1;min-width:0;height:2.1em;background:#201c43;border:2px solid #443b69;color:#cbc7ed}
 #trailLevels button[aria-current=true]{background:var(--tone);border-color:var(--tone);color:#12082a}
-#trailLevels i{display:inline-block;width:.65em;height:.65em;margin-left:.35em;border-radius:50%;box-shadow:0 0 0 1px #0009}
+#trailLevels .boss{flex:0 0 4.4em;font-size:.8em;height:2.625em;background:#5a1630;border-color:#c23a56;color:#ffd9de}
+#trailLevels i{position:absolute;top:-.2em;right:-.2em;width:.7em;height:.7em;border-radius:50%;box-shadow:0 0 0 1px #0009}
 #trailLevels .gold{background:#ffc931}#trailLevels .silver{background:#dfe6f2}#trailLevels .bronze{background:#d8844a}
 #trailScreen{outline:2px solid var(--tone);box-shadow:0 0 22px var(--glow);overflow:hidden;background:#060623}
 #trailGame{outline:0;aspect-ratio:16/9;image-rendering:auto;touch-action:none}

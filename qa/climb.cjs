@@ -1,5 +1,5 @@
 'use strict';
-// 小不點：機器人用正式規則跑完十五關，並確認少了武器、衝刺或二段跳就過不了該關。各關平行執行。
+// 小不點：機器人用正式規則跑完 15 關與 3 個 BOSS 關，並確認少了武器、衝刺或二段跳就過不了該關。各關平行執行。
 const assert=require('assert'),{fork}=require('child_process');
 const Core=require('../rush/climb/core.js'),LEVELS=require('../rush/climb/levels.js'),Bot=require('./climb-bot.js');
 const H=Core.STEP;
@@ -75,10 +75,16 @@ function rules(){
   s=wait({enemies:[['dragon',220,328,0,0]]},3.2,(i,s,L)=>{if(!i){s.foes[0].next=n;s.x=130}return {}});
   assert(s.deaths>0,act+' 會造成傷害');
  }
- // 第 5、10、15 關有魔王，打倒才開放終點；小魔王至少兩種招式，而且都打得到人。
- assert.deepEqual(LEVELS.map((raw,n)=>Core.build(raw,n)).filter(l=>l.boss>=0).map(l=>[l.index+1,l.enemies[l.boss].type]),[[5,'magma'],[10,'star'],[15,'dragon']]);
+ // 第 5、10、15 關後面各接一個 BOSS 關，打倒才開放終點與技能；小魔王至少兩種招式，而且都打得到人。
+ const all=LEVELS.map((raw,n)=>Core.build(raw,n));
+ assert.deepEqual(all.filter(l=>l.boss>=0).map(l=>[l.no,l.arena,l.enemies[l.boss].type,l.grants,l.dash,l.double]),[[5,true,'magma','dash',false,false],[10,true,'star','double',true,false],[15,true,'dragon',null,true,true]]);
+ assert.deepEqual(all.map(l=>l.arena?'B':l.no),[1,2,3,4,5,'B',6,7,8,9,10,'B',11,12,13,14,15,'B']);
+ assert(all.every(l=>l.arena||!l.grants),'一般關卡不給技能');
+ // 被石頭擋住時停在原地，但仍有走路動作；放開按鍵就停止。
+ [L,s]=make({rocks:[[120,0]]});for(let i=0;i<90;i++)Core.tick(s,L,{dx:1,dy:0});
+ assert.deepEqual([s.x,s.vx,s.walk],[92,0,1]);run(s,L,.05);assert.equal(s.walk,0);
  for(const type of ['magma','star']){
-  const moves=Core.build(LEVELS[type==='magma'?4:9],9).enemies.find(e=>e.boss).moves;assert(moves.length>=2);
+  const moves=all.flatMap(l=>l.enemies).find(e=>e.type===type).moves;assert(moves.length>=2);
   moves.forEach((act,n)=>{s=wait({enemies:[[type,220,292,0,0]]},3.6,(i,s)=>{if(!i){s.foes[0].next=n;s.x=130}return {}});assert(s.deaths>0,type+' '+act)});
  }
  const acts=new Set();wait({enemies:[['dragon',700,808,0,0]]},14,(i,s)=>{s.safe=0;s.dead=0;acts.add(s.foes[0].act);return {}});
@@ -128,36 +134,39 @@ if(process.send)process.on('message',({n,without})=>process.send({n,without,...p
 else{
  const can=abilities();
  rules();
- assert.equal(LEVELS.length,15);
+ assert.equal(LEVELS.length,18);
  const Zhuyin=require('../rush/climb/zhuyin.js');
  LEVELS.forEach(l=>Zhuyin.split(l.name+l.tip));Object.values(Core.WEAPONS).forEach(w=>Zhuyin.split(w.name));
  const lines=require('fs').readFileSync(require('path').join(__dirname,'../rush/climb/game.js'),'utf8').match(/(HINTS|PRAISE) = .*/g);assert.equal(lines.length,2);lines.forEach(v=>Zhuyin.split(v));
  assert.deepEqual([...Zhuyin.missing],[],'關卡文字都要有注音');
- assert.equal(new Set(LEVELS.map(l=>l.theme)).size,15,'每關背景都不同');
+ assert.equal(new Set(LEVELS.filter(l=>!l.arena).map(l=>l.theme)).size,15,'一般關卡背景都不同');
  LEVELS.forEach((raw,n)=>{
-  const L=Core.build(raw,n);
+  const L=Core.build(raw,n),name=(L.arena?'BOSS ':'')+L.no;n=L.no-1;
   assert.equal(L.enemies.length>0,n>=2,'第 3 關起才有小怪');
   // 打怪空間：巡邏範圍與走過來那側的 90 像素內，沒有缺口、機關、障礙或起點。
   for(const e of L.enemies){
    const f=L.floors[e.f],[a,b]=f.dir>0?[e.x1-90,e.x2]:[e.x1,e.x2+90];
-   const span=(name,x,w=0)=>assert(x+w<=a||x>=b,`第 ${n+1} 關 ${e.type} 離${name}太近：${Math.round(x)}`);
+   const span=(name,x,w=0)=>assert(x+w<=a||x>=b,`第 ${name} 關 ${e.type} 離${name}太近：${Math.round(x)}`);
    span('起點',f.cp,28);f.gaps.forEach(g=>span('缺口',g.x,g.w));
    for(const name of ['rocks','spikes','blocks','cracks'])L[name].filter(o=>o.f===e.f).forEach(o=>span(name,o.x,o.w));
    for(const name of ['jets','drops'])L[name].filter(o=>o.f===e.f).forEach(o=>span(name,o.x-9,18));
    L.boulders.filter(o=>o.f===e.f).forEach(o=>span('滾石',Math.min(o.from,o.to),Math.abs(o.from-o.to)));
    L.enemies.filter(o=>o!==e&&o.f===e.f).forEach(o=>span('其他敵人',o.x1,o.x2-o.x1));
   }
+  if(L.arena)return;
   // 沒有移動平台或踏板輔助的最寬缺口
   const bare=Math.max(0,...L.floors.map((f,i)=>Math.max(0,...f.gaps.filter(g=>![...L.movers,...L.crumbles].some(o=>o.f===i&&(o.x===undefined?o.x1:o.x)<g.x+g.w&&(o.x===undefined?o.x1:o.x)>=g.x)).map(g=>g.w))));
   if(n>=5&&n<=9)assert(bare>can.jump+15&&bare<can.dash-15,'第 '+(n+1)+' 關需要衝刺：'+bare);
   if(n>=10)assert(L.blocks.some(b=>b.h>can.high+10&&b.h<can.higher-10),'第 '+(n+1)+' 關需要二段跳');
   if(n>=10)assert(bare<can.both-15);
  });
+ // 關卡代號：5 是第 5 關，B5 是第 5 關後面的 BOSS 關。
+ const tag=n=>(LEVELS[n].arena?'B':'')+LEVELS[n].no,find=v=>LEVELS.findIndex((_,n)=>tag(n)===v);
  const jobs=LEVELS.map((_,n)=>({n}))
-  .concat([6,7,8,9,14].map(n=>({n,without:'gear'})),[11,14].map(n=>({n,without:'axe'})),
-   [5,6,7,8,9].map(n=>({n,without:'dash'})),[10,11,12,13,14].map(n=>({n,without:'double'})));
- // 只測幾關：node qa/climb.cjs 12 15（加 -v 列出每次結果）
- const only=process.argv.slice(2).filter(Number).map(v=>v-1);
+  .concat(...[['gear',['7','8','9','10','15','B5','B10','B15']],['axe',['12','15']],['dash',['6','7','8','9','10']],['double',['11','12','13','14','15']]]
+   .map(([without,list])=>list.map(v=>({n:find(v),without}))));
+ // 只測幾關：node qa/climb.cjs 12 B15（加 -v 列出每次結果）
+ const only=process.argv.slice(2).filter(v=>v!=='-v').map(find);
  if(only.length)jobs.splice(0,jobs.length,...jobs.filter(j=>only.includes(j.n)));
  const total=jobs.length,done=[];
  const next=()=>{
@@ -168,12 +177,12 @@ else{
  for(let i=0;i<Math.max(4,require('os').cpus().length-2);i++)next();
  process.on('exit',code=>{
   if(code)return;
-  if(process.argv.includes('-v')){console.log(can);done.sort((a,b)=>a.n-b.n).forEach(r=>console.log(JSON.stringify(r)))}
+  if(process.argv.includes('-v')){console.log(can);done.sort((a,b)=>a.n-b.n).forEach(r=>console.log(tag(r.n),JSON.stringify(r)))}
   assert.equal(done.length,total);
   for(const r of done){
-   if(!r.without)assert(r.won&&r.medal==='gold','第 '+(r.n+1)+' 關應能拿金牌：'+JSON.stringify(r));
-   else assert(!r.won,'第 '+(r.n+1)+' 關沒有 '+r.without+' 不應過關');
+   if(!r.without)assert(r.won&&r.medal==='gold','第 '+tag(r.n)+' 關應能拿金牌：'+JSON.stringify(r));
+   else assert(!r.won,'第 '+tag(r.n)+' 關沒有 '+r.without+' 不應過關');
   }
-  console.log(only.length?'Climb: selected levels passed.':'Climb: 15 levels cleared with gold; weapons, dash and double jump are required where intended.');
+  console.log(only.length?'Climb: selected levels passed.':'Climb: 15 levels and 3 boss stages cleared with gold; weapons, dash and double jump are required where intended.');
  });
 }
