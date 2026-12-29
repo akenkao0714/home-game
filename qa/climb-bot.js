@@ -36,6 +36,9 @@ const Bot = (() => {
     if (C.reachable(s, L) >= 0) return { act: true };
     if (!s.weapon || s.cooldown > 0 || s.attack) return {};
     const ahead = b => { const d = s.facing > 0 ? b.x - s.x - C.W : s.x - b.x - b.w; return d > -40 && d < 40; };
+    // 鐵球兵：在牠打不到的距離用弓箭射。
+    const far = L.enemies.findIndex((e, i) => { const b = C.foeBox(s, L, i), d = s.facing > 0 ? b.x - s.x - C.W : s.x - b.x - b.w; return e.type === "flail" && s.hp[i] > 0 && e.f === s.floor && d > 60 && d < 215; });
+    if (far >= 0 && s.owned.includes("bow")) return s.weapon === "bow" ? { act: true } : { swap: true };
     const crack = L.cracks.some((b, i) => !s.broken[i] && b.f === s.floor && ahead(b));
     const foe = L.enemies.findIndex((e, i) => s.hp[i] > 0 && e.f === s.floor && ahead(C.foeBox(s, L, i)));
     if (!crack && foe < 0) return {};

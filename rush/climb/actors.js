@@ -883,9 +883,42 @@ const Actors = (() => {
     g.line(ink, 12, 6, 25, 8, 2); // 生氣的眉毛
   }
 
+  // 鐵球兵：矮壯的牛角盔甲兵，雙手舉高抓著鐵鍊。
+  function flail(g, f) {
+    const a = R.bronze, d = R.dark;
+    for (const [x, l] of [[5, 0], [13, 0]]) { g.block(d, x, 25, 5, 5 - l); g.block(a, x - 1, 28, 7, 4); }
+    g.edge();
+    g.oval(a, 11, 20, 8.5, 7.5); g.rect(ink, 4, 21, 14, 2); g.rect(gold, 9, 20, 4, 4);
+    g.edge();
+    for (const x of [0, 18]) { g.block(d, x, 9 + f, 4, 9); g.block(a, x, 7 + f, 4, 4); }
+    g.edge();
+    g.poly("#fff0c8", [[5, 6], [1, 4], [0, 0], [4, 2], [8, 3]]); g.poly("#d8b890", [[17, 6], [21, 4], [22, 0], [18, 2], [14, 3]]);
+    g.edge();
+    g.block(a, 5, 3, 12, 11); g.rect(ink, 7, 7, 10, 4); g.rect("#ff3030", 9, 8, 2, 2); g.rect("#ff3030", 14, 8, 2, 2);
+  }
+  // 甩鐵球：地上的紅色範圍就是打得到的地方，範圍外很安全；鐵球繞著身體轉，收招時落在腳邊。
+  function flailing(c, e, b, foe, move, t) {
+    const spin = foe.act === "spin", x = b.x + b.w / 2, half = b.w / 2 + move.reach, ready = spin ? min(1, foe.t / move.windup) : 0, on = spin && foe.t >= move.windup && foe.t <= move.stop;
+    c.globalAlpha = on ? .34 + .1 * sin(t * 20) : .16 + .2 * ready;
+    rect(c, "#ff2a2a", x - half, e.y - 10, half * 2, 10);
+    c.globalAlpha = 1;
+    for (const d of [-1, 1]) { rect(c, ink, x + d * half - 4, e.y - 16, 8, 16); rect(c, on ? "#ff4040" : "#ffd24d", x + d * half - 2, e.y - 14, 4, 14); }
+    const down = spin && foe.t > move.stop ? min(1, (foe.t - move.stop) / .3) : spin ? 0 : 1, a = t * 11, r = on ? half - 14 : 26 + (half - 40) * ready * ready * (1 - down);
+    const bx = even(down === 1 ? x + b.dir * 34 : x + cos(a) * r), by = even(down === 1 ? e.y - 12 : b.y + 30 + sin(a) * 12), sx = x + (down === 1 ? b.dir * 18 : 0), sy = b.y + 22;
+    if (on) for (let k = 1; k < 6; k++) { c.globalAlpha = .4 - k * .06; rect(c, "#ffffff", even(x + cos(a - k * .13) * r) - 6, even(b.y + 30 + sin(a - k * .13) * 12) - 6, 12, 12); }
+    c.globalAlpha = 1;
+    const n = max(2, floor(Math.abs(bx - sx) / 12) + 1);
+    for (let k = 0; k < n; k++) { const cx = even(sx + (bx - sx) * k / n), cy = even(sy + (by - sy) * k / n); rect(c, ink, cx - 4, cy - 3, 9, 7); rect(c, STEEL[k % 2], cx - 2, cy - 1, 5, 3); }
+    put(c, bake("flailball", 15, 15, 1, g => {
+      for (const [px, py] of [[7, 0], [7, 14], [0, 7], [14, 7], [2, 2], [12, 2], [2, 12], [12, 12]]) g.rect(STEEL[0], px - (px > 7 ? 1 : 0), py - (py > 7 ? 1 : 0), 2, 2);
+      g.oval(R.dark, 7.5, 7.5, 5.5, 5.5); g.rect("#c8d0f0", 5, 4, 2, 2);
+    }), bx - 15, by - 15);
+    if (spin && foe.t > move.stop + .3) for (let k = 0; k < 3; k++) { const q = t * 5 + k * 2.1; rect(c, "#ffe27a", even(x + cos(q) * 20), even(b.y - 10 + sin(q) * 5), 4, 4); } // 轉到頭暈
+  }
+
   // 練習用的木頭人：圓木身體、胸前畫著靶，張大嘴巴跑來跑去。
-  function dummy(g, f) {
-    const wood = ["#ffe2a8", "#dca35c", "#a86e3c", "#6a4028"];
+  function dummy(g, f, theme, s, mad) {
+    const wood = mad ? ["#ffd0a0", "#ff7a4a", "#c8402e", "#6a2028"] : ["#ffe2a8", "#dca35c", "#a86e3c", "#6a4028"];
     for (const [x, l] of [[5, f ? 3 : 0], [13, f ? 0 : 3]]) { g.block(wood, x, 22, 4, 6 - l); g.rect("#4a2a20", x - (l ? 1 : 0), 27 - l, 6, 3); }
     g.edge();
     for (const [x, y] of [[0, f ? 11 : 15], [18, f ? 15 : 11]]) g.block(wood, x, y, 4, 4);
@@ -895,6 +928,7 @@ const Actors = (() => {
     g.oval(["#ffffff", "#ffffff", "#ffffff", "#e4d8d8"], 11, 18, 5, 5); g.oval(["#ff6a5a", "#ff3d4c", "#ff3d4c", "#c22a3c"], 11, 18, 3.4, 3.4); g.rect("#ffffff", 10, 17, 2, 2);
     for (const x of [6, 12]) { g.rect("#ffffff", x, 7, 4, 4); g.rect(ink, x + 2, 8, 2, 2); }
     g.rect(ink, 9, 11 + f, 4, 2);
+    if (mad) { g.line(ink, 5, 5, 9, 7); g.line(ink, 16, 5, 13, 7); }
   }
   // 光球老師：帶著笑臉的紫色光球，戴學士帽。
   function orb(g, f) {
@@ -907,8 +941,8 @@ const Actors = (() => {
     g.rect("#ff9ad0", 4, 16, 2, 1); g.rect("#ff9ad0", 18, 16, 2, 1);
   }
 
-  const PAINT = { slime, spiny, bat, golem, knight, magma, star, dragon, dummy, orb };
-  const FPS = { slime: 5, spiny: 9, bat: 8, golem: 3, knight: 4, magma: 3, star: 3, dragon: 3, dummy: 9, orb: 3 };
+  const PAINT = { slime, spiny, bat, golem, knight, magma, star, dragon, dummy, orb, flail };
+  const FPS = { slime: 5, spiny: 9, bat: 8, golem: 3, knight: 4, magma: 3, star: 3, dragon: 3, dummy: 9, orb: 3, flail: 2 };
   const enemyImage = (e, f, theme, s, mode) =>
     bake(`${e.type}${theme}${f}${mode}`, e.w / 2, e.h / 2, e.boss ? 8 : 2, g => PAINT[e.type](g, f, theme, s, mode));
 
@@ -926,7 +960,8 @@ const Actors = (() => {
       const since = seen.at[i] === undefined ? 9 : t - seen.at[i],
         foe = s.foes[i], act = foe.act, move = Core.MOVES[act],
         charging = Boolean(act) && foe.t < move.windup, rage = Core.raging(s, level, i), hot = rage || e.boss && !e.tame && Boolean(act) && foe.t < (move.stop || move.windup + .3),
-        im = enemyImage(e, floor((foe.lift > 0 ? t * 3 : act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
+        mad = e.type === "dummy" && (foe.act === "burst" || foe.act === "evade" || foe.wait > 0),
+        im = enemyImage(e, floor((foe.lift > 0 ? t * 3 : act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot || mad);
       if (s.hp[i] <= 0) {
         if (since < .5) {
           const b = seen.box[i], p = since / .5;
@@ -944,7 +979,14 @@ const Actors = (() => {
         glow(c, "#b070ff", b.x + 24, b.y + 26, 80 + (charging ? 50 * foe.t / move.windup : 0), 80, .6 + .2 * sin(t * (charging ? 24 : 4)));
         for (let k = 0; k < 6; k++) { const a = t * 1.6 + k * TAU / 6; rect(c, k % 2 ? "#ffe27a" : "#e8d0ff", even(b.x + 22 + cos(a) * 40), even(b.y + 26 + sin(a) * 30), 4, 4); }
       }
-      if (e.type === "dummy" && Math.abs(b.x + b.w / 2 - s.x - 14) < 330) for (let k = 0; k < 3; k++) { // 緊張到冒汗
+      if (mad) { // 暴氣：金紅色氣焰往上衝，剛爆發時地上有一圈衝擊波
+        const big = act === "burst" ? 1 : .55, q = foe.t / .8;
+        glow(c, "#ffb020", b.x + b.w / 2, b.y + b.h / 2, 90 * big + 30, 90 * big + 30, .6 + .2 * sin(t * 30));
+        for (let k = 0; k < 18; k++) { const p = mod(t * 2.4 + k / 18, 1), w = even(4 + 8 * (1 - p)); c.globalAlpha = (1 - p) * .9; rect(c, ["#fff3b0", "#ffce3a", "#ff7a2a"][k % 3], even(b.x - 8 + mod(k * 23, b.w + 16)), even(b.y + b.h - p * (70 + 70 * big)), w / 2 + 2, w + 6); }
+        if (act === "burst") { c.globalAlpha = max(0, 1 - q); for (const d of [-1, 1]) rect(c, "#fff3b0", even(b.x + b.w / 2 + d * (20 + q * 130)) - 4, e.y - 26, 8, 26); }
+        c.globalAlpha = 1;
+      }
+      if (e.type === "dummy" && !mad) for (let k = 0; k < 3; k++) { // 緊張到冒汗
         const p = mod(t * 1.6 + k / 3, 1);
         c.globalAlpha = 1 - p;
         rect(c, "#8fe0ff", even(b.x + b.w / 2 - b.dir * (16 + p * 18) + k * 4), even(b.y + 2 - 22 * p + 40 * p * p), 4, 6);
@@ -958,6 +1000,7 @@ const Actors = (() => {
       }
       put(c, since < .3 && floor(since * 20) % 2 === 0 ? white(im) : im, b.x + posture.x, b.y + posture.y, turned(e, b));
       if (hot) glow(c, e.type === "star" ? "#7ff6ff" : "#ff7a2a", b.dir < 0 ? b.x + 4 : b.x + b.w - 4, b.y + 34, 40, 40, .5 + .3 * sin(t * 30));
+      if (e.type === "flail") flailing(c, e, b, foe, Core.MOVES.spin, t);
       if (act === "slam" && charging) for (const d of [-1, 1]) glow(c, "#ffb347", b.x + b.w / 2 + d * 22, b.y + 90, 24, 24, .5 + .4 * sin(t * 30));
       if (act === "thrust") {
         const out = Core.reachBox(s, level, i) ? 30 : charging ? -10 : 6, hx = b.x + b.w / 2 + b.dir * (12 + out), hy = b.y + b.h - 26;
@@ -1135,7 +1178,7 @@ const Actors = (() => {
   function pose(e, foe, move) {
     if (!move) return { x: 0, y: 0 };
     const p = min(1, foe.t / move.windup), done = foe.t >= move.windup;
-    if (foe.act === "dive" || foe.act === "sky" || foe.act === "evade" || foe.act === "ult") return { x: done ? 0 : 2 * (floor(foe.t * 30) % 2), y: 0 };
+    if (foe.act === "dive" || foe.act === "sky" || foe.act === "evade" || foe.act === "ult" || foe.act === "spin") return { x: done ? 0 : 2 * (floor(foe.t * 30) % 2), y: 0 };
     if (foe.act === "slam") return { x: 0, y: done ? 0 : -round(p * 5) * 2 };
     if (foe.act === "thrust") return { x: foe.dir * (done ? (foe.t < move.stop ? 12 : 4) : -round(p * 4) * 2), y: 0 };
     return { x: done ? 0 : -foe.dir * round(p * 3) * 2, y: 0 };

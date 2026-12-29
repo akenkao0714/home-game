@@ -48,19 +48,19 @@ function abilities(){
   high:high(999),higher:Math.max(...range.map(high))};
 }
 
-// 練習關：對手不會傷人；木頭人會逃、打得到；光球的光波要二段跳才躲得過，被碰到只彈開。
+// 練習關：對手不會傷人；木頭人連挨 3、4、5 下才暴氣逃跑；光球的光波要二段跳才躲得過，被碰到只彈開。
 function practice(all){
  const get=code=>all.find(l=>l.code===code);
  let L=get('P4'),s=Core.create(L),foe=s.foes[0];
  assert.deepEqual([L.gear.join(),L.flag,s.life],['sword',null,0]);
- // 一直往木頭人走：它會逃開，碰到也不受傷；不攻擊就不會過關。
+ // 走到木頭人身上：它不會逃，碰到也不受傷；不攻擊就不會過關。
  const x0=foe.x;let far=0,touched=false;
  for(let i=0;i<12/H;i++){const b=Core.foeBox(s,L,0);Core.tick(s,L,{dx:Math.sign(b.x+b.w/2-s.x-14),dy:0});far=Math.max(far,Math.abs(foe.x-x0));touched=touched||s.x+28>foe.x&&s.x<foe.x+44&&s.y+40>480-60}
- assert(far>100&&touched,'木頭人會逃');assert.deepEqual([s.deaths,s.won,s.shots.length,s.hp[0]],[0,false,0,6]);
- // 每打中一下就跳開，打倒後自動過關。
- let hops=0;
- for(let i=0;i<40/H&&!s.won;i++){const b=Core.foeBox(s,L,0);Core.tick(s,L,{dx:Math.sign(b.x+b.w/2-s.x-14),dy:0,act:Math.abs(b.x+b.w/2-s.x-14)<60});hops+=s.events.includes('evade');assert(!s.events.includes('rage')&&!s.events.includes('ult'));s.events=[]}
- assert.deepEqual([s.won,s.deaths,hops],[true,0,5]);
+ assert(far===0&&touched,'沒打它就不逃');assert.deepEqual([s.deaths,s.won,s.shots.length,s.hp[0]],[0,false,0,15]);
+ // 連挨 3、4、5 下就暴氣：把玩家推開再逃跑，累了才停；打倒後自動過關。
+ const rows=[];let row=0,ran=0;
+ for(let i=0;i<50/H&&!s.won;i++){const calm=foe.wait<=0&&!foe.act,x=foe.x,b=Core.foeBox(s,L,0);Core.tick(s,L,{dx:Math.sign(b.x+b.w/2-s.x-14),dy:0,act:Math.abs(b.x+b.w/2-s.x-14)<60});for(const e of s.events)if(e[0]==='enemy'&&calm)row++;if(s.events.includes('burst')){rows.push(row);row=0}if(foe.wait>0)ran+=Math.abs(foe.x-x);assert(!s.events.includes('rage')&&!s.events.includes('ult'));s.events=[]}
+ assert.deepEqual([s.won,s.deaths],[true,0]);assert.deepEqual(rows.slice(0,2),[3,4]);assert(ran>200,'暴氣後會逃跑');
  L=get('P11');
  for(const twice of [false,true]){ // 看光波距離起跳
   s=Core.create(L);let hurt=0;
@@ -113,6 +113,16 @@ function rules(){
  // 被石頭擋住時停在原地，但仍有走路動作；放開按鍵就停止。
  [L,s]=make({rocks:[[120,0]]});for(let i=0;i<90;i++)Core.tick(s,L,{dx:1,dy:0});
  assert.deepEqual([s.x,s.vx,s.walk],[92,0,1]);run(s,L,.05);assert.equal(s.walk,0);
+ // 鐵球兵：站在紅色範圍外完全不會受傷，而且弓箭射得到；踏進範圍就會受傷。
+ for(const [gap,safe] of [[140,true],[210,true],[100,false]]){
+  [L,s]=make({enemies:[['flail',68+gap,112+gap,0,0]]});let hurt=0;
+  for(let i=0;i<6/H;i++){Core.tick(s,L,{dx:0,dy:0});hurt+=s.events.filter(e=>e==='hurt').length;s.events=[]}
+  assert.equal(hurt===0,safe,'鐵球範圍 '+gap);if(!safe)continue;
+  s.weapon='bow';for(let i=0;i<4/H&&s.hp[0]>0;i++)Core.tick(s,L,{dx:0,dy:0,act:true});assert.deepEqual([s.hp[0],s.deaths],[0,0],'弓箭射得到鐵球兵 '+gap);
+ }
+ // 往下掉的陷阱不只在最上層。
+ for(const code of ['4','8','12'])assert(new Set(all.find(l=>l.code===code).drops.map(d=>d.f)).size>=2,code+' 掉落物');
+ assert.equal(new Set(all.find(l=>l.code==='4').drops.map(d=>d.f)).size,3);
  // 盾牌擋下長劍和弓箭，戰斧先破盾再造成傷害。
  [L,s]=make({enemies:[['knight',90,130,0,0]]});s.x=150;s.facing=-1;s.foes[0].wait=99;
  for(const w of ['sword','bow']){s.weapon=w;run(s,L,.8,{act:true});assert.deepEqual([s.shield[0],s.hp[0]],[true,2],w)}
@@ -228,7 +238,7 @@ else{
   if(!L.practice)assert.equal(L.enemies.length>0,n>=2,'第 3 關起才有小怪');
   // 打怪空間：巡邏範圍與走過來那側的 90 像素內，沒有缺口、機關、障礙或起點。
   for(const e of L.enemies){
-   const f=L.floors[e.f],[a,b]=f.dir>0?[e.x1-90,e.x2]:[e.x1,e.x2+90];
+   const f=L.floors[e.f],room=e.type==='flail'?190:90,[a,b]=f.dir>0?[e.x1-room,e.x2]:[e.x1,e.x2+room]; // 鐵球兵要多留射箭的空間
    const span=(name,x,w=0)=>assert(x+w<=a||x>=b,`第 ${name} 關 ${e.type} 離${name}太近：${Math.round(x)}`);
    span('起點',f.cp,28);f.gaps.forEach(g=>span('缺口',g.x,g.w));
    for(const name of ['rocks','spikes','blocks','cracks'])L[name].filter(o=>o.f===e.f).forEach(o=>span(name,o.x,o.w));

@@ -24,7 +24,7 @@ const Climb = (() => {
     dash: { name: "衝刺", how: "按 C 往前衝" },
     double: { name: "二段跳", how: "空中再按 Z" }
   };
-  const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧",
+  const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", far: "站遠一點射箭", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧",
     chase: "按 X 攻擊", dash: "按 C 衝過去", leap: "跳起來，再按 C", again: "空中再按 Z" };
   // BOSS 大絕招的名字，發動時顯示在血條下方。
   const ULTIMATE = { magma: "火山大爆發！", star: "星光大海嘯！", dragon: "烈焰火海！" };
@@ -304,6 +304,7 @@ const Climb = (() => {
       shake = 0.4;
     }
     if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
+    if (event === "burst") { shake = 0.5; flash = 0.12; }
     if (event === "dodge") { banner = { text: "好棒！", life: 0.9 }; burst(mid, s.y + 10, 16, [gold, light, "#ffffff"], 170, 0.6, 40); }
     if (event === "lose") { lostAt = performance.now(); banner = { text: "再試一次！", life: 9, top: true }; }
     if (event === "ult") { banner = { text: ULTIMATE[level.enemies[level.boss].type], life: 2.6, top: true }; flash = 0.2; shake = 1; }
@@ -478,6 +479,11 @@ const Climb = (() => {
       if (i < 0) return null;
       const b = Core.foeBox(s, level, i);
       return { x: b.x + b.w / 2, y: level.floors[s.floor].y, top: b.y, text: HINTS.hit };
+    }
+    if (got("bow") >= 0) { // 遇到鐵球兵：教玩家站在紅色範圍外射箭
+      const i = level.enemies.findIndex((e, n) => e.type === "flail" && e.f === s.floor && s.hp[n] > 0);
+      const b = i >= 0 && Core.foeBox(s, level, i);
+      if (b && Math.abs(b.x - s.x) < 420) return { x: b.x + b.w / 2, y: level.floors[s.floor].y, top: b.y - 30, text: HINTS.far };
     }
     if (got("bow") >= 0) return swapped ? null : { x: s.x + Core.W / 2, y: level.floors[s.floor].y, text: HINTS.change };
     const p = level.pickups.find(v => v.type === "axe");

@@ -20,18 +20,21 @@ const Core = (() => {
     bat: { w: 34, h: 24, hp: 1, fly: 44 },
     golem: { w: 44, h: 114, hp: 2, moves: ["slam"] },
     knight: { w: 40, h: 64, hp: 2, shield: true, moves: ["thrust"] },
+    // 鐵球兵：站著不動，甩動的鐵球打得很遠，要站在範圍外用弓箭射。
+    flail: { w: 44, h: 64, hp: 2, moves: ["spin"] },
     // boss：打倒就過關，會一直面向玩家；slow 為出招間隔的倍數。
     magma: { w: 72, h: 100, hp: 12, boss: true, slow: 1.1, moves: ["slam", "dive", "fireball", "meteor"] },
     star: { w: 72, h: 100, hp: 14, boss: true, slow: 1, moves: ["breath", "sky", "fireball", "dive", "meteor"] },
     dragon: { w: 108, h: 100, hp: 20, boss: true, slow: 0.9, moves: ["fireball", "dive", "breath", "sky", "slam", "meteor"] },
-    // 練習關的對手（tame）：不會傷人，碰到也沒事。木頭人只會逃；光球老師打不到，躲過它的光波就算一次。
-    dummy: { w: 44, h: 60, hp: 6, boss: true, tame: true, moves: [] },
+    // 練習關的對手（tame）：不會傷人，碰到也沒事。木頭人連挨幾下才會暴氣逃跑；光球老師打不到，躲過它的光波就算一次。
+    dummy: { w: 44, h: 60, hp: 15, boss: true, tame: true, moves: [] },
     orb: { w: 48, h: 48, hp: 5, boss: true, tame: true, fly: 0, moves: [] }
   };
   // 敵人的招式：near 為發動距離，windup 為蓄力，end 為收招，wait 為下次出招前的間隔（秒）。
   const MOVES = {
     slam: { near: 170, windup: 0.75, end: 1.15, wait: 2 },               // 震波往兩側，跳過
     thrust: { near: 115, windup: 0.65, stop: 0.85, end: 1.2, wait: 1.6, reach: 58 }, // 突刺，後退
+    spin: { near: 330, windup: 0.9, stop: 3.9, end: 4.8, wait: 0.1, reach: 130 },    // 甩鐵球，左右兩側都打得到；弓箭射程約 220，比它遠
     fireball: { near: 1000, windup: 0.6, end: 1.1, wait: 1 },              // 貼地火球，跳過
     breath: { near: 1000, windup: 1.3, stop: 2, end: 2.2, wait: 1, reach: 170 },    // 吐息，退開或繞到背後
     meteor: { near: 1000, windup: 0.6, end: 1.1, wait: 1.4 },              // 隕石，避開地上的標記
@@ -40,6 +43,7 @@ const Core = (() => {
     sky: { near: 1000, windup: 0.6, up: 1.1, fall: 3.5, end: 4, wait: 1 }, // 飛到空中橫越場地，一路往下丟隕石
     ult: { windup: 1.6, stop: 11.6, end: 12.4, wait: 1.6 },               // 大絕招：升到畫面中央，攻擊全地圖約 10 秒
     cast: { windup: 1, end: 1.3, wait: 0.6 },                              // 光球老師放出高光波，要二段跳
+    burst: { windup: 0, blow: 0.4, end: 0.8 },                             // 木頭人暴氣：把玩家推開，接著跳走
     evade: { windup: 0, end: 0.5, wait: 0.35 }                             // 連續挨打後跳開，途中打不到也不傷人
   };
   // 血量低於 30% 進入狂暴：先停頓吼叫，之後蓄力、走路和出招間隔都變快，火球與震波多一發，隕石多兩顆。
@@ -57,8 +61,8 @@ const Core = (() => {
   const ultimate = foe => foe.ult > 1 ? FURY : ULT;
   // BOSS 的行動：和玩家保持距離，連挨 combo 下就跳開。edge 為飛行與落地離畫面邊緣的最小距離，留給玩家躲。
   const BOSS = { walk: 70, close: 100, far: 230, combo: 3, edge: 110, high: 230, away: 520, hop: 150, drop: 110 };
-  // 練習關：木頭人逃跑的速度與開始逃的距離，光球漂浮的高度、移動速度與光波速度。
-  const TAME = { run: 120, near: 330, lift: 190, glide: 520, wave: 280 };
+  // 練習關：木頭人每次挨打 hits 下就暴氣，用 run 的速度逃跑 time 秒，累了再站著；光球漂浮的高度、移動速度與光波速度。
+  const TAME = { hits: [3, 4, 5], run: 165, time: 2.4, lift: 190, glide: 520, wave: 280 };
   // BOSS 關玩家有 5 格血：被打到扣一格、往後彈開並短暫無敵，扣完就整關重來。
   const LIFE = 5, KNOCK = { time: 0.18, speed: 330, hop: 260 };
   // 打倒 BOSS 後，寶物從天而降，碰到就過關；沒有寶物時，倒下的動畫播完就過關。
@@ -176,7 +180,9 @@ const Core = (() => {
   function reachBox(s, level, i) {
     const { act, t, dir } = s.foes[i], m = MOVES[act];
     if (!m || !m.reach || t < m.windup || t > m.stop) return null;
-    const b = foeBox(s, level, i), h = act === "breath" ? 44 : 20;
+    const b = foeBox(s, level, i);
+    if (act === "spin") return { x: b.x - m.reach, y: b.y + b.h - 56, w: b.w + 2 * m.reach, h: 56 };
+    const h = act === "breath" ? 44 : 20;
     return { x: dir > 0 ? b.x + b.w : b.x - m.reach, y: b.y + b.h - (act === "breath" ? h : 36), w: m.reach, h };
   }
   function shotBox(o) {
@@ -210,7 +216,7 @@ const Core = (() => {
       dead: 0, safe: 0, cooldown: 0, attack: null, arrows: [], owned: [...level.gear], weapon: level.gear[0] || null,
       dash: 0, dashWait: 0, airDash: true, airJump: true,
       hp: level.enemies.map(e => e.hp), shots: [],
-      foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.boss ? 1 : 0, next: 0,
+      foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.boss && e.type !== "dummy" ? 1 : 0, next: 0,
         x: (e.x1 + e.x2 - e.w) / 2, lift: 0, combo: 0, from: 0, to: 0, aim: 0, ult: 0, dance: false })), shield: level.enemies.map(e => Boolean(e.shield)),
       broken: level.cracks.map(() => false), taken: level.pickups.map(() => false),
       crumbled: level.crumbles.map(() => -1), deaths: 0, won: false, events: [] };
@@ -496,11 +502,14 @@ const Core = (() => {
     s.events.push("evade");
   }
 
-  // 木頭人：玩家靠近就往反方向跑，跑到底就發抖；挨打後跳開（見 strike）。
+  // 木頭人：平常站著讓玩家打，挨打幾下後暴氣（見 strike），往反方向逃跑一陣子，wait 為剩下的逃跑時間。
   function flee(s, e, foe, away) {
-    const near = Math.abs(away) < TAME.near, x = inside(e, foe.x - Math.sign(away) * TAME.run * STEP);
-    foe.dir = near && x !== foe.x ? -Math.sign(away) || 1 : Math.sign(away) || 1;
-    if (near) foe.x = x;
+    foe.dir = Math.sign(away) || 1;
+    if (foe.wait <= 0) return;
+    foe.wait = Math.max(0, foe.wait - STEP);
+    const x = inside(e, foe.x - foe.dir * TAME.run * STEP);
+    if (x !== foe.x) foe.dir = -foe.dir;
+    foe.x = x;
   }
   // 光球老師：飄到離玩家較遠的一側，放出一道高光波，等它走完再放下一道。
   function teach(s, e, foe, i, at) {
@@ -574,12 +583,17 @@ const Core = (() => {
       if (foe.act === "dive") dive(s, e, foe, m, () => { s.events.push("slam"); shock(); }, at);
       if (foe.act === "sky") sky(s, e, foe, m, rage);
       if (foe.act === "ult") unleash(s, level, i, m, at);
+      if (foe.act === "burst") {
+        if (at(m.blow) && Math.abs(away) < 150 && s.floor === e.f) knock(s, away < 0); // 只推開，不受傷
+        if (foe.t >= m.end) evade(s, e, foe);
+        return;
+      }
       if (foe.act === "evade") {
         const p = Math.min(1, foe.t / m.end);
         foe.x = foe.from + (foe.to - foe.from) * p;
         foe.lift = 4 * BOSS.hop * p * (1 - p);
       }
-      if (foe.t >= m.end) Object.assign(foe, { act: null, t: 0, lift: 0, wait: foe.act === "evade" ? m.wait : m.wait * (e.slow || 1) * (rage ? RAGE.wait : 1) });
+      if (foe.t >= m.end) Object.assign(foe, { act: null, t: 0, lift: 0, wait: e.tame && foe.act === "evade" ? TAME.time : foe.act === "evade" ? m.wait : m.wait * (e.slow || 1) * (rage ? RAGE.wait : 1) });
     });
     for (const o of s.shots) {
       if (o.type === "meteor") { o.t += STEP; continue; }
@@ -594,7 +608,7 @@ const Core = (() => {
   // 盾牌只擋正面，而且只有戰斧能破；破盾的那一下不扣血。from 為攻擊來的方向，與敵人面向相同就是背後。
   function strike(s, level, i, weapon, from) {
     const e = level.enemies[i], foe = s.foes[i];
-    if (e.boss && (foe.act === "evade" || foe.act === "ult" || foe.lift > 0)) return; // 跳開、放大絕招或在空中時打不到
+    if (e.boss && (foe.act === "evade" || foe.act === "burst" || foe.act === "ult" || foe.lift > 0)) return; // 跳開、暴氣、放大絕招或在空中時打不到
     if (s.shield[i] && from !== foeBox(s, level, i).dir) {
       if (weapon === "axe") s.shield[i] = false;
       s.events.push([weapon === "axe" ? "shield" : "block", i]);
@@ -606,7 +620,10 @@ const Core = (() => {
       Object.assign(foe, { act: null, t: 0, combo: 0, wait: RAGE.roar });
       s.events.push("rage");
     } else if (e.tame) {
-      if (s.hp[i] > 0) evade(s, e, foe);
+      if (s.hp[i] > 0 && foe.wait <= 0 && ++foe.combo >= TAME.hits[foe.next % TAME.hits.length]) {
+        Object.assign(foe, { act: "burst", t: 0, combo: 0, next: foe.next + 1 });
+        s.events.push("burst");
+      }
     } else if (e.boss && level.arena && s.hp[i] > 0 && s.hp[i] <= e.hp * ULT.at[foe.ult]) {
       Object.assign(foe, { act: "ult", ult: foe.ult + 1, t: 0, combo: 0, from: foe.x, aim: s.x + W / 2 });
       s.shots = [];
@@ -786,7 +803,7 @@ const Core = (() => {
     return time <= level.medals[0] ? "gold" : time <= level.medals[1] ? "silver" : "bronze";
   }
 
-  return { STEP, W, H, WEAPONS, DASH_TIME, DASH_WAIT, MOVES, METEOR, SHOCK, BOSS, ULT, FURY, blaze, LIFE, RAGE, raging, prizeBox, reachable, foeBox, reachBox, shotBox, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
+  return { STEP, W, H, WEAPONS, DASH_TIME, DASH_WAIT, MOVES, METEOR, SHOCK, BOSS, ULT, FURY, blaze, LIFE, RAGE, raging, prizeBox, TAME, reachable, foeBox, reachBox, shotBox, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
     enemyBox, boulderBoxes, jetPhase, dropBox, crumbleSolid };
 })();
 if (typeof module !== "undefined") module.exports = Core;

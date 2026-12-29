@@ -84,7 +84,7 @@ const audio = ${JSON.stringify(fs.readFileSync(path.join(root, 'rush/climb/audio
 // 最大聲的 0.1 秒平均音量。
 const loud = (data, scale, rate) => { let top = 0; const n = rate / 10; for (let i = 0; i + n <= data.length; i += 441) { let sum = 0; for (let k = 0; k < n; k++) sum += data[i + k] ** 2; top = Math.max(top, Math.sqrt(sum / n) * scale); } return +top.toFixed(3); };
 const volume = {}, rate = 44100;
-for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill', 'hurt', 'warn', 'slam', 'thrust', 'fireball', 'breath', 'meteor', 'rage', 'bossdown', 'lose', 'dive', 'sky', 'drop', 'evade', 'cast', 'dodge', 'ult', 'erupt', 'wave', 'burn', 'dance']) {
+for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill', 'hurt', 'warn', 'slam', 'thrust', 'fireball', 'breath', 'meteor', 'rage', 'bossdown', 'lose', 'dive', 'sky', 'drop', 'evade', 'spin', 'burst', 'cast', 'dodge', 'ult', 'erupt', 'wave', 'burn', 'dance']) {
   let context;
   const fake = { AudioContext: function () { context = new OfflineAudioContext(1, rate * 1.5, rate); context.resume = () => {}; return context; } };
   const kit = new Function('window', audio + ';return Sound')(fake);
@@ -148,7 +148,7 @@ while (!Climb.state().won && !Climb.state().lost && performance.now() - begin < 
   if (s.hint && !hints.includes(s.hint)) { hints.push(s.hint); await new Promise(requestAnimationFrame); views.push($$('#trailGame').toDataURL()); }
 }
 const s = Climb.state();
-check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌', P4: '按 X 攻擊', P6: '按 C 衝過去', P6b: '按 C 衝過去', P8: '跳起來，再按 C', P11: '空中再按 Z', P11b: '空中再按 Z' }['${n}'] || '')); await wait(700);
+check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '按 R 換武器,站遠一點射箭', 12: '用戰斧打破牆壁,用戰斧打破盾牌', P4: '按 X 攻擊', P6: '按 C 衝過去', P6b: '按 C 衝過去', P8: '跳起來，再按 C', P11: '空中再按 Z', P11b: '空中再按 Z' }['${n}'] || '')); await wait(700);
 check('每個字都有注音：' + [...Zhuyin.missing].join(''), !Zhuyin.missing.size);
 return { life: s.life, time: +s.t.toFixed(2), deaths: s.deaths, owned: s.owned, views, shot: $$('#trailGame').toDataURL() };
 `;
