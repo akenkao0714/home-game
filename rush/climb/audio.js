@@ -10,7 +10,11 @@ const Sound = (() => {
       ac = new Ctx();
       out = ac.createGain();
       out.gain.value = muted ? 0 : 0.35;
-      out.connect(ac.destination);
+      // 柔和限幅：好幾個音效同時播放時也不會破音，小聲的部分不受影響。
+      const limit = ac.createWaveShaper();
+      limit.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.2) / 1.2);
+      out.connect(limit);
+      limit.connect(ac.destination);
       noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -89,6 +93,10 @@ const Sound = (() => {
     fireball: () => { hiss(800, 3200, 0.4, 2); tone(260, 80, 0.36, { type: "sawtooth", volume: 1 }); },
     breath: () => { hiss(700, 2600, 0.8, 1.6); tone(110, 65, 0.7, { type: "sawtooth", volume: 0.6 }); },
     meteor: () => { tone(900, 140, 0.8, { type: "triangle", volume: 0.7 }); hiss(500, 90, 0.4, 1.8, 0.8); tone(110, 40, 0.35, { type: "sine", volume: 1.2, delay: 0.85 }); },
+    dive: () => { swish(300, 2600, 0.45, 4); tone(150, 620, 0.4, { type: "triangle", volume: 0.7 }); },
+    sky: () => { [0, 0.22, 0.44].forEach(delay => swish(260, 1300, 0.24, 4, delay)); tone(140, 420, 0.6, { type: "triangle", volume: 0.6 }); },
+    drop: () => { tone(980, 260, 0.45, { type: "triangle", volume: 0.55 }); hiss(700, 100, 0.25, 1.4, 0.5); },
+    evade: () => { swish(700, 3600, 0.26, 4); tone(300, 720, 0.16, { volume: 0.4 }); },
     lose: () => [392, 330, 262, 196].forEach((n, i) => tone(n, n * 0.97, 0.3, { type: "triangle", volume: 0.8, delay: 0.25 + i * 0.17 })),
     rage: () => { tone(130, 62, 0.95, { type: "sawtooth", volume: 0.9 }); tone(196, 88, 0.95, { type: "square", volume: 0.35 }); hiss(1800, 300, 0.95, 1.1); },
     bossdown: () => { [0, 0.16, 0.32].forEach(delay => { hiss(3200, 160, 0.4, 0.9, delay); tone(170, 40, 0.35, { type: "sine", volume: 0.8, delay }); }); [523, 659, 784, 1047].forEach((n, i) => tone(n, n, 0.25, { type: "triangle", volume: 0.5, delay: 0.55 + i * 0.09 })); },

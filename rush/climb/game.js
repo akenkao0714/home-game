@@ -285,6 +285,11 @@ const Climb = (() => {
     }
     if (event === "dash") { dashing(true); shake = Math.max(shake, 0.06); }
     if (event === "pickup") { banner = { text: `得到${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }
+    if (event === "slam" && level.arena) { // BOSS 落地揚起塵土
+      const b = Core.foeBox(s, level, level.boss);
+      for (let i = 0; i < 18; i++) puff(b.x + Math.random() * b.w, b.y + b.h - 4, (Math.random() - 0.5) * 320, -20 - Math.random() * 60, 22 + Math.random() * 20, DUST, 0.5 + Math.random() * 0.3);
+      shake = 0.4;
+    }
     if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
     if (event === "lose") { lostAt = performance.now(); banner = { text: "再試一次！", life: 9, top: true }; }
     if (event === "rage") { banner = { text: "BOSS 狂暴了！", life: 1.8, top: true }; flash = 0.15; shake = 0.8; }
@@ -480,17 +485,16 @@ const Climb = (() => {
     for (let i = 0; i < 4; i++) bar("#ffd24d", tip + way * (4 + i * 5), 4 + i * 5, 5);
   }
 
-  // BOSS 關玩家的 5 格血，畫在角色頭上，跟著角色移動；剛失去的那一格會閃爍。
-  const HEART = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"];
-  function hearts(now) {
-    const wide = Core.LIFE * 26 - 5, left = Math.round(Math.max(6, Math.min(954 - wide, s.x + Core.W / 2 - wide / 2))), y = Math.round(s.y) - 42;
+  // BOSS 關玩家的血條：長條分成 5 格，畫在角色頭上，跟著角色移動；剛失去的那一格會閃爍，剩越少顏色越紅。
+  function lifeBar(now) {
+    const cell = 18, wide = Core.LIFE * (cell + 2) + 2, left = Math.round(Math.max(6, Math.min(954 - wide, s.x + Core.W / 2 - wide / 2))), y = Math.round(s.y) - 38;
+    const [base, shine] = s.life > 2 ? ["#4fd66a", "#c8ffd0"] : s.life > 1 ? ["#ffb02e", "#ffe9a8"] : ["#ff3d4c", "#ffb8b0"];
+    rect(ctx, "#ffffff", left - 2, y - 2, wide + 4, 18);
+    rect(ctx, ink, left, y, wide, 14);
     for (let i = 0; i < Core.LIFE; i++) {
-      const x = left + i * 26, just = i === s.life && s.safe > 0 && now % 200 < 100;
-      const color = i < s.life ? "#ff3d5c" : just ? "#ffffff" : "#4a4260";
-      const cells = (dx, dy, fill) => HEART.forEach((row, r) => [...row].forEach((v, k) => { if (v === "1") rect(ctx, fill, x + k * 3 + dx, y + r * 3 + dy, 3, 3); }));
-      for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) cells(dx, dy, ink);
-      cells(0, 0, color);
-      if (i < s.life) rect(ctx, "#ffd0d8", x + 3, y + 3, 3, 3);
+      const x = left + 2 + i * (cell + 2), just = i === s.life && s.safe > 0 && now % 200 < 100;
+      rect(ctx, i < s.life ? base : just ? "#ffffff" : "#4a4260", x, y + 2, cell, 10);
+      if (i < s.life) rect(ctx, shine, x, y + 2, cell, 3);
     }
   }
 
@@ -569,7 +573,7 @@ const Climb = (() => {
     effects(dt);
     ctx.restore();
     if (level.arena && started && !s.won) bossBar(now);
-    if (level.arena && !s.won) hearts(now);
+    if (level.arena && !s.won) lifeBar(now);
     if (s.lost && now - lostAt > RETRY_DELAY) reset();
     if (s.won) victory(now);
     else if (!started) intro();

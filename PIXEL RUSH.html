@@ -2080,9 +2080,9 @@ const Core = (() => {
     golem: { w: 44, h: 114, hp: 2, moves: ["slam"] },
     knight: { w: 40, h: 64, hp: 2, shield: true, moves: ["thrust"] },
     // boss：打倒就過關，會一直面向玩家；slow 為出招間隔的倍數。
-    magma: { w: 72, h: 100, hp: 12, boss: true, slow: 1.1, moves: ["slam", "fireball", "meteor"] },
-    star: { w: 72, h: 100, hp: 16, boss: true, slow: 1, moves: ["breath", "meteor", "fireball"] },
-    dragon: { w: 108, h: 100, hp: 26, boss: true, slow: 0.9, moves: ["fireball", "breath", "meteor", "slam"] }
+    magma: { w: 72, h: 100, hp: 12, boss: true, slow: 1.1, moves: ["slam", "dive", "fireball", "meteor"] },
+    star: { w: 72, h: 100, hp: 14, boss: true, slow: 1, moves: ["breath", "sky", "fireball", "dive", "meteor"] },
+    dragon: { w: 108, h: 100, hp: 20, boss: true, slow: 0.9, moves: ["fireball", "dive", "breath", "sky", "slam", "meteor"] }
   };
   // 敵人的招式：near 為發動距離，windup 為蓄力，end 為收招，wait 為下次出招前的間隔（秒）。
   const MOVES = {
@@ -2090,10 +2090,16 @@ const Core = (() => {
     thrust: { near: 115, windup: 0.65, stop: 0.85, end: 1.2, wait: 1.6, reach: 58 }, // 突刺，後退
     fireball: { near: 1000, windup: 0.6, end: 1.1, wait: 1 },              // 貼地火球，跳過
     breath: { near: 1000, windup: 1.3, stop: 2, end: 2.2, wait: 1, reach: 170 },    // 吐息，退開或繞到背後
-    meteor: { near: 1000, windup: 0.6, end: 1.1, wait: 1.4 }               // 隕石，避開地上的標記
+    meteor: { near: 1000, windup: 0.6, end: 1.1, wait: 1.4 },              // 隕石，避開地上的標記
+    // 以下只有 BOSS 會用。up、lock、fall、land：飛出畫面、鎖定落點、開始俯衝、落地的時間。
+    dive: { near: 1000, windup: 0.5, up: 0.85, lock: 1.45, fall: 1.95, land: 2.13, end: 3, wait: 0.9 }, // 飛天俯衝，離開紅色落點再跳過震波
+    sky: { near: 1000, windup: 0.6, up: 1.1, fall: 3.5, end: 4, wait: 1 }, // 飛到空中橫越場地，一路往下丟隕石
+    evade: { windup: 0, end: 0.5, wait: 0.35 }                             // 連續挨打後跳開，途中打不到也不傷人
   };
   // 血量低於 30% 進入狂暴：先停頓吼叫，之後蓄力、走路和出招間隔都變快，火球與震波多一發，隕石多兩顆。
   const RAGE = { below: 0.3, roar: 0.9, windup: 1.3, walk: 1.8, wait: 0.4, again: 0.45 };
+  // BOSS 的行動：和玩家保持距離，連挨 combo 下就跳開。edge 為飛行與落地離畫面邊緣的最小距離，留給玩家躲。
+  const BOSS = { walk: 70, close: 100, far: 230, combo: 3, edge: 110, high: 230, away: 520, hop: 150, drop: 110 };
   // BOSS 關玩家有 5 格血：被打到扣一格、往後彈開並短暫無敵，扣完就整關重來。
   const LIFE = 5, KNOCK = { time: 0.18, speed: 330, hop: 260 };
   // 打倒 BOSS 後，寶物從天而降，碰到就過關；沒有寶物時，倒下的動畫播完就過關。
@@ -2203,6 +2209,7 @@ const Core = (() => {
   // 敵人目前的位置；出招時會停下腳步並面向玩家。
   function foeBox(s, level, i) {
     const e = level.enemies[i], foe = s.foes[i], b = enemyBox(e, foe.clock);
+    if (e.boss) Object.assign(b, { x: foe.x, y: e.y - e.h - foe.lift }); // BOSS 自己決定位置，不照固定路線巡邏
     if (foe.act || e.boss) b.dir = foe.dir;
     return b;
   }
@@ -2243,7 +2250,8 @@ const Core = (() => {
       dead: 0, safe: 0, cooldown: 0, attack: null, arrows: [], owned: [...level.gear], weapon: level.gear[0] || null,
       dash: 0, dashWait: 0, airDash: true, airJump: true,
       hp: level.enemies.map(e => e.hp), shots: [],
-      foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.boss ? 1 : 0, next: 0 })), shield: level.enemies.map(e => Boolean(e.shield)),
+      foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.boss ? 1 : 0, next: 0,
+        x: (e.x1 + e.x2 - e.w) / 2, lift: 0, combo: 0, from: 0, to: 0, aim: 0 })), shield: level.enemies.map(e => Boolean(e.shield)),
       broken: level.cracks.map(() => false), taken: level.pickups.map(() => false),
       crumbled: level.crumbles.map(() => -1), deaths: 0, won: false, events: [] };
   }
@@ -2379,7 +2387,7 @@ const Core = (() => {
     Object.assign(s, { x: f.cp, y: f.y - H, vx: 0, vy: 0, onGround: true, facing: f.dir, dead: 0,
       safe: SAFE, rising: false, detached: false, coyote: COYOTE,
       dashWait: 0, airDash: true, airJump: true, shots: [] });
-    s.foes.forEach(foe => { if (foe.act) Object.assign(foe, { act: null, wait: 1 }); });
+    s.foes.forEach(foe => { if (foe.act) Object.assign(foe, { act: null, wait: 1, lift: 0 }); });
     s.events.push("respawn");
   }
 
@@ -2394,6 +2402,7 @@ const Core = (() => {
       level.boulders.some(b => near(b) && boulderBoxes(b, s.t).some(o => hit(me, { x: o.x + 4, y: o.y + 4, w: 24, h: 28 }))) ||
       level.enemies.some((e, i) => {
         if (s.hp[i] <= 0 || !near(e)) return false;
+        if (s.foes[i].act === "evade") return false;
         const b = foeBox(s, level, i), reach = reachBox(s, level, i);
         return hit(me, { x: b.x + 3, y: b.y + 3, w: b.w - 6, h: b.h - 3 }) || Boolean(reach && hit(me, reach));
       }) ||
@@ -2412,45 +2421,95 @@ const Core = (() => {
     return { x: s.prizeX - half, y: y - half, w: PRIZE.size, h: PRIZE.size };
   }
 
-  // 血量兩格以上的敵人：玩家在同一層且夠近就蓄力出招，其餘時間照常巡邏。
+  // BOSS 沒出招時：太近就後退，太遠就靠近，一直面向玩家。
+  const inside = (e, x) => Math.max(BOSS.edge, Math.min(WIDTH - BOSS.edge - e.w, x));
+  function walk(e, foe, away, rage) {
+    if (Math.abs(away) > 30) foe.dir = Math.sign(away);
+    const gap = Math.abs(away) - e.w / 2, step = BOSS.walk * (rage ? RAGE.walk : 1) * STEP;
+    const want = foe.x < e.x1 ? 1 : foe.x > e.x2 - e.w ? -1 : gap < BOSS.close ? -foe.dir : gap > BOSS.far ? foe.dir : 0;
+    const x = foe.x + want * step;
+    if (want && (x >= e.x1 || want > 0) && (x <= e.x2 - e.w || want < 0)) foe.x = x;
+  }
+  // 飛天俯衝：飛出畫面後，落點跟著玩家移動，鎖定後停住，再直衝下來。
+  function dive(s, e, foe, m, impact, at) {
+    const { t } = foe;
+    if (t < m.windup) return;
+    if (t < m.fall) foe.lift = BOSS.away * Math.min(1, (t - m.windup) / (m.up - m.windup)) ** 2;
+    else foe.lift = BOSS.away * Math.max(0, 1 - (t - m.fall) / (m.land - m.fall));
+    if (t >= m.up && t < m.lock) foe.x = inside(e, s.x + W / 2 - e.w / 2);
+    if (at(m.land)) impact();
+  }
+  // 空中轟炸：升空後橫越到對面，每隔一段距離丟下一顆，其中一顆對準起飛時玩家的位置。
+  function sky(s, e, foe, m, rage) {
+    const { t } = foe, before = foe.x;
+    if (t < m.windup) return;
+    if (foe.to === foe.from) foe.to = inside(e, foe.from + e.w / 2 < WIDTH / 2 ? WIDTH : 0);
+    const ease = p => p * p * (3 - 2 * p), part = (a, b) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))));
+    foe.lift = BOSS.high * (part(m.windup, m.up) - part(m.fall, m.end));
+    const p = Math.max(0, Math.min(1, (t - m.up) / (m.fall - m.up)));
+    foe.x = foe.from + (foe.to - foe.from) * p;
+    foe.dir = Math.sign(foe.to - foe.from);
+    const gap = rage ? BOSS.drop * 0.8 : BOSS.drop, n = x => Math.floor((x + e.w / 2 - foe.aim) / gap);
+    if (n(before) !== n(foe.x)) {
+      const x = foe.aim + Math.max(n(before), n(foe.x)) * gap;
+      s.shots.push({ type: "meteor", x, y: e.y, f: e.f, t: METEOR.warn - 0.5 });
+      s.events.push("drop");
+    }
+  }
+  // 連續挨打就跳開：背後有空間往後跳，沒有就從玩家頭上越過去。
+  function evade(s, e, foe) {
+    const me = s.x + W / 2, side = Math.sign(foe.x + e.w / 2 - me) || 1, back = foe.x + side * 260;
+    const to = inside(e, back) === back ? back : inside(e, side > 0 ? me - 170 - e.w : me + 170);
+    Object.assign(foe, { act: "evade", t: 0, combo: 0, from: foe.x, to });
+    s.events.push("evade");
+  }
+
+  // 血量兩格以上的敵人：玩家在同一層且夠近就蓄力出招，其餘時間照常巡邏；BOSS 會主動走位。
   function moveFoes(s, level) {
     level.enemies.forEach((e, i) => {
       const foe = s.foes[i];
       if (s.hp[i] <= 0) return;
       if (!e.moves) { foe.clock += STEP; return; }
-      const b = enemyBox(e, foe.clock), away = s.x + W / 2 - b.x - b.w / 2, rage = raging(s, level, i);
+      const b = foeBox(s, level, i), away = s.x + W / 2 - b.x - b.w / 2, rage = raging(s, level, i);
       const seen = e.f === s.floor && s.dead <= 0 && (s.safe <= 0 || level.arena) && s.ladder < 0;
       if (!foe.act) {
-        foe.clock += STEP * (rage ? RAGE.walk : 1);
-        if (e.boss && seen && Math.abs(away) > 30) foe.dir = Math.sign(away);
+        foe.clock += STEP;
+        if (e.boss && seen) walk(e, foe, away, rage);
         if (seen) foe.wait = Math.max(0, foe.wait - STEP);
         if (!seen || foe.wait > 0) return;
-        // 輪流出招；太遠打不到的招式先跳過。
-        const skip = e.moves.findIndex((_, k) => Math.abs(away) - b.w / 2 <= MOVES[e.moves[(foe.next + k) % e.moves.length]].near);
+        // 輪流出招；太遠打不到的先跳過，玩家背後沒有退路時不吐息。
+        const room = away > 0 ? WIDTH - b.x - b.w : b.x;
+        const usable = act => Math.abs(away) - b.w / 2 <= MOVES[act].near && (act !== "breath" || !level.arena || room >= MOVES.breath.reach + W + 40);
+        const skip = e.moves.findIndex((_, k) => usable(e.moves[(foe.next + k) % e.moves.length]));
         if (skip < 0) return;
-        Object.assign(foe, { act: e.moves[(foe.next + skip) % e.moves.length], t: 0, dir: Math.sign(away) || foe.dir, next: foe.next + skip + 1 });
+        Object.assign(foe, { act: e.moves[(foe.next + skip) % e.moves.length], t: 0, dir: Math.sign(away) || foe.dir, next: foe.next + skip + 1,
+          from: foe.x, to: foe.x, aim: s.x + W / 2 });
         s.events.push("warn");
         return;
       }
       const m = MOVES[foe.act], before = foe.t, at = time => before < time && foe.t >= time;
-      foe.t += STEP * (rage && foe.t < m.windup ? RAGE.windup : 1);
-      const front = foe.dir > 0 ? b.x + b.w : b.x;
-      if (at(m.windup)) {
+      // 狂暴時蓄力和飛行都變快；俯衝鎖定落點之後不加快，留時間讓玩家躲。
+      foe.t += STEP * (rage && (foe.t < (m.lock || m.windup) || foe.act === "sky") ? RAGE.windup : 1);
+      const again = rage && at(m.windup + RAGE.again), front = foe.dir > 0 ? b.x + b.w : b.x;
+      const shock = () => { for (const dir of [-1, 1]) s.shots.push({ type: "shock", x: foeBox(s, level, i).x + b.w / 2 + dir * b.w / 2, y: e.y, f: e.f, dir, far: 0 }); };
+      if (at(m.windup) || (again && (foe.act === "slam" || foe.act === "fireball"))) {
         s.events.push(foe.act);
-      }
-      const again = rage && at(m.windup + RAGE.again);
-      if (again && (foe.act === "slam" || foe.act === "fireball")) s.events.push(foe.act);
-      if (foe.act === "slam" && (at(m.windup) || again)) for (const dir of [-1, 1]) s.shots.push({ type: "shock", x: b.x + b.w / 2 + dir * b.w / 2, y: e.y, f: e.f, dir, far: 0 });
-      if (at(m.windup)) {
+        if (foe.act === "slam") shock();
+        if (foe.act === "fireball") s.shots.push({ type: "ball", x: front, y: e.y, f: e.f, dir: foe.dir, far: 0 });
         // 落點以玩家為中心散開，中間留有空隙；入口附近不會落下。
         if (foe.act === "meteor") (rage ? [0, -1, 1, -2, 2, -3, 3] : [0, -1, 1, -2, 2]).forEach((k, n) => {
           const x = s.x + W / 2 + k * 115;
           if (x > 120 && x < WIDTH - 20) s.shots.push({ type: "meteor", x, y: e.y, f: e.f, t: -n * 0.12 });
         });
       }
-      if (foe.act === "fireball" && (at(m.windup) || again))
-        s.shots.push({ type: "ball", x: front, y: e.y, f: e.f, dir: foe.dir, far: 0 });
-      if (foe.t >= m.end) Object.assign(foe, { act: null, t: 0, wait: m.wait * (e.slow || 1) * (rage ? RAGE.wait : 1) });
+      if (foe.act === "dive") dive(s, e, foe, m, () => { s.events.push("slam"); shock(); }, at);
+      if (foe.act === "sky") sky(s, e, foe, m, rage);
+      if (foe.act === "evade") {
+        const p = Math.min(1, foe.t / m.end);
+        foe.x = foe.from + (foe.to - foe.from) * p;
+        foe.lift = 4 * BOSS.hop * p * (1 - p);
+      }
+      if (foe.t >= m.end) Object.assign(foe, { act: null, t: 0, lift: 0, wait: foe.act === "evade" ? m.wait : m.wait * (e.slow || 1) * (rage ? RAGE.wait : 1) });
     });
     for (const o of s.shots) {
       if (o.type === "meteor") { o.t += STEP; continue; }
@@ -2464,6 +2523,8 @@ const Core = (() => {
 
   // 盾牌只擋正面，而且只有戰斧能破；破盾的那一下不扣血。from 為攻擊來的方向，與敵人面向相同就是背後。
   function strike(s, level, i, weapon, from) {
+    const e = level.enemies[i], foe = s.foes[i];
+    if (e.boss && (foe.act === "evade" || foe.lift > 0)) return; // 跳開或在空中時打不到
     if (s.shield[i] && from !== foeBox(s, level, i).dir) {
       if (weapon === "axe") s.shield[i] = false;
       s.events.push([weapon === "axe" ? "shield" : "block", i]);
@@ -2472,9 +2533,9 @@ const Core = (() => {
     const before = raging(s, level, i);
     s.hp[i] = Math.max(0, s.hp[i] - WEAPONS[weapon].damage);
     if (!before && raging(s, level, i)) {
-      Object.assign(s.foes[i], { act: null, t: 0, wait: RAGE.roar });
+      Object.assign(foe, { act: null, t: 0, combo: 0, wait: RAGE.roar });
       s.events.push("rage");
-    }
+    } else if (e.boss && s.hp[i] > 0 && ++foe.combo >= BOSS.combo) evade(s, e, foe);
     if (i === level.boss && s.hp[i] <= 0) { // 場上的火球與隕石一起消失，寶物落在玩家旁邊較寬的那一側
       s.shots = [];
       s.prizeX = s.x + W / 2 + (s.x < WIDTH / 2 ? 130 : -130);
@@ -2646,7 +2707,7 @@ const Core = (() => {
     return time <= level.medals[0] ? "gold" : time <= level.medals[1] ? "silver" : "bronze";
   }
 
-  return { STEP, W, H, WEAPONS, DASH_TIME, DASH_WAIT, MOVES, METEOR, SHOCK, LIFE, RAGE, raging, prizeBox, reachable, foeBox, reachBox, shotBox, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
+  return { STEP, W, H, WEAPONS, DASH_TIME, DASH_WAIT, MOVES, METEOR, SHOCK, BOSS, LIFE, RAGE, raging, prizeBox, reachable, foeBox, reachBox, shotBox, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
     enemyBox, boulderBoxes, jetPhase, dropBox, crumbleSolid };
 })();
 if (typeof module !== "undefined") module.exports = Core;
@@ -2834,7 +2895,11 @@ const Sound = (() => {
       ac = new Ctx();
       out = ac.createGain();
       out.gain.value = muted ? 0 : 0.35;
-      out.connect(ac.destination);
+      // 柔和限幅：好幾個音效同時播放時也不會破音，小聲的部分不受影響。
+      const limit = ac.createWaveShaper();
+      limit.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.2) / 1.2);
+      out.connect(limit);
+      limit.connect(ac.destination);
       noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -2913,6 +2978,10 @@ const Sound = (() => {
     fireball: () => { hiss(800, 3200, 0.4, 2); tone(260, 80, 0.36, { type: "sawtooth", volume: 1 }); },
     breath: () => { hiss(700, 2600, 0.8, 1.6); tone(110, 65, 0.7, { type: "sawtooth", volume: 0.6 }); },
     meteor: () => { tone(900, 140, 0.8, { type: "triangle", volume: 0.7 }); hiss(500, 90, 0.4, 1.8, 0.8); tone(110, 40, 0.35, { type: "sine", volume: 1.2, delay: 0.85 }); },
+    dive: () => { swish(300, 2600, 0.45, 4); tone(150, 620, 0.4, { type: "triangle", volume: 0.7 }); },
+    sky: () => { [0, 0.22, 0.44].forEach(delay => swish(260, 1300, 0.24, 4, delay)); tone(140, 420, 0.6, { type: "triangle", volume: 0.6 }); },
+    drop: () => { tone(980, 260, 0.45, { type: "triangle", volume: 0.55 }); hiss(700, 100, 0.25, 1.4, 0.5); },
+    evade: () => { swish(700, 3600, 0.26, 4); tone(300, 720, 0.16, { volume: 0.4 }); },
     lose: () => [392, 330, 262, 196].forEach((n, i) => tone(n, n * 0.97, 0.3, { type: "triangle", volume: 0.8, delay: 0.25 + i * 0.17 })),
     rage: () => { tone(130, 62, 0.95, { type: "sawtooth", volume: 0.9 }); tone(196, 88, 0.95, { type: "square", volume: 0.35 }); hiss(1800, 300, 0.95, 1.1); },
     bossdown: () => { [0, 0.16, 0.32].forEach(delay => { hiss(3200, 160, 0.4, 0.9, delay); tone(170, 40, 0.35, { type: "sine", volume: 0.8, delay }); }); [523, 659, 784, 1047].forEach((n, i) => tone(n, n, 0.25, { type: "triangle", volume: 0.5, delay: 0.55 + i * 0.09 })); },
@@ -5831,7 +5900,7 @@ const Actors = (() => {
       const since = seen.at[i] === undefined ? 9 : t - seen.at[i],
         foe = s.foes[i], act = foe.act, move = Core.MOVES[act],
         charging = Boolean(act) && foe.t < move.windup, rage = Core.raging(s, level, i), hot = rage || e.boss && Boolean(act) && foe.t < (move.stop || move.windup + .3),
-        im = enemyImage(e, floor((act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
+        im = enemyImage(e, floor((foe.lift > 0 ? t * 3 : act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
       if (s.hp[i] <= 0) {
         if (since < .5) {
           const b = seen.box[i], p = since / .5;
@@ -5843,6 +5912,7 @@ const Actors = (() => {
       const b = Core.foeBox(s, level, i), tall = e.hp > 1;
       const posture = pose(e, foe, move);
       if (!e.fly) rect(c, "#1b183277", b.x + 1, e.y - 1, b.w - 2, 3);
+      if (act === "dive") landing(c, e, foe, move, t);
       if (tall) glow(c, "#ff3850", b.x + b.w / 2, b.y + b.h / 2, b.w * .95, b.h * .66, .34 + .08 * sin(t * 4));
       if (rage) { // 狂暴：全身紅光閃動，火星往上竄
         glow(c, "#ff2010", b.x + b.w / 2, b.y + b.h / 2, b.w * 1.25, b.h * .95, .6 + .25 * sin(t * 16));
@@ -5975,9 +6045,24 @@ const Actors = (() => {
   function pose(e, foe, move) {
     if (!move) return { x: 0, y: 0 };
     const p = min(1, foe.t / move.windup), done = foe.t >= move.windup;
+    if (foe.act === "dive" || foe.act === "sky" || foe.act === "evade") return { x: done ? 0 : 2 * (floor(foe.t * 30) % 2), y: 0 };
     if (foe.act === "slam") return { x: 0, y: done ? 0 : -round(p * 5) * 2 };
     if (foe.act === "thrust") return { x: foe.dir * (done ? (foe.t < move.stop ? 12 : 4) : -round(p * 4) * 2), y: 0 };
     return { x: done ? 0 : -foe.dir * round(p * 3) * 2, y: 0 };
+  }
+  // 俯衝預警：地上的紅色區塊是落點，跟著玩家移動；鎖定後快速閃動，箭頭往下指。
+  function landing(c, e, foe, move, t) {
+    if (foe.t < move.up || foe.t > move.land) return;
+    const locked = foe.t >= move.lock, x = round(foe.x) - 6, w = e.w + 12, mid = x + w / 2;
+    c.globalAlpha = locked ? (floor(t * 16) % 2 ? .5 : .28) : .2;
+    rect(c, "#ff2a2a", x, 0, w, e.y);
+    c.globalAlpha = 1;
+    rect(c, "#ff4040", x, e.y - 6, w, 6); rect(c, "#ffe08a", x, e.y - 6, w, 2);
+    for (let n = 0; n < 3; n++) for (let k = 0; k < 5; k++) { // 往下移動的箭頭
+      const y = e.y - 150 + even(mod(n * 40 + t * (locked ? 200 : 90), 120)) + k * 4, half = 4 * (5 - k);
+      rect(c, ink, mid - half - 2, y - 2, half * 2 + 4, 7); rect(c, locked ? "#ffffff" : "#ffd24d", mid - half, y, half * 2, 4);
+    }
+    if (foe.t > move.fall) for (const [dx, k] of [[-.4, 90], [-.1, 140], [.2, 110], [.42, 80]]) rect(c, "#ffffff", even(mid + dx * w), even(e.y - e.h - foe.lift - k), 4, k); // 俯衝的風切線
   }
   // 吐息預警：紅色區塊是會燒到的範圍，由龍嘴往外填滿就噴火；箭頭指向安全的方向。
   function breathWarning(c, front, ground, dir, reach, p, t, mouth, colors) {
@@ -6617,6 +6702,11 @@ const Climb = (() => {
     }
     if (event === "dash") { dashing(true); shake = Math.max(shake, 0.06); }
     if (event === "pickup") { banner = { text: `得到${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }
+    if (event === "slam" && level.arena) { // BOSS 落地揚起塵土
+      const b = Core.foeBox(s, level, level.boss);
+      for (let i = 0; i < 18; i++) puff(b.x + Math.random() * b.w, b.y + b.h - 4, (Math.random() - 0.5) * 320, -20 - Math.random() * 60, 22 + Math.random() * 20, DUST, 0.5 + Math.random() * 0.3);
+      shake = 0.4;
+    }
     if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
     if (event === "lose") { lostAt = performance.now(); banner = { text: "再試一次！", life: 9, top: true }; }
     if (event === "rage") { banner = { text: "BOSS 狂暴了！", life: 1.8, top: true }; flash = 0.15; shake = 0.8; }
@@ -6812,17 +6902,16 @@ const Climb = (() => {
     for (let i = 0; i < 4; i++) bar("#ffd24d", tip + way * (4 + i * 5), 4 + i * 5, 5);
   }
 
-  // BOSS 關玩家的 5 格血，畫在角色頭上，跟著角色移動；剛失去的那一格會閃爍。
-  const HEART = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"];
-  function hearts(now) {
-    const wide = Core.LIFE * 26 - 5, left = Math.round(Math.max(6, Math.min(954 - wide, s.x + Core.W / 2 - wide / 2))), y = Math.round(s.y) - 42;
+  // BOSS 關玩家的血條：長條分成 5 格，畫在角色頭上，跟著角色移動；剛失去的那一格會閃爍，剩越少顏色越紅。
+  function lifeBar(now) {
+    const cell = 18, wide = Core.LIFE * (cell + 2) + 2, left = Math.round(Math.max(6, Math.min(954 - wide, s.x + Core.W / 2 - wide / 2))), y = Math.round(s.y) - 38;
+    const [base, shine] = s.life > 2 ? ["#4fd66a", "#c8ffd0"] : s.life > 1 ? ["#ffb02e", "#ffe9a8"] : ["#ff3d4c", "#ffb8b0"];
+    rect(ctx, "#ffffff", left - 2, y - 2, wide + 4, 18);
+    rect(ctx, ink, left, y, wide, 14);
     for (let i = 0; i < Core.LIFE; i++) {
-      const x = left + i * 26, just = i === s.life && s.safe > 0 && now % 200 < 100;
-      const color = i < s.life ? "#ff3d5c" : just ? "#ffffff" : "#4a4260";
-      const cells = (dx, dy, fill) => HEART.forEach((row, r) => [...row].forEach((v, k) => { if (v === "1") rect(ctx, fill, x + k * 3 + dx, y + r * 3 + dy, 3, 3); }));
-      for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) cells(dx, dy, ink);
-      cells(0, 0, color);
-      if (i < s.life) rect(ctx, "#ffd0d8", x + 3, y + 3, 3, 3);
+      const x = left + 2 + i * (cell + 2), just = i === s.life && s.safe > 0 && now % 200 < 100;
+      rect(ctx, i < s.life ? base : just ? "#ffffff" : "#4a4260", x, y + 2, cell, 10);
+      if (i < s.life) rect(ctx, shine, x, y + 2, cell, 3);
     }
   }
 
@@ -6901,7 +6990,7 @@ const Climb = (() => {
     effects(dt);
     ctx.restore();
     if (level.arena && started && !s.won) bossBar(now);
-    if (level.arena && !s.won) hearts(now);
+    if (level.arena && !s.won) lifeBar(now);
     if (s.lost && now - lostAt > RETRY_DELAY) reset();
     if (s.won) victory(now);
     else if (!started) intro();

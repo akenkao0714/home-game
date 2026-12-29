@@ -885,7 +885,7 @@ const Actors = (() => {
       const since = seen.at[i] === undefined ? 9 : t - seen.at[i],
         foe = s.foes[i], act = foe.act, move = Core.MOVES[act],
         charging = Boolean(act) && foe.t < move.windup, rage = Core.raging(s, level, i), hot = rage || e.boss && Boolean(act) && foe.t < (move.stop || move.windup + .3),
-        im = enemyImage(e, floor((act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
+        im = enemyImage(e, floor((foe.lift > 0 ? t * 3 : act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
       if (s.hp[i] <= 0) {
         if (since < .5) {
           const b = seen.box[i], p = since / .5;
@@ -897,6 +897,7 @@ const Actors = (() => {
       const b = Core.foeBox(s, level, i), tall = e.hp > 1;
       const posture = pose(e, foe, move);
       if (!e.fly) rect(c, "#1b183277", b.x + 1, e.y - 1, b.w - 2, 3);
+      if (act === "dive") landing(c, e, foe, move, t);
       if (tall) glow(c, "#ff3850", b.x + b.w / 2, b.y + b.h / 2, b.w * .95, b.h * .66, .34 + .08 * sin(t * 4));
       if (rage) { // 狂暴：全身紅光閃動，火星往上竄
         glow(c, "#ff2010", b.x + b.w / 2, b.y + b.h / 2, b.w * 1.25, b.h * .95, .6 + .25 * sin(t * 16));
@@ -1029,9 +1030,24 @@ const Actors = (() => {
   function pose(e, foe, move) {
     if (!move) return { x: 0, y: 0 };
     const p = min(1, foe.t / move.windup), done = foe.t >= move.windup;
+    if (foe.act === "dive" || foe.act === "sky" || foe.act === "evade") return { x: done ? 0 : 2 * (floor(foe.t * 30) % 2), y: 0 };
     if (foe.act === "slam") return { x: 0, y: done ? 0 : -round(p * 5) * 2 };
     if (foe.act === "thrust") return { x: foe.dir * (done ? (foe.t < move.stop ? 12 : 4) : -round(p * 4) * 2), y: 0 };
     return { x: done ? 0 : -foe.dir * round(p * 3) * 2, y: 0 };
+  }
+  // 俯衝預警：地上的紅色區塊是落點，跟著玩家移動；鎖定後快速閃動，箭頭往下指。
+  function landing(c, e, foe, move, t) {
+    if (foe.t < move.up || foe.t > move.land) return;
+    const locked = foe.t >= move.lock, x = round(foe.x) - 6, w = e.w + 12, mid = x + w / 2;
+    c.globalAlpha = locked ? (floor(t * 16) % 2 ? .5 : .28) : .2;
+    rect(c, "#ff2a2a", x, 0, w, e.y);
+    c.globalAlpha = 1;
+    rect(c, "#ff4040", x, e.y - 6, w, 6); rect(c, "#ffe08a", x, e.y - 6, w, 2);
+    for (let n = 0; n < 3; n++) for (let k = 0; k < 5; k++) { // 往下移動的箭頭
+      const y = e.y - 150 + even(mod(n * 40 + t * (locked ? 200 : 90), 120)) + k * 4, half = 4 * (5 - k);
+      rect(c, ink, mid - half - 2, y - 2, half * 2 + 4, 7); rect(c, locked ? "#ffffff" : "#ffd24d", mid - half, y, half * 2, 4);
+    }
+    if (foe.t > move.fall) for (const [dx, k] of [[-.4, 90], [-.1, 140], [.2, 110], [.42, 80]]) rect(c, "#ffffff", even(mid + dx * w), even(e.y - e.h - foe.lift - k), 4, k); // 俯衝的風切線
   }
   // 吐息預警：紅色區塊是會燒到的範圍，由龍嘴往外填滿就噴火；箭頭指向安全的方向。
   function breathWarning(c, front, ground, dir, reach, p, t, mouth, colors) {

@@ -70,11 +70,6 @@ function rules(){
   assert(wait({enemies:[[type,near,near+w,0,0]]},2).deaths>0,type+' 會攻擊');
   assert.equal(wait({enemies:[[type,500,500+w,0,0]]},4).foes[0].next,0,type+' 太遠不出招');
  }
- // 巨龍三種招式都會輪到，而且每一種都打得到站著不動的人。
- for(const [n,act] of ['fireball','breath','meteor'].entries()){
-  s=wait({enemies:[['dragon',220,328,0,0]]},3.2,(i,s,L)=>{if(!i){s.foes[0].next=n;s.x=130}return {}});
-  assert(s.deaths>0,act+' 會造成傷害');
- }
  // 第 5、10、15 關後面各接一個 BOSS 關，打倒才學到技能；BOSS 至少三種招式，而且都打得到人。
  const all=LEVELS.map((raw,n)=>Core.build(raw,n));
  assert.deepEqual(all.filter(l=>l.boss>=0).map(l=>[l.no,l.arena,l.enemies[l.boss].type,l.grants,l.dash,l.double]),[[5,true,'magma','dash',false,false],[10,true,'star','double',true,false],[15,true,'dragon',null,true,true]]);
@@ -83,12 +78,6 @@ function rules(){
  // 被石頭擋住時停在原地，但仍有走路動作；放開按鍵就停止。
  [L,s]=make({rocks:[[120,0]]});for(let i=0;i<90;i++)Core.tick(s,L,{dx:1,dy:0});
  assert.deepEqual([s.x,s.vx,s.walk],[92,0,1]);run(s,L,.05);assert.equal(s.walk,0);
- for(const type of ['magma','star']){
-  const moves=all.flatMap(l=>l.enemies).find(e=>e.type===type).moves;assert(moves.length>=3);
-  moves.forEach((act,n)=>{s=wait({enemies:[[type,220,292,0,0]]},3.6,(i,s)=>{if(!i){s.foes[0].next=n;s.x=130}return {}});assert(s.deaths>0,type+' '+act)});
- }
- const acts=new Set();wait({enemies:[['dragon',700,808,0,0]]},14,(i,s)=>{s.safe=0;s.dead=0;acts.add(s.foes[0].act);return {}});
- for(const act of ['fireball','breath','meteor'])assert(acts.has(act),'巨龍招式 '+act);
  // 盾牌擋下長劍和弓箭，戰斧先破盾再造成傷害。
  [L,s]=make({enemies:[['knight',90,130,0,0]]});s.x=150;s.facing=-1;s.foes[0].wait=99;
  for(const w of ['sword','bow']){s.weapon=w;run(s,L,.8,{act:true});assert.deepEqual([s.shield[0],s.hp[0]],[true,2],w)}
@@ -117,15 +106,31 @@ function rules(){
  [L,s]=make({spikes:[[100,40,0]]});run(s,L,.2,{dash:true});assert.equal(s.deaths,1,'衝刺不無敵');
  // BOSS 關沒有旗子：打倒後寶物從天而降，碰到才過關；巨龍沒有寶物，倒下後自動過關。
  for(const l of all.filter(l=>l.arena)){
-  s=Core.create(l);assert.equal(l.flag,null);s.hp[l.boss]=1;s.weapon='sword';const b=Core.foeBox(s,l,l.boss);s.x=b.x-34;
+  s=Core.create(l);assert.equal(l.flag,null);s.hp[l.boss]=1;s.weapon='sword';s.foes[0].wait=9;const b=Core.foeBox(s,l,l.boss);s.x=b.x-34;
   for(let i=0;i<30&&s.hp[l.boss];i++)Core.tick(s,l,{dx:0,dy:0,act:i===0});
   assert.equal(s.hp[l.boss],0);assert.equal(s.won,false);assert.equal(s.deaths,0);
   for(let i=0;i<400;i++)Core.tick(s,l,{dx:0,dy:0});
   assert.equal(s.won,!l.grants,'沒碰到寶物不算過關');
   if(l.grants){const p=Core.prizeBox(s,l);assert(p.x>0&&p.x+p.w<960&&p.y+p.h<=480);for(let i=0;i<200;i++)Core.tick(s,l,{dx:Math.sign(p.x+22-s.x-14),dy:0});assert.equal(s.won,true,'碰到寶物過關')}
-  {const e=l.enemies[l.boss],room=Core.MOVES.breath.reach+Core.W+40;assert(e.x1>=room&&960-e.x2>=room,'BOSS 兩側要有退路')}
+  // 每一招都打得到站著不動的人；飛天俯衝和空中轟炸至少有一種。
+  const boss=l.enemies[l.boss];assert(boss.moves.length>=4&&boss.moves.includes('dive'));
+  boss.moves.forEach((act,n)=>{const s=Core.create(l);s.foes[0].next=n;s.foes[0].wait=0;s.x=s.foes[0].x-60;const used=[];
+   for(let i=0;i<5/H&&s.life===5&&used.length<2;i++){Core.tick(s,l,{dx:0,dy:0});if(s.foes[0].act&&!used.includes(s.foes[0].act))used.push(s.foes[0].act)}
+   assert.equal(used[0],act);assert.equal(s.life,4,l.name+' '+act+' 打得到人')});
+  // 俯衝：落點鎖定後離開就不會被壓到；在空中打不到 BOSS。
+  s=Core.create(l);Object.assign(s.foes[0],{act:'dive',t:0});s.x=300;let top=0;
+  while(s.foes[0].t<Core.MOVES.dive.land-H){const f=s.foes[0];Core.tick(s,l,{dx:f.t>1.45?-1:0,dy:0,act:true});top=Math.max(top,f.lift);if(f.lift>0)assert.equal(s.hp[0],boss.hp)}
+  assert(top>450&&s.life===5,'飛出畫面、來得及躲');
+  // 不會站著挨打：貼著一直揮劍，最多連中 3 下就跳開；而且玩家在角落時不吐息。
+  s=Core.create(l);let row=0,most=0,hops=0;
+  for(let i=0;i<30/H&&s.hp[0]>0;i++){const f=s.foes[0],b=Core.foeBox(s,l,0),act=f.act;s.safe=1;s.life=5;s.weapon='sword';
+   Core.tick(s,l,{dx:Math.sign(b.x+b.w/2-s.x-14),dy:0,act:true});
+   for(const e of s.events){if(e[0]==='enemy')most=Math.max(most,++row);if(e==='evade')hops++}if(s.events.includes('rage')||s.events.includes('evade'))row=0;s.events=[];
+   if(!act&&f.act==='breath')assert((s.x+14>f.x+boss.w/2?960-f.x-boss.w:f.x)>=230,'角落不吐息');
+   assert(f.x>=100&&f.x+boss.w<=860)}
+  assert(most<=3&&hops>=2,`BOSS 會跳開 ${most} ${hops}`);
   // 玩家有 5 格血：被打到扣一格、彈開、短暫無敵，不退回起點，BOSS 的血也不恢復；扣完才輸。
-  s=Core.create(l);s.hp[l.boss]=9;assert.equal(s.life,5);
+  s=Core.create(l);s.hp[l.boss]=9;s.foes[0].wait=99;assert.equal(s.life,5);
   for(let n=4;n>=0;n--){
    const b=Core.foeBox(s,l,l.boss);s.safe=0;s.knock=0;s.x=b.x-10;s.y=440;const x=s.x;Core.tick(s,l,{dx:0,dy:0});
    assert.equal(s.life,n);assert.equal(s.lost,n===0);if(n){assert(s.safe>1);for(let i=0;i<30;i++)Core.tick(s,l,{dx:1,dy:0});assert(s.x<x&&s.x>100,'往後彈開');assert.equal(s.life,n,'短暫無敵')}
