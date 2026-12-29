@@ -101,6 +101,8 @@ const Sound = (() => {
     erupt: () => { hiss(1800, 120, 0.6, 1.8); tone(110, 42, 0.55, { type: "sine", volume: 1.3 }); tone(220, 70, 0.4, { type: "sawtooth", volume: 0.5 }); },
     wave: () => { swish(500, 3400, 0.6, 3.6); tone(680, 240, 0.5, { type: "triangle", volume: 0.7 }); },
     burn: () => { hiss(900, 500, 1, 1.5); tone(75, 58, 0.95, { type: "sawtooth", volume: 0.5 }); },
+    cast: () => sounds.wave(),
+    dodge: () => [784, 1175].forEach((n, i) => tone(n, n, 0.2, { type: "triangle", volume: 0.9, delay: i * 0.08 })),
     dance: () => [523, 659, 784, 659, 880, 784, 659, 784, 1047].forEach((n, i) => { tone(n, n, 0.16, { volume: 0.38, delay: i * 0.21 }); tone(n / (i % 2 ? 3 : 4), n / (i % 2 ? 3 : 4), 0.14, { type: "triangle", volume: 0.8, delay: i * 0.21 }); }),
     lose: () => [392, 330, 262, 196].forEach((n, i) => tone(n, n * 0.97, 0.3, { type: "triangle", volume: 0.8, delay: 0.25 + i * 0.17 })),
     rage: () => { tone(130, 62, 0.95, { type: "sawtooth", volume: 0.9 }); tone(196, 88, 0.95, { type: "square", volume: 0.35 }); hiss(1800, 300, 0.95, 1.1); },

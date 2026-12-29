@@ -6,7 +6,7 @@ const Bot = (() => {
 
   // BOSS 關沒有旗子：大絕招時去安全區，沒有安全區就留在原地跳；平時靠近 BOSS，打倒後去接寶物。
   const calm = s => s.hp[0] > 0 && s.foes[0].act === "ult";
-  const finish = (s, L) => L.flag ? L.flag.x - 10 : calm(s) ? (z => z ? z.x + z.w / 2 - 14 : s.x)(C.blaze(s, L)) : s.over > 0 ? (L.grants ? s.prizeX - 14 : s.x) : C.foeBox(s, L, L.boss).x - 60;
+  const finish = (s, L) => L.boss >= 0 && L.enemies[L.boss].type === "orb" ? s.x : L.flag ? L.flag.x - 10 : calm(s) ? (z => z ? z.x + z.w / 2 - 14 : s.x)(C.blaze(s, L)) : s.over > 0 ? (L.grants ? s.prizeX - 14 : s.x) : C.foeBox(s, L, L.boss).x - 60;
 
   function remaining(s, L) {
     let sum = 0;
@@ -24,7 +24,7 @@ const Bot = (() => {
     for (let i = s.floor + 1; i < L.floors.length; i++)
       sum += Math.abs(goal(i) - L.floors[i].cp) + (i < links.length ? 215 : 0);
     if (s.won) sum = -500 + s.t * 0;
-    s.hp.forEach((h, i) => { if (L.enemies[i].h > 60 && L.enemies[i].f >= s.floor) sum += (h + s.shield[i]) * 260; });
+    s.hp.forEach((h, i) => { if ((L.enemies[i].h > 60 || L.enemies[i].tame) && L.enemies[i].f >= s.floor) sum += (h + s.shield[i]) * (L.enemies[i].tame ? 900 : 260); });
     s.broken.forEach(b => { if (!b) sum += 400; });
     s.taken.forEach(b => { if (!b) sum += 400; });
     return sum;
@@ -70,6 +70,9 @@ const Bot = (() => {
     for (const dash of [999, 26, 44, 62, 80, 100]) for (const second of [999, 32, 44, 58, 74])
       if (dash < 999 || second < 999) PLANS.push({ a, b, sw, jumpAt, hold: 28, dash, second });
 
+  // 不跳，直接在地面衝刺。
+  for (const at of [0, 6, 12, 24, 36]) PLANS.push({ a: GO, b: GO, sw: 0, jumpAt: 999, hold: 0, dash: at - 999, second: 999 });
+
   function evaluate(s0, L, plan, horizon, from = 0, held = false) {
     const s = C.clone(s0), deaths = s.deaths;
     let now = remaining(s, L), sum = 0, stand = -1, standAt = now;
@@ -97,8 +100,10 @@ const Bot = (() => {
     let from = current ? current.k : 0;
     for (const plan of PLANS) {
       if (plan.dash < 999 && !L.dash || plan.second < 999 && !L.double) continue;
+      if (s.ladder >= 0 && plan.a === STAY && plan.dash < 999) continue; // 不要為了等一下的衝刺而停在梯子上
+      if (L.noJump && plan.jumpAt < 999) continue; // 測試用：確認不用跳也能過關
       if (plan.jumpAt === 0 && !s.onGround) continue;
-      const v = evaluate(s, L, plan, horizon);
+      const v = evaluate(s, L, plan, horizon) + (plan.a === STAY ? 15 : 0); // 差不多時不要一直等
       if (v < score) { score = v; best = plan; from = 0; }
     }
     return { plan: best, k: from, score };

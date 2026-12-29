@@ -1,7 +1,7 @@
 // 關卡資料。座標為像素，畫布 960 x 540；mirror 會把整關左右翻轉。
 // floors 依路線順序排列：cp 是失敗後退回的位置，dir 是前進方向。
 //   ladders  [x, 樓層, 樓層]             rocks   [x, 樓層]
-//   spikes   [x, 寬, 樓層]               hangs   [x, 寬, 樓層]（吊刺，要短跳）
+//   spikes   [x, 寬, 樓層]               hangs   [x, 寬, 樓層, 離地高度]（吊刺，要短跳；離地 60 時完全不能跳，只能走或衝刺）
 //   movers   [左, 右, 寬, 樓層, 週期]    crumbles [x, 寬, 樓層]（踩了會塌）
 //   boulders [起點, 終點, 樓層, 速度, 間隔, 延遲]
 //   jets     [x, 樓層, 噴發秒數, 停歇秒數, 延遲]
@@ -11,7 +11,10 @@
 //   cracks   [x, 樓層]（裂牆，要戰斧）
 // 給小朋友玩：敵人巡邏範圍內不放機關，玩家走過來的那一側至少留 90 像素空地（測試會檢查）。
 // 能跨越的缺口寬度：一般跳躍約 180、衝刺約 300、二段跳約 280、衝刺加二段跳約 400。
+// 地面直接衝刺（不跳）約 150，練習用的坑洞做 80 到 110。
 // 第 5、10、15 關之後各接一個 BOSS 關（arena）。no 是關卡編號，BOSS 關沿用前一關的編號與裝備，打倒 BOSS 才會學到新技能。
+// 練習關（practice）放在拿到武器或技能之後，一次只練一件事；沿用下一關的編號與裝備，不扣血。
+// code 是關卡代號，紀錄與測試都用它：5 是第 5 關，B5 是第 5 關後的 BOSS 關，P6、P6b 是第 6 關前的練習關。
 // medals 為 [金, 銀] 秒數上限，其餘過關為銅牌。
 const LEVELS = (() => {
   "use strict";
@@ -57,6 +60,11 @@ const LEVELS = (() => {
   // BOSS 關：一整層平地，只有玩家和 BOSS，沒有旗子。BOSS 兩側都要留比吐息更寬的空間，玩家才不會被逼到角落躲不掉。
   const arena = (enemy, x1, x2) => ({ arena: true, floors: [{ y: 480, x: [0, 960], cp: 40, dir: 1 }], enemies: [[enemy, x1, x2, 0, 40]] });
 
+  // 練習對手的場地：同樣是一整層平地，但不會受傷。
+  const coach = (enemy, x1, x2) => ({ ...arena(enemy, x1, x2), practice: true });
+  // 只能衝刺的坑：上方有低矮的吊刺，跳起來會碰到，走過去或衝刺沒事。參數同 [缺口 x, 寬, 樓層]。
+  const low = (...gaps) => gaps.map(([x, w, f]) => [x - 40, w + 80, f, 60]);
+
   const list = [
     { name: "暮色山徑", theme: "dusk", medals: [16, 21], ...loop(),
       tip: "跳過石頭，走到旗子",
@@ -76,6 +84,8 @@ const LEVELS = (() => {
       boulders: [[800, 560, 2, 150, 2.5]],
       enemies: [["slime", 480, 720, 0, 45], ["slime", 220, 440, 2, 45]] },
 
+    { name: "攻擊練習", theme: "bamboo", medals: [30, 45], ...coach("dummy", 260, 860), tip: "追上木頭人，按 X 攻擊" },
+
     { name: "冰雪峽谷", theme: "ice", medals: [20, 30],
       ...down([], [[330, 270]], [[260, 90]]),
       tip: "小心冰柱掉下來",
@@ -93,17 +103,34 @@ const LEVELS = (() => {
 
     { name: "熔岩怪", theme: "lava", medals: [55, 75], ...arena("magma", 400, 720), tip: "打倒熔岩怪，拿到靴子" },
 
+    { name: "衝刺練習", theme: "desert", medals: [16, 24], practice: true,
+      ...up([[400, 80]], [[560, 90], [260, 100]], [[320, 100], [620, 110]]),
+      tip: "不要跳，按 C 衝過去",
+      hangs: low([400, 80, 0], [560, 90, 1], [260, 100, 1], [320, 100, 2], [620, 110, 2]) },
+
+    { name: "衝刺闖關", theme: "lava", medals: [20, 30], practice: true, mirror: true,
+      ...up([[280, 100], [620, 100]], [[420, 110]], [[250, 100], [610, 110]]),
+      tip: "等火停了，再按 C 衝刺",
+      hangs: low([280, 100, 0], [620, 100, 0], [420, 110, 1], [250, 100, 2], [610, 110, 2]),
+      jets: [[500, 0, 0.8, 1.6], [680, 1, 0.8, 1.6, 0.5], [240, 1, 0.8, 1.6], [480, 2, 0.8, 1.6]] },
+
     { name: "螢光菇林", theme: "mushroom", medals: [18, 25], mirror: true,
-      ...loop([[120, 240]], [[260, 240]]),
-      tip: "跳起來，再按 C 衝刺",
+      ...loop([[190, 100]], [[330, 110]]),
+      tip: "按 C 衝過坑洞",
+      hangs: low([190, 100, 0], [330, 110, 1]),
       enemies: [["slime", 470, 610, 0, 45], ["slime", 230, 420, 2, 50], ["slime", 560, 740, 2, 50]] },
 
     { name: "月夜古堡", theme: "castle", medals: [20, 30], mirror: true,
-      ...up([[470, 80]], [[390, 260]], []),
+      ...up([[470, 80]], [[450, 110]], []),
       tip: "撿弓箭，按 R 換武器",
+      hangs: low([450, 110, 1]),
       pickups: [["bow", 140, 0]],
       enemies: [["bat", 290, 450, 0, 50], ["bat", 650, 820, 0, 60], ["slime", 120, 270, 1, 50],
         ["golem", 460, 800, 2, 40]] },
+
+    { name: "跳加衝刺", theme: "sea", medals: [16, 24], practice: true,
+      ...up([[420, 200]], [[400, 220]], [[380, 240]]),
+      tip: "跳起來，再按 C 衝刺" },
 
     { name: "深海神殿", theme: "sea", medals: [21, 31], mirror: true,
       ...down([], [[580, 240], [230, 200]], [[380, 90]]),
@@ -127,6 +154,13 @@ const LEVELS = (() => {
       enemies: [["golem", 520, 790, 0, 40], ["spiny", 480, 600, 2, 50], ["golem", 690, 850, 2, 35]] },
 
     { name: "星星怪", theme: "space", medals: [60, 85], ...arena("star", 370, 700), tip: "打倒星星怪，拿到翅膀" },
+
+    { name: "二段跳練習", theme: "cloud", medals: [40, 60], ...coach("orb", 500, 900), tip: "空中再按 Z，跳過光波" },
+
+    { name: "翻牆練習", theme: "ice", medals: [18, 27], practice: true, mirror: true,
+      ...up([], [], []),
+      tip: "空中再按 Z，跳過高牆",
+      blocks: [[300, 0], [600, 0], [600, 1], [300, 1], [260, 2], [470, 2], [680, 2]] },
 
     { name: "雲海浮島", theme: "cloud", medals: [24, 36],
       ...up([[640, 90]], [[220, 240]], [[200, 90]]),
@@ -165,6 +199,14 @@ const LEVELS = (() => {
     { name: "巨龍", theme: "dragon", medals: [70, 100], ...arena("dragon", 340, 700), tip: "打倒巨龍！" }
   ];
   let no = 0;
-  return list.map(l => ({ ...l, no: l.arena ? no : ++no }));
+  const used = new Set();
+  return list.map(l => {
+    if (!l.arena && !l.practice) no++;
+    const n = l.practice ? no + 1 : no;
+    let code = (l.practice ? "P" : l.arena ? "B" : "") + n;
+    if (used.has(code)) code += "b";
+    used.add(code);
+    return { ...l, no: n, code };
+  });
 })();
 if (typeof module !== "undefined") module.exports = LEVELS;

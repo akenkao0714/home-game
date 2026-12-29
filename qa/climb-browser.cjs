@@ -2,7 +2,7 @@
 //   node qa/climb-browser.cjs ui            介面、按鍵、音樂開關與紀錄轉移
 //   node qa/climb-browser.cjs live          錄下遊戲進行中真正送到喇叭的聲音
 //   node qa/climb-browser.cjs sound         算出攻擊音效的音量，確認比音樂清楚
-//   node qa/climb-browser.cjs 3 12 B5       機器人用鍵盤玩指定關卡，各開一個瀏覽器同時進行；B5 是第 5 關後面的 BOSS 關
+//   node qa/climb-browser.cjs 3 12 B5       機器人用鍵盤玩指定關卡，各開一個瀏覽器同時進行；B5 是第 5 關後面的 BOSS 關，P6 是第 6 關前面的練習關
 //   node qa/climb-browser.cjs 1-silver      同上，但指定拿到的獎牌，用來看過關畫面
 // 頁面把結果傳回只接受本機連線的暫時伺服器。暫存檔固定放在系統暫存區的 pixel-rush-qa，每次覆寫。
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
@@ -16,19 +16,20 @@ const $$ = q => document.querySelector(q), wait = ms => new Promise(r => setTime
 const key = (code, on) => window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true }));
 const tap = async code => { key(code, true); await wait(60); key(code, false); await wait(60); };
 const check = (name, ok) => { if (!ok) errors.push('檢查失敗：' + name); };
-const find = code => LEVELS.findIndex(l => (l.arena ? 'B' : '') + l.no === String(code));
+const find = code => LEVELS.findIndex(l => l.code === String(code));
 const pick = code => document.querySelectorAll('#trailLevels button')[find(code)].click();
 const enter = async () => { $$('[data-do=select][data-i="3"]').click(); $$('#modal [data-do=start]').click(); await wait(200); };
 `;
 const ui = `
 await enter();
 check('開始畫面沒有按鍵說明', !$$('#modal .row'));
-const buttons = [...document.querySelectorAll('#trailLevels button')], saved = () => JSON.parse(localStorage.getItem('climb-game-v4') || '{}');
-check('15 關與 3 個 BOSS 關', buttons.map(b => b.textContent).join() === '1,2,3,4,5,BOSS,6,7,8,9,10,BOSS,11,12,13,14,15,BOSS');
+const buttons = [...document.querySelectorAll('#trailLevels button')], saved = () => JSON.parse(localStorage.getItem('climb-game-v5') || '{}');
+check('15 關、3 個 BOSS 關與 6 個練習關', buttons.map(b => b.classList.contains('practice') ? '練' : b.textContent).join() === '1,2,3,練,4,5,BOSS,練,練,6,7,練,8,9,10,BOSS,練,練,11,12,13,14,15,BOSS');
 check('選關鈕的字沒有超出按鈕', buttons.every(b => { const r = document.createRange(); r.selectNodeContents(b.firstChild); return r.getBoundingClientRect().width <= b.clientWidth; }));
+check('練習兩字的注音沒有超出按鈕', buttons.filter(b => b.classList.contains('practice')).every(b => b.firstChild.getBoundingClientRect().height <= b.clientHeight));
 check('可任選關卡', buttons.every(b => !b.disabled));
-check('舊紀錄只留前兩關', Climb.summary().startsWith('2 / 18'));
-for (const [n, i] of [[1, 0], [6, 1], [11, 2], [15, 2], ['B5', 3]]) {
+check('舊紀錄只留前兩關', Climb.summary().startsWith('2 / 24'));
+for (const [n, i] of [[1, 0], [6, 1], [11, 2], [15, 2], ['P4', 0], ['P11', 2], ['B5', 3]]) {
   pick(n);
   for (let k = 0; k < 200 && !Climb.music().sounding; k++) await wait(100);
   check('第 ' + n + ' 關音樂', Climb.music().playing === i && Climb.music().sounding);
@@ -83,7 +84,7 @@ const audio = ${JSON.stringify(fs.readFileSync(path.join(root, 'rush/climb/audio
 // 最大聲的 0.1 秒平均音量。
 const loud = (data, scale, rate) => { let top = 0; const n = rate / 10; for (let i = 0; i + n <= data.length; i += 441) { let sum = 0; for (let k = 0; k < n; k++) sum += data[i + k] ** 2; top = Math.max(top, Math.sqrt(sum / n) * scale); } return +top.toFixed(3); };
 const volume = {}, rate = 44100;
-for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill', 'hurt', 'warn', 'slam', 'thrust', 'fireball', 'breath', 'meteor', 'rage', 'bossdown', 'lose', 'dive', 'sky', 'drop', 'evade', 'ult', 'erupt', 'wave', 'burn', 'dance']) {
+for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill', 'hurt', 'warn', 'slam', 'thrust', 'fireball', 'breath', 'meteor', 'rage', 'bossdown', 'lose', 'dive', 'sky', 'drop', 'evade', 'cast', 'dodge', 'ult', 'erupt', 'wave', 'burn', 'dance']) {
   let context;
   const fake = { AudioContext: function () { context = new OfflineAudioContext(1, rate * 1.5, rate); context.resume = () => {}; return context; } };
   const kit = new Function('window', audio + ';return Sound')(fake);
@@ -122,7 +123,7 @@ check('其他遊戲關掉的音效不影響小不點', !Sound.muted); check('跳
 return { heard, muted: Sound.muted, context: Sound.state };
 `;
 const play = n => `
-await enter(); pick('${n}');
+await enter(); pick('${n}'); await tap('ArrowUp'); // 按一下開始計時
 const down = new Set(), set = (code, on) => { if (on !== down.has(code)) { on ? down.add(code) : down.delete(code); key(code, on); } };
 const hints = [], views = [], moments = new Set();
 const snap = (name, now) => { if (now && !moments.has(name)) { moments.add(name); views.push($$('#trailGame').toDataURL()); } }; // BOSS 狂暴與寶物落下的畫面
@@ -141,12 +142,13 @@ while (!Climb.state().won && !Climb.state().lost && performance.now() - begin < 
   set('KeyX', Boolean(a.act) && !down.has('KeyX')); set('KeyR', Boolean(a.swap) && !down.has('KeyR'));
   held = a.hold;
   await new Promise(requestAnimationFrame);
+  if (L.practice) { snap('early', s.t > 1.5); snap('later', s.t > 5); snap('wall', s.shots.some(o => o.tall && Math.abs(o.x - s.x) < 160)); }
   if (L.arena) { { const f = s.foes[L.boss]; snap('dive', f.act === 'dive' && f.t > 1.5); snap('ult', f.act === 'ult' && f.t > 4.9); snap('burst', f.act === 'ult' && (Core.blaze(s, L) || {}).on); snap('tall', s.shots.some(o => o.tall && Math.abs(o.x - s.x) < 160)); snap('sky', f.act === 'sky' && f.t > 2.2); }
-    snap('rage', Core.raging(s, L, L.boss) && s.foes[L.boss].act); snap('prize', s.over > 1.2); snap('hurt', s.life < 5 && s.safe > 0.6); }
+    snap('rage', Core.raging(s, L, L.boss) && s.foes[L.boss].act); snap('prize', s.over > 1.2); snap('hurt', !L.practice && s.life < 5 && s.safe > 0.6); }
   if (s.hint && !hints.includes(s.hint)) { hints.push(s.hint); await new Promise(requestAnimationFrame); views.push($$('#trailGame').toDataURL()); }
 }
 const s = Climb.state();
-check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌' }['${n}'] || '')); await wait(700);
+check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌', P4: '按 X 攻擊', P6: '按 C 衝過去', P6b: '按 C 衝過去', P8: '跳起來，再按 C', P11: '空中再按 Z', P11b: '空中再按 Z' }['${n}'] || '')); await wait(700);
 check('每個字都有注音：' + [...Zhuyin.missing].join(''), !Zhuyin.missing.size);
 return { life: s.life, time: +s.t.toFixed(2), deaths: s.deaths, owned: s.owned, views, shot: $$('#trailGame').toDataURL() };
 `;

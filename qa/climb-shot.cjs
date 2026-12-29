@@ -8,7 +8,7 @@ const chrome=['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Progra
 const files=['core','levels','art','scenes1','scenes2','scenes3','scenes4','hero','actors'];
 fs.mkdirSync(out,{recursive:true});
 for(const shot of shots){
- const [number,time,tool]=shot.split(':'),at=Number(time),n=LEVELS.findIndex(l=>(l.arena?'B':'')+l.no===number),L=Core.build(LEVELS[n],n),s=Core.create(L);
+ const [number,time,tool]=shot.split(':'),at=Number(time),n=LEVELS.findIndex(l=>l.code===number),L=Core.build(LEVELS[n],n),s=Core.create(L);
  let plan,k=0,held=false;
  for(let i=0;!s.won&&s.t<at;i++){
   if(i%12===0){const c=Bot.choose(s,L,{plan,k,held});plan=c.plan;k=c.k}

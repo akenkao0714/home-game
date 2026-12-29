@@ -276,6 +276,23 @@ const Actors = (() => {
     put(c, im, o.x, o.y);
   }
 
+  // 吊刺：離地近的上面還有一段石柱，頂樓的用鐵鍊吊著。
+  function hanging(c, skin, o) {
+    const { rock } = skin, h = o.h - 16;
+    if (h > 0) {
+      if (o.y > 0 && o.y < 100) for (const x of [o.x + 16, o.x + o.w - 22]) for (let y = 0; y < o.y; y += 10) { rect(c, ink, x, y, 8, 10); rect(c, STEEL[1], x + 2, y + 2, 4, 5); }
+      rect(c, ink, o.x, o.y, o.w, h + 2);
+      rect(c, rock[2], o.x + 2, o.y + 2, o.w - 4, h - 2);
+      for (let y = 0, n = 0; y < h - 4; y += 16, n++) {
+        rect(c, rock[1], o.x + 2, o.y + 2 + y, o.w - 4, 2); rect(c, rock[3], o.x + 2, o.y + 16 + y, o.w - 4, 2);
+        for (let x = n % 2 ? 18 : 34; x < o.w - 6; x += 32) rect(c, rock[3], o.x + x, o.y + 2 + y, 2, min(16, h - 2 - y));
+      }
+      rect(c, "#ffce3a", o.x + 2, o.y + h - 6, o.w - 4, 6); // 黃黑警示條
+      for (let x = 2; x < o.w - 10; x += 16) rect(c, ink, o.x + x, o.y + h - 6, 8, 6);
+    }
+    spikes(c, { x: o.x, y: o.y + h, w: o.w }, true);
+  }
+
   // ---------- 火焰類圖案：以熱度場決定顏色 ----------
   const FIRE = ["#a81f2e", "#ee4426", "#ff8c2b", "#ffd24d", "#fffbe2"];
   const STYLE = {
@@ -866,8 +883,32 @@ const Actors = (() => {
     g.line(ink, 12, 6, 25, 8, 2); // 生氣的眉毛
   }
 
-  const PAINT = { slime, spiny, bat, golem, knight, magma, star, dragon };
-  const FPS = { slime: 5, spiny: 9, bat: 8, golem: 3, knight: 4, magma: 3, star: 3, dragon: 3 };
+  // 練習用的木頭人：圓木身體、胸前畫著靶，張大嘴巴跑來跑去。
+  function dummy(g, f) {
+    const wood = ["#ffe2a8", "#dca35c", "#a86e3c", "#6a4028"];
+    for (const [x, l] of [[5, f ? 3 : 0], [13, f ? 0 : 3]]) { g.block(wood, x, 22, 4, 6 - l); g.rect("#4a2a20", x - (l ? 1 : 0), 27 - l, 6, 3); }
+    g.edge();
+    for (const [x, y] of [[0, f ? 11 : 15], [18, f ? 15 : 11]]) g.block(wood, x, y, 4, 4);
+    g.edge();
+    g.block(wood, 3, 3, 16, 21);
+    g.oval(["#fff0c8", "#f2cf94", "#f2cf94", "#dca35c"], 11, 3.5, 8, 3); g.rect(wood[2], 8, 3, 6, 1);
+    g.oval(["#ffffff", "#ffffff", "#ffffff", "#e4d8d8"], 11, 18, 5, 5); g.oval(["#ff6a5a", "#ff3d4c", "#ff3d4c", "#c22a3c"], 11, 18, 3.4, 3.4); g.rect("#ffffff", 10, 17, 2, 2);
+    for (const x of [6, 12]) { g.rect("#ffffff", x, 7, 4, 4); g.rect(ink, x + 2, 8, 2, 2); }
+    g.rect(ink, 9, 11 + f, 4, 2);
+  }
+  // 光球老師：帶著笑臉的紫色光球，戴學士帽。
+  function orb(g, f) {
+    g.oval(R.violet, 12, 14, 9.5, 9);
+    g.edge();
+    g.poly("#3a3168", [[12, 1], [23, 5], [12, 9], [1, 5]]); g.rect("#5a4ea0", 5, 5, 14, 1); g.rect("#3a3168", 7, 7, 10, 2);
+    g.rect(gold, 20, 5, 1, 6 + f); g.rect(gold, 19, 10 + f, 3, 2);
+    for (const x of [7, 14]) { g.rect("#ffffff", x, 11, 4, 5); g.rect(ink, x + 2, 12, 2, 3); }
+    g.rect(ink, 10, 18, 5, 1); g.rect(ink, 9, 17, 1, 1); g.rect(ink, 15, 17, 1, 1);
+    g.rect("#ff9ad0", 4, 16, 2, 1); g.rect("#ff9ad0", 18, 16, 2, 1);
+  }
+
+  const PAINT = { slime, spiny, bat, golem, knight, magma, star, dragon, dummy, orb };
+  const FPS = { slime: 5, spiny: 9, bat: 8, golem: 3, knight: 4, magma: 3, star: 3, dragon: 3, dummy: 9, orb: 3 };
   const enemyImage = (e, f, theme, s, mode) =>
     bake(`${e.type}${theme}${f}${mode}`, e.w / 2, e.h / 2, e.boss ? 8 : 2, g => PAINT[e.type](g, f, theme, s, mode));
 
@@ -884,7 +925,7 @@ const Actors = (() => {
       seen.hp[i] = s.hp[i];
       const since = seen.at[i] === undefined ? 9 : t - seen.at[i],
         foe = s.foes[i], act = foe.act, move = Core.MOVES[act],
-        charging = Boolean(act) && foe.t < move.windup, rage = Core.raging(s, level, i), hot = rage || e.boss && Boolean(act) && foe.t < (move.stop || move.windup + .3),
+        charging = Boolean(act) && foe.t < move.windup, rage = Core.raging(s, level, i), hot = rage || e.boss && !e.tame && Boolean(act) && foe.t < (move.stop || move.windup + .3),
         im = enemyImage(e, floor((foe.lift > 0 ? t * 3 : act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
       if (s.hp[i] <= 0) {
         if (since < .5) {
@@ -899,7 +940,17 @@ const Actors = (() => {
       const posture = pose(e, foe, move);
       if (!e.fly) rect(c, "#1b183277", b.x + 1, e.y - 1, b.w - 2, 3);
       if (act === "dive") landing(c, e, foe, move, t);
-      if (tall) glow(c, "#ff3850", b.x + b.w / 2, b.y + b.h / 2, b.w * .95, b.h * .66, .34 + .08 * sin(t * 4));
+      if (e.type === "orb") { // 漂浮的光暈，快放光波時變亮
+        glow(c, "#b070ff", b.x + 24, b.y + 26, 80 + (charging ? 50 * foe.t / move.windup : 0), 80, .6 + .2 * sin(t * (charging ? 24 : 4)));
+        for (let k = 0; k < 6; k++) { const a = t * 1.6 + k * TAU / 6; rect(c, k % 2 ? "#ffe27a" : "#e8d0ff", even(b.x + 22 + cos(a) * 40), even(b.y + 26 + sin(a) * 30), 4, 4); }
+      }
+      if (e.type === "dummy" && Math.abs(b.x + b.w / 2 - s.x - 14) < 330) for (let k = 0; k < 3; k++) { // 緊張到冒汗
+        const p = mod(t * 1.6 + k / 3, 1);
+        c.globalAlpha = 1 - p;
+        rect(c, "#8fe0ff", even(b.x + b.w / 2 - b.dir * (16 + p * 18) + k * 4), even(b.y + 2 - 22 * p + 40 * p * p), 4, 6);
+        c.globalAlpha = 1;
+      }
+      if (tall && !e.tame) glow(c, "#ff3850", b.x + b.w / 2, b.y + b.h / 2, b.w * .95, b.h * .66, .34 + .08 * sin(t * 4));
       if (rage) { // 狂暴：全身紅光閃動，火星往上竄
         glow(c, "#ff2010", b.x + b.w / 2, b.y + b.h / 2, b.w * 1.25, b.h * .95, .6 + .25 * sin(t * 16));
         for (let k = 0; k < 14; k++) { const p = mod(t * 1.5 + k / 14, 1); c.globalAlpha = 1 - p; rect(c, k % 2 ? "#ffd24d" : "#ff5a2a", even(b.x + mod(k * 37, b.w)), even(b.y + b.h - p * 150), 4, 6); }
@@ -1413,7 +1464,7 @@ const Actors = (() => {
     level.movers.forEach(m => mover(ctx, skin, theme, m, t));
     level.crumbles.forEach((o, i) => crumble(ctx, skin, theme, o, s.crumbled[i], t));
     level.spikes.forEach(o => spikes(ctx, o, false));
-    level.hangs.forEach(o => spikes(ctx, o, true));
+    level.hangs.forEach(o => hanging(ctx, skin, o));
     level.jets.forEach(o => jet(ctx, theme, o, t));
     level.drops.forEach(o => drop(ctx, theme, level, o, t));
     level.boulders.forEach(o => rolling(ctx, skin, theme, level, o, t));

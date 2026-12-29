@@ -7,9 +7,14 @@ const Climb = (() => {
   const { rect, ink, gold, light } = Px;
   const levels = LEVELS.map((raw, i) => Core.build(raw, i));
   const sceneries = [];
-  const SAVE = "climb-game-v4";
-  // 舊紀錄只沿用沒變的關卡：v3 是 BOSS 還在第 5、10、15 關裡的時候，v2 只有前 2 關地形相同。
-  const OLD = [["climb-game-v3", no => no % 5 !== 0], ["climb-game-v2", no => no <= 2]];
+  const SAVE = "climb-game-v5"; // 依關卡代號存，之後插入新關卡也不會錯位
+  // 舊紀錄只沿用沒變的關卡（第 6、7 關已改版）：v4 還沒有練習關，v3 是 BOSS 還在第 5、10、15 關裡的時候，v2 只有前 2 關地形相同。
+  const same = l => !l.practice && (l.arena || l.no !== 6 && l.no !== 7);
+  const OLD = [
+    ["climb-game-v4", l => same(l) && levels.filter(v => !v.practice).indexOf(l)],
+    ["climb-game-v3", l => same(l) && !l.arena && l.no % 5 !== 0 && l.no - 1],
+    ["climb-game-v2", l => same(l) && !l.arena && l.no <= 2 && l.no - 1]
+  ];
   const MEDALS = { gold: ["金牌", "#ffc931", "#fff0a8", "#b9780f"], silver: ["銀牌", "#cdd7e8", "#ffffff", "#7c88a3"],
     bronze: ["銅牌", "#d8844a", "#ffc797", "#8a4722"] };
   const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyZ", "KeyX", "KeyC", "KeyR", "Escape"]);
@@ -19,7 +24,8 @@ const Climb = (() => {
     dash: { name: "衝刺", how: "按 C 往前衝" },
     double: { name: "二段跳", how: "空中再按 Z" }
   };
-  const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧" };
+  const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧",
+    chase: "按 X 攻擊", dash: "按 C 衝過去", leap: "跳起來，再按 C", again: "空中再按 Z" };
   // BOSS 大絕招的名字，發動時顯示在血條下方。
   const ULTIMATE = { magma: "火山大爆發！", star: "星光大海嘯！", dragon: "烈焰火海！" };
   const PRAISE = { gold: "太強了！你是高手！", silver: "你好強！", bronze: "你好棒！" };
@@ -29,16 +35,16 @@ const Climb = (() => {
   let save = { best: [], music: true };
   try {
     const stored = JSON.parse(localStorage.getItem(SAVE));
-    if (stored && Array.isArray(stored.best)) save = { best: stored.best, music: stored.music !== false };
-    else for (const [key, same] of OLD) {
+    if (stored && stored.best) save = { best: levels.map(l => stored.best[l.code] || null), music: stored.music !== false };
+    else for (const [key, from] of OLD) {
       const old = JSON.parse(localStorage.getItem(key));
       if (!old || !Array.isArray(old.best)) continue;
-      save = { best: levels.map(l => !l.arena && same(l.no) && old.best[l.no - 1] || null), music: old.music !== false };
+      save = { best: levels.map(l => { const i = from(l); return i !== false && old.best[i] || null; }), music: old.music !== false };
       break;
     }
   } catch { /* 無法讀取紀錄時從空白開始 */ }
   function store() {
-    try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch { /* 無法儲存仍可遊玩 */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ ...save, best: Object.fromEntries(levels.map((l, i) => [l.code, save.best[i]]).filter(v => v[1])) })); } catch { /* 無法儲存仍可遊玩 */ }
   }
 
   let index = 0, level = levels[0], s = Core.create(level);
@@ -53,7 +59,7 @@ const Climb = (() => {
     last = null;
   }
 
-  const title = l => l.arena ? "BOSS 關" : `第 ${l.no} 關`;
+  const title = l => l.practice ? "練習關" : l.arena ? "BOSS 關" : `第 ${l.no} 關`;
   const open = i => !LOCKED || i === 0 || Boolean(save.best[i - 1]);
 
   function choose(i) {
@@ -62,7 +68,7 @@ const Climb = (() => {
     level = levels[i];
     reset();
     $("trailStage").innerHTML = Zhuyin.html(`${title(level)}　${level.name}`);
-    Tunes.play(level.arena ? 3 : Math.floor((level.no - 1) / 5));
+    Tunes.play(level.arena && !level.practice ? 3 : Math.floor((level.no - 1) / 5));
     refresh();
   }
 
@@ -98,8 +104,9 @@ const Climb = (() => {
       b.setAttribute("aria-current", i === index);
       b.disabled = !open(i);
       const medal = save.best[i] ? Core.medal(levels[i], save.best[i]) : "";
-      b.classList.toggle("boss", levels[i].arena);
-      b.innerHTML = `${levels[i].arena ? "BOSS" : levels[i].no}${medal ? `<i class="${medal}"></i>` : ""}`;
+      b.classList.toggle("boss", levels[i].arena && !levels[i].practice);
+      b.classList.toggle("practice", levels[i].practice);
+      b.innerHTML = `${levels[i].practice ? `<span>${Zhuyin.html("練習")}</span>` : levels[i].arena ? "BOSS" : levels[i].no}${medal ? `<i class="${medal}"></i>` : ""}`;
       b.title = levels[i].name + (medal ? `：${MEDALS[medal][0]} ${formatTime(save.best[i])}` : "");
       b.setAttribute("aria-label", `${title(levels[i])} ${b.title}`);
     });
@@ -278,7 +285,7 @@ const Climb = (() => {
       }
       burst(x, y, hp > 0 ? 12 : 34, FIRE, hp > 0 ? 160 : 260, 0.6);
       shake = hp > 0 ? 0.08 : 0.2;
-      if (hp <= 0 && i === level.boss) { flash = 0.2; shake = 0.7; banner = { text: level.grants ? "接住寶物！" : "打倒巨龍！", life: 2.4 }; burst(x, y, 60, FIRE, 420, 1.2, 80); }
+      if (hp <= 0 && i === level.boss) { flash = 0.2; shake = 0.7; banner = { text: level.practice ? "做得好！" : level.grants ? "接住寶物！" : "打倒巨龍！", life: 2.4 }; burst(x, y, 60, FIRE, 420, 1.2, 80); }
       return Sound.play(hp <= 0 ? i === level.boss ? "bossdown" : "kill" : level.enemies[i].boss ? "bosshit" : "hit");
     }
     Sound.play(event);
@@ -297,6 +304,7 @@ const Climb = (() => {
       shake = 0.4;
     }
     if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
+    if (event === "dodge") { banner = { text: "好棒！", life: 0.9 }; burst(mid, s.y + 10, 16, [gold, light, "#ffffff"], 170, 0.6, 40); }
     if (event === "lose") { lostAt = performance.now(); banner = { text: "再試一次！", life: 9, top: true }; }
     if (event === "ult") { banner = { text: ULTIMATE[level.enemies[level.boss].type], life: 2.6, top: true }; flash = 0.2; shake = 1; }
     if (event === "erupt" || event === "burn") shake = Math.max(shake, 0.25);
@@ -457,13 +465,14 @@ const Climb = (() => {
       text(praise, 480, 402, (medal === "gold" ? 39 : 44) * beat, medal === "gold" ? "#ffe27a" : "#ffffff");
     }
     rect(ctx, "#403958", 210, 426, 540, 2);
-    text(`Z ${final ? "第 1 關" : levels[index + 1].arena ? "BOSS 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
+    text(`Z ${final ? "第 1 關" : levels[index + 1].practice ? "練習關" : levels[index + 1].arena ? "BOSS 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
   }
 
   // 拿到長劍的那一關：教按 X 打第一隻小怪。拿到弓箭的那一關：教按 R 換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。
   function hint() {
     const got = type => level.pickups.findIndex((v, i) => v.type === type && s.taken[i] && v.f === s.floor);
     if (s.won) return null;
+    if (level.practice) return lesson();
     if (got("sword") >= 0) {
       const i = level.enemies.findIndex((e, n) => e.f === s.floor && s.hp[n] > 0);
       if (i < 0) return null;
@@ -478,6 +487,21 @@ const Climb = (() => {
     if (wall < 0 && foe < 0) return null;
     const b = wall >= 0 ? level.cracks[wall] : Core.foeBox(s, level, foe);
     return { x: b.x + b.w / 2, y: level.floors[p.f].y, text: s.weapon !== "axe" ? HINTS.swap : wall >= 0 ? HINTS.wall : HINTS.shield };
+  }
+
+  // 練習關的提示：指著第一層下一個要克服的東西，做過一兩次就不再顯示。
+  function lesson() {
+    const foe = level.enemies[level.boss], f = level.floors[0];
+    if (foe) {
+      if (s.hp[level.boss] <= foe.hp - 2) return null;
+      if (foe.type === "orb") return { x: 480, y: f.y, text: HINTS.again };
+      const b = Core.foeBox(s, level, level.boss);
+      return { x: b.x + b.w / 2, y: f.y, top: b.y, text: HINTS.chase };
+    }
+    if (s.floor) return null;
+    const ahead = [...f.gaps, ...level.blocks.filter(b => b.f === 0)].map(b => ({ x: b.x + b.w / 2, top: b.h ? b.y : f.y })).filter(b => (b.x - s.x - Core.W / 2) * f.dir > 0)
+      .sort((a, b) => (a.x - b.x) * f.dir)[0];
+    return ahead ? { ...ahead, y: f.y, text: level.blocks.length ? HINTS.again : level.hangs.length ? HINTS.dash : HINTS.leap } : null;
   }
 
   // 提示框放在樓板下方，箭頭往上指著目標；最下層沒有空間時，改放上方、箭頭往下指。
@@ -530,7 +554,7 @@ const Climb = (() => {
     const w = 2 * Math.round(240 * hp / full);
     rect(ctx, rage ? "#ff7a1f" : "#ff3d4c", 240, 58, w, 16);
     rect(ctx, rage ? "#ffe08a" : "#ffb0a0", 240, 58, w, 4);
-    rect(ctx, "#ffffff", 240 + 480 * Core.RAGE.below, 54, 2, 24);
+    if (!level.practice) rect(ctx, "#ffffff", 240 + 480 * Core.RAGE.below, 54, 2, 24);
   }
 
   function effects(dt) {
@@ -589,7 +613,7 @@ const Climb = (() => {
     effects(dt);
     ctx.restore();
     if (level.arena && started && !s.won) bossBar(now);
-    if (level.arena && !s.won) { safety(now); lifeBar(now); }
+    if (level.arena && !s.won) { safety(now); if (!level.practice) lifeBar(now); }
     if (s.lost && now - lostAt > RETRY_DELAY) reset();
     if (s.won) victory(now);
     else if (!started) intro();
