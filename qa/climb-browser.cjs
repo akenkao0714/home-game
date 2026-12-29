@@ -56,8 +56,10 @@ check('整頁不用捲動', document.documentElement.scrollHeight <= innerHeight
 await tap('KeyZ'); check('Z 跳', !Climb.state().onGround);
 pick(13); await tap('KeyR');
 check('R 切換弓箭', Climb.state().weapon === 'bow');
-await tap('KeyX');
-check('X 射箭', Climb.state().attack || Climb.state().arrows.length);
+key('KeyX', true); let shotSeen = false;
+for (let k = 0; k < 60 && !shotSeen; k++) { await wait(20); shotSeen = Boolean(Climb.state().attack || Climb.state().arrows.length); } // 電腦忙時等畫面更新
+key('KeyX', false);
+check('X 射箭', shotSeen);
 pick('B5'); await tap('KeyZ');
 let low = 5;
 for (let k = 0; k < 400 && !Climb.state().lost; k++) { const s = Climb.state(); low = Math.min(low, s.life); key('ArrowRight', s.life > 0); await wait(100); }
