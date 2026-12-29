@@ -120,6 +120,13 @@ function rules(){
   assert.equal(hurt===0,safe,'鐵球範圍 '+gap);if(!safe)continue;
   s.weapon='bow';for(let i=0;i<4/H&&s.hp[0]>0;i++)Core.tick(s,L,{dx:0,dy:0,act:true});assert.deepEqual([s.hp[0],s.deaths],[0,0],'弓箭射得到鐵球兵 '+gap);
  }
+ // 玩家被打到、退回起點時，敵人的招式和場上的攻擊不中斷。
+ [L,s]=make({enemies:[['flail',160,204,0,0],['golem',300,344,0,0]]});s.x=140;let before=-1,died=0;
+ for(let i=0;i<4/H;i++){const t=s.foes[0].t,act=s.foes[0].act;Core.tick(s,L,{dx:0,dy:0});if(s.deaths){died++;if(act==='spin'&&s.foes[0].act==='spin')assert(s.foes[0].t>t||t>3.8,'招式持續進行');if(before<0)before=t}}
+ assert(died>0&&before>0&&s.deaths>0);
+ [L,s]=make({enemies:[['slime',900,932,0,0]]});s.x=300;s.shots=[{type:'ball',x:300,y:330,f:0,dir:1,far:0}];for(let i=0;i<.7/H;i++)Core.tick(s,L,{dx:0,dy:0});assert(s.deaths===1&&s.x===40&&s.shots.length===1,'復活後火球還在飛');
+ // 退回的位置很安全：在每層起點站著不動不會受傷。
+ for(const l of all.filter(l=>!l.arena))l.floors.forEach((f,i)=>{const s=Core.create(l);Object.assign(s,{floor:i,x:f.cp,y:f.y-40});for(let k=0;k<12/H;k++)Core.tick(s,l,{dx:0,dy:0});assert.equal(s.deaths,0,`${l.code} 第 ${i+1} 層起點安全`)});
  // 往下掉的陷阱不只在最上層。
  for(const code of ['4','8','12'])assert(new Set(all.find(l=>l.code===code).drops.map(d=>d.f)).size>=2,code+' 掉落物');
  assert.equal(new Set(all.find(l=>l.code==='4').drops.map(d=>d.f)).size,3);

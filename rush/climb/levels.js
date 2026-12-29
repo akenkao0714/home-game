@@ -126,7 +126,7 @@ const LEVELS = (() => {
       tip: "撿弓箭，站遠一點射",
       hangs: low([450, 110, 1]),
       pickups: [["bow", 140, 0]],
-      enemies: [["bat", 290, 450, 0, 50], ["flail", 780, 824, 0, 0], ["slime", 120, 270, 1, 50],
+      enemies: [["flail", 370, 414, 0, 0], ["flail", 780, 824, 0, 0], ["slime", 120, 270, 1, 50],
         ["flail", 480, 524, 2, 0], ["bat", 690, 850, 2, 50]] },
 
     { name: "跳加衝刺", theme: "sea", medals: [16, 24], practice: true,

@@ -2094,7 +2094,7 @@ const Core = (() => {
   const MOVES = {
     slam: { near: 170, windup: 0.75, end: 1.15, wait: 2 },               // 震波往兩側，跳過
     thrust: { near: 115, windup: 0.65, stop: 0.85, end: 1.2, wait: 1.6, reach: 58 }, // 突刺，後退
-    spin: { near: 330, windup: 0.9, stop: 3.9, end: 4.8, wait: 0.1, reach: 130 },    // 甩鐵球，左右兩側都打得到；弓箭射程約 220，比它遠
+    spin: { near: 420, windup: 0.9, stop: 3.9, end: 3.9, wait: 0, reach: 130 },     // 甩鐵球，開始後不會停，左右兩側都打得到；弓箭射程約 220，比它遠
     fireball: { near: 1000, windup: 0.6, end: 1.1, wait: 1 },              // 貼地火球，跳過
     breath: { near: 1000, windup: 1.3, stop: 2, end: 2.2, wait: 1, reach: 170 },    // 吐息，退開或繞到背後
     meteor: { near: 1000, windup: 0.6, end: 1.1, wait: 1.4 },              // 隕石，避開地上的標記
@@ -2417,12 +2417,12 @@ const Core = (() => {
     s.events.push(cause === "fall" ? "fall" : "hurt");
   }
 
+  // 只有玩家回到該層起點；敵人的動作與場上的攻擊照常進行，不中斷。
   function respawn(s, level) {
     const f = level.floors[s.floor];
     Object.assign(s, { x: f.cp, y: f.y - H, vx: 0, vy: 0, onGround: true, facing: f.dir, dead: 0,
       safe: SAFE, rising: false, detached: false, coyote: COYOTE,
-      dashWait: 0, airDash: true, airJump: true, shots: [] });
-    s.foes.forEach(foe => { if (foe.act) Object.assign(foe, { act: null, wait: 1, lift: 0 }); });
+      dashWait: 0, airDash: true, airJump: true });
     s.events.push("respawn");
   }
 
@@ -2612,7 +2612,7 @@ const Core = (() => {
       if (s.lost && e.boss) return dance(s, foe);
       if (!e.moves) { foe.clock += STEP; return; }
       const b = foeBox(s, level, i), away = s.x + W / 2 - b.x - b.w / 2, rage = raging(s, level, i);
-      const seen = e.f === s.floor && s.dead <= 0 && (s.safe <= 0 || level.arena) && s.ladder < 0;
+      const seen = e.f === s.floor && s.ladder < 0; // 玩家被打到或剛復活時也照常行動
       if (e.type === "orb" && !foe.act) return teach(s, e, foe, i);
       if (e.type === "dummy" && !foe.act) { foe.clock += STEP; return flee(s, e, foe, away); }
       if (!foe.act) {
@@ -2645,6 +2645,7 @@ const Core = (() => {
           if (x > 120 && x < WIDTH - 20) s.shots.push({ type: "meteor", x, y: e.y, f: e.f, t: -n * 0.12 });
         });
       }
+      if (foe.act === "spin" && foe.t >= m.end) { foe.t = m.windup; s.events.push("spin"); return; }
       if (foe.act === "cast") teach(s, e, foe, i, at);
       if (foe.act === "dive") dive(s, e, foe, m, () => { s.events.push("slam"); shock(); }, at);
       if (foe.act === "sky") sky(s, e, foe, m, rage);
@@ -3003,7 +3004,7 @@ const LEVELS = (() => {
       tip: "撿弓箭，站遠一點射",
       hangs: low([450, 110, 1]),
       pickups: [["bow", 140, 0]],
-      enemies: [["bat", 290, 450, 0, 50], ["flail", 780, 824, 0, 0], ["slime", 120, 270, 1, 50],
+      enemies: [["flail", 370, 414, 0, 0], ["flail", 780, 824, 0, 0], ["slime", 120, 270, 1, 50],
         ["flail", 480, 524, 2, 0], ["bat", 690, 850, 2, 50]] },
 
     { name: "跳加衝刺", theme: "sea", medals: [16, 24], practice: true,
@@ -6127,15 +6128,15 @@ const Actors = (() => {
     g.edge();
     g.block(a, 5, 3, 12, 11); g.rect(ink, 7, 7, 10, 4); g.rect("#ff3030", 9, 8, 2, 2); g.rect("#ff3030", 14, 8, 2, 2);
   }
-  // 甩鐵球：地上的紅色範圍就是打得到的地方，範圍外很安全；鐵球繞著身體轉，收招時落在腳邊。
+  // 甩鐵球：地上的紅色範圍就是打得到的地方，範圍外很安全；鐵球繞著身體轉，沒甩時放在腳邊。
   function flailing(c, e, b, foe, move, t) {
     const spin = foe.act === "spin", x = b.x + b.w / 2, half = b.w / 2 + move.reach, ready = spin ? min(1, foe.t / move.windup) : 0, on = spin && foe.t >= move.windup && foe.t <= move.stop;
     c.globalAlpha = on ? .34 + .1 * sin(t * 20) : .16 + .2 * ready;
     rect(c, "#ff2a2a", x - half, e.y - 10, half * 2, 10);
     c.globalAlpha = 1;
     for (const d of [-1, 1]) { rect(c, ink, x + d * half - 4, e.y - 16, 8, 16); rect(c, on ? "#ff4040" : "#ffd24d", x + d * half - 2, e.y - 14, 4, 14); }
-    const down = spin && foe.t > move.stop ? min(1, (foe.t - move.stop) / .3) : spin ? 0 : 1, a = t * 11, r = on ? half - 14 : 26 + (half - 40) * ready * ready * (1 - down);
-    const bx = even(down === 1 ? x + b.dir * 34 : x + cos(a) * r), by = even(down === 1 ? e.y - 12 : b.y + 30 + sin(a) * 12), sx = x + (down === 1 ? b.dir * 18 : 0), sy = b.y + 22;
+    const down = !spin, a = t * 11, r = on ? half - 14 : 26 + (half - 40) * ready * ready;
+    const bx = even(down ? x + b.dir * 34 : x + cos(a) * r), by = even(down ? e.y - 12 : b.y + 30 + sin(a) * 12), sx = x + (down ? b.dir * 18 : 0), sy = b.y + 22;
     if (on) for (let k = 1; k < 6; k++) { c.globalAlpha = .4 - k * .06; rect(c, "#ffffff", even(x + cos(a - k * .13) * r) - 6, even(b.y + 30 + sin(a - k * .13) * 12) - 6, 12, 12); }
     c.globalAlpha = 1;
     const n = max(2, floor(Math.abs(bx - sx) / 12) + 1);
@@ -6144,7 +6145,6 @@ const Actors = (() => {
       for (const [px, py] of [[7, 0], [7, 14], [0, 7], [14, 7], [2, 2], [12, 2], [2, 12], [12, 12]]) g.rect(STEEL[0], px - (px > 7 ? 1 : 0), py - (py > 7 ? 1 : 0), 2, 2);
       g.oval(R.dark, 7.5, 7.5, 5.5, 5.5); g.rect("#c8d0f0", 5, 4, 2, 2);
     }), bx - 15, by - 15);
-    if (spin && foe.t > move.stop + .3) for (let k = 0; k < 3; k++) { const q = t * 5 + k * 2.1; rect(c, "#ffe27a", even(x + cos(q) * 20), even(b.y - 10 + sin(q) * 5), 4, 4); } // 轉到頭暈
   }
 
   // 練習用的木頭人：圓木身體、胸前畫著靶，張大嘴巴跑來跑去。
@@ -7285,10 +7285,10 @@ const Climb = (() => {
       const b = Core.foeBox(s, level, i);
       return { x: b.x + b.w / 2, y: level.floors[s.floor].y, top: b.y, text: HINTS.hit };
     }
-    if (got("bow") >= 0) { // 遇到鐵球兵：教玩家站在紅色範圍外射箭
+    if (got("bow") >= 0) { // 遇到鐵球兵：教玩家站在紅色範圍外射箭；拿著別的武器時提示換回弓箭
       const i = level.enemies.findIndex((e, n) => e.type === "flail" && e.f === s.floor && s.hp[n] > 0);
       const b = i >= 0 && Core.foeBox(s, level, i);
-      if (b && Math.abs(b.x - s.x) < 420) return { x: b.x + b.w / 2, y: level.floors[s.floor].y, top: b.y - 30, text: HINTS.far };
+      if (b && Math.abs(b.x - s.x) < 420) return { x: b.x + b.w / 2, y: level.floors[s.floor].y, top: b.y - 30, text: s.weapon === "bow" ? HINTS.far : HINTS.change };
     }
     if (got("bow") >= 0) return swapped ? null : { x: s.x + Core.W / 2, y: level.floors[s.floor].y, text: HINTS.change };
     const p = level.pickups.find(v => v.type === "axe");

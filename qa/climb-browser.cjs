@@ -148,7 +148,7 @@ while (!Climb.state().won && !Climb.state().lost && performance.now() - begin < 
   if (s.hint && !hints.includes(s.hint)) { hints.push(s.hint); await new Promise(requestAnimationFrame); views.push($$('#trailGame').toDataURL()); }
 }
 const s = Climb.state();
-check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '按 R 換武器,站遠一點射箭', 12: '用戰斧打破牆壁,用戰斧打破盾牌', P4: '按 X 攻擊', P6: '按 C 衝過去', P6b: '按 C 衝過去', P8: '跳起來，再按 C', P11: '空中再按 Z', P11b: '空中再按 Z' }['${n}'] || '')); await wait(700);
+check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '站遠一點射箭,按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌', P4: '按 X 攻擊', P6: '按 C 衝過去', P6b: '按 C 衝過去', P8: '跳起來，再按 C', P11: '空中再按 Z', P11b: '空中再按 Z' }['${n}'] || '')); await wait(700);
 check('每個字都有注音：' + [...Zhuyin.missing].join(''), !Zhuyin.missing.size);
 return { life: s.life, time: +s.t.toFixed(2), deaths: s.deaths, owned: s.owned, views, shot: $$('#trailGame').toDataURL() };
 `;

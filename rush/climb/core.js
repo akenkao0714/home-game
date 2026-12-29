@@ -34,7 +34,7 @@ const Core = (() => {
   const MOVES = {
     slam: { near: 170, windup: 0.75, end: 1.15, wait: 2 },               // 震波往兩側，跳過
     thrust: { near: 115, windup: 0.65, stop: 0.85, end: 1.2, wait: 1.6, reach: 58 }, // 突刺，後退
-    spin: { near: 330, windup: 0.9, stop: 3.9, end: 4.8, wait: 0.1, reach: 130 },    // 甩鐵球，左右兩側都打得到；弓箭射程約 220，比它遠
+    spin: { near: 420, windup: 0.9, stop: 3.9, end: 3.9, wait: 0, reach: 130 },     // 甩鐵球，開始後不會停，左右兩側都打得到；弓箭射程約 220，比它遠
     fireball: { near: 1000, windup: 0.6, end: 1.1, wait: 1 },              // 貼地火球，跳過
     breath: { near: 1000, windup: 1.3, stop: 2, end: 2.2, wait: 1, reach: 170 },    // 吐息，退開或繞到背後
     meteor: { near: 1000, windup: 0.6, end: 1.1, wait: 1.4 },              // 隕石，避開地上的標記
@@ -357,12 +357,12 @@ const Core = (() => {
     s.events.push(cause === "fall" ? "fall" : "hurt");
   }
 
+  // 只有玩家回到該層起點；敵人的動作與場上的攻擊照常進行，不中斷。
   function respawn(s, level) {
     const f = level.floors[s.floor];
     Object.assign(s, { x: f.cp, y: f.y - H, vx: 0, vy: 0, onGround: true, facing: f.dir, dead: 0,
       safe: SAFE, rising: false, detached: false, coyote: COYOTE,
-      dashWait: 0, airDash: true, airJump: true, shots: [] });
-    s.foes.forEach(foe => { if (foe.act) Object.assign(foe, { act: null, wait: 1, lift: 0 }); });
+      dashWait: 0, airDash: true, airJump: true });
     s.events.push("respawn");
   }
 
@@ -552,7 +552,7 @@ const Core = (() => {
       if (s.lost && e.boss) return dance(s, foe);
       if (!e.moves) { foe.clock += STEP; return; }
       const b = foeBox(s, level, i), away = s.x + W / 2 - b.x - b.w / 2, rage = raging(s, level, i);
-      const seen = e.f === s.floor && s.dead <= 0 && (s.safe <= 0 || level.arena) && s.ladder < 0;
+      const seen = e.f === s.floor && s.ladder < 0; // 玩家被打到或剛復活時也照常行動
       if (e.type === "orb" && !foe.act) return teach(s, e, foe, i);
       if (e.type === "dummy" && !foe.act) { foe.clock += STEP; return flee(s, e, foe, away); }
       if (!foe.act) {
@@ -585,6 +585,7 @@ const Core = (() => {
           if (x > 120 && x < WIDTH - 20) s.shots.push({ type: "meteor", x, y: e.y, f: e.f, t: -n * 0.12 });
         });
       }
+      if (foe.act === "spin" && foe.t >= m.end) { foe.t = m.windup; s.events.push("spin"); return; }
       if (foe.act === "cast") teach(s, e, foe, i, at);
       if (foe.act === "dive") dive(s, e, foe, m, () => { s.events.push("slam"); shock(); }, at);
       if (foe.act === "sky") sky(s, e, foe, m, rage);

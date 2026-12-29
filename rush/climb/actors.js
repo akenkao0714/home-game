@@ -896,15 +896,15 @@ const Actors = (() => {
     g.edge();
     g.block(a, 5, 3, 12, 11); g.rect(ink, 7, 7, 10, 4); g.rect("#ff3030", 9, 8, 2, 2); g.rect("#ff3030", 14, 8, 2, 2);
   }
-  // 甩鐵球：地上的紅色範圍就是打得到的地方，範圍外很安全；鐵球繞著身體轉，收招時落在腳邊。
+  // 甩鐵球：地上的紅色範圍就是打得到的地方，範圍外很安全；鐵球繞著身體轉，沒甩時放在腳邊。
   function flailing(c, e, b, foe, move, t) {
     const spin = foe.act === "spin", x = b.x + b.w / 2, half = b.w / 2 + move.reach, ready = spin ? min(1, foe.t / move.windup) : 0, on = spin && foe.t >= move.windup && foe.t <= move.stop;
     c.globalAlpha = on ? .34 + .1 * sin(t * 20) : .16 + .2 * ready;
     rect(c, "#ff2a2a", x - half, e.y - 10, half * 2, 10);
     c.globalAlpha = 1;
     for (const d of [-1, 1]) { rect(c, ink, x + d * half - 4, e.y - 16, 8, 16); rect(c, on ? "#ff4040" : "#ffd24d", x + d * half - 2, e.y - 14, 4, 14); }
-    const down = spin && foe.t > move.stop ? min(1, (foe.t - move.stop) / .3) : spin ? 0 : 1, a = t * 11, r = on ? half - 14 : 26 + (half - 40) * ready * ready * (1 - down);
-    const bx = even(down === 1 ? x + b.dir * 34 : x + cos(a) * r), by = even(down === 1 ? e.y - 12 : b.y + 30 + sin(a) * 12), sx = x + (down === 1 ? b.dir * 18 : 0), sy = b.y + 22;
+    const down = !spin, a = t * 11, r = on ? half - 14 : 26 + (half - 40) * ready * ready;
+    const bx = even(down ? x + b.dir * 34 : x + cos(a) * r), by = even(down ? e.y - 12 : b.y + 30 + sin(a) * 12), sx = x + (down ? b.dir * 18 : 0), sy = b.y + 22;
     if (on) for (let k = 1; k < 6; k++) { c.globalAlpha = .4 - k * .06; rect(c, "#ffffff", even(x + cos(a - k * .13) * r) - 6, even(b.y + 30 + sin(a - k * .13) * 12) - 6, 12, 12); }
     c.globalAlpha = 1;
     const n = max(2, floor(Math.abs(bx - sx) / 12) + 1);
@@ -913,7 +913,6 @@ const Actors = (() => {
       for (const [px, py] of [[7, 0], [7, 14], [0, 7], [14, 7], [2, 2], [12, 2], [2, 12], [12, 12]]) g.rect(STEEL[0], px - (px > 7 ? 1 : 0), py - (py > 7 ? 1 : 0), 2, 2);
       g.oval(R.dark, 7.5, 7.5, 5.5, 5.5); g.rect("#c8d0f0", 5, 4, 2, 2);
     }), bx - 15, by - 15);
-    if (spin && foe.t > move.stop + .3) for (let k = 0; k < 3; k++) { const q = t * 5 + k * 2.1; rect(c, "#ffe27a", even(x + cos(q) * 20), even(b.y - 10 + sin(q) * 5), 4, 4); } // 轉到頭暈
   }
 
   // 練習用的木頭人：圓木身體、胸前畫著靶，張大嘴巴跑來跑去。

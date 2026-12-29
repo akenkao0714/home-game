@@ -480,10 +480,10 @@ const Climb = (() => {
       const b = Core.foeBox(s, level, i);
       return { x: b.x + b.w / 2, y: level.floors[s.floor].y, top: b.y, text: HINTS.hit };
     }
-    if (got("bow") >= 0) { // 遇到鐵球兵：教玩家站在紅色範圍外射箭
+    if (got("bow") >= 0) { // 遇到鐵球兵：教玩家站在紅色範圍外射箭；拿著別的武器時提示換回弓箭
       const i = level.enemies.findIndex((e, n) => e.type === "flail" && e.f === s.floor && s.hp[n] > 0);
       const b = i >= 0 && Core.foeBox(s, level, i);
-      if (b && Math.abs(b.x - s.x) < 420) return { x: b.x + b.w / 2, y: level.floors[s.floor].y, top: b.y - 30, text: HINTS.far };
+      if (b && Math.abs(b.x - s.x) < 420) return { x: b.x + b.w / 2, y: level.floors[s.floor].y, top: b.y - 30, text: s.weapon === "bow" ? HINTS.far : HINTS.change };
     }
     if (got("bow") >= 0) return swapped ? null : { x: s.x + Core.W / 2, y: level.floors[s.floor].y, text: HINTS.change };
     const p = level.pickups.find(v => v.type === "axe");
