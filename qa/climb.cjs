@@ -53,14 +53,14 @@ function practice(all){
  const get=code=>all.find(l=>l.code===code);
  let L=get('P4'),s=Core.create(L),foe=s.foes[0];
  assert.deepEqual([L.gear.join(),L.flag,s.life],['sword',null,0]);
- // 走到木頭人身上：它不會逃，碰到也不受傷；不攻擊就不會過關。
+ // 走到木頭人身上：它一直跑來跑去，碰到也不受傷；不攻擊就不會過關。
  const x0=foe.x;let far=0,touched=false;
  for(let i=0;i<12/H;i++){const b=Core.foeBox(s,L,0);Core.tick(s,L,{dx:Math.sign(b.x+b.w/2-s.x-14),dy:0});far=Math.max(far,Math.abs(foe.x-x0));touched=touched||s.x+28>foe.x&&s.x<foe.x+44&&s.y+40>480-60}
- assert(far===0&&touched,'沒打它就不逃');assert.deepEqual([s.deaths,s.won,s.shots.length,s.hp[0]],[0,false,0,15]);
+ assert(far>200&&touched,'木頭人跑來跑去');assert.deepEqual([s.deaths,s.won,s.shots.length,s.hp[0]],[0,false,0,24]);
  // 連挨 3、4、5 下就暴氣：把玩家推開再逃跑，累了才停；打倒後自動過關。
  const rows=[];let row=0,ran=0;
- for(let i=0;i<50/H&&!s.won;i++){const calm=foe.wait<=0&&!foe.act,x=foe.x,b=Core.foeBox(s,L,0);Core.tick(s,L,{dx:Math.sign(b.x+b.w/2-s.x-14),dy:0,act:Math.abs(b.x+b.w/2-s.x-14)<60});for(const e of s.events)if(e[0]==='enemy'&&calm)row++;if(s.events.includes('burst')){rows.push(row);row=0}if(foe.wait>0)ran+=Math.abs(foe.x-x);assert(!s.events.includes('rage')&&!s.events.includes('ult'));s.events=[]}
- assert.deepEqual([s.won,s.deaths],[true,0]);assert.deepEqual(rows.slice(0,2),[3,4]);assert(ran>200,'暴氣後會逃跑');
+ for(let i=0;i<90/H&&!s.won;i++){const calm=foe.wait<=0&&!foe.act,x=foe.x,b=Core.foeBox(s,L,0);Core.tick(s,L,{dx:Math.sign(b.x+b.w/2-s.x-14),dy:0,act:Math.abs(b.x+b.w/2-s.x-14)<60});for(const e of s.events)if(e[0]==='enemy'&&calm)row++;if(s.events.includes('burst')){rows.push(row);row=0}if(foe.wait>0)ran+=Math.abs(foe.x-x);assert(!s.events.includes('rage')&&!s.events.includes('ult'));s.events=[]}
+ assert.deepEqual([s.won,s.deaths],[true,0]);assert.deepEqual(rows.slice(0,3),[3,4,5]);assert(ran>200,'暴氣後會逃跑');
  L=get('P11');
  for(const twice of [false,true]){ // 看光波距離起跳
   s=Core.create(L);let hurt=0;

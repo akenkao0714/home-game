@@ -2087,7 +2087,7 @@ const Core = (() => {
     star: { w: 72, h: 100, hp: 14, boss: true, slow: 1, moves: ["breath", "sky", "fireball", "dive", "meteor"] },
     dragon: { w: 108, h: 100, hp: 20, boss: true, slow: 0.9, moves: ["fireball", "dive", "breath", "sky", "slam", "meteor"] },
     // 練習關的對手（tame）：不會傷人，碰到也沒事。木頭人連挨幾下才會暴氣逃跑；光球老師打不到，躲過它的光波就算一次。
-    dummy: { w: 44, h: 60, hp: 15, boss: true, tame: true, moves: [] },
+    dummy: { w: 44, h: 60, hp: 24, boss: true, tame: true, moves: [] },
     orb: { w: 48, h: 48, hp: 5, boss: true, tame: true, fly: 0, moves: [] }
   };
   // 敵人的招式：near 為發動距離，windup 為蓄力，end 為收招，wait 為下次出招前的間隔（秒）。
@@ -2121,8 +2121,8 @@ const Core = (() => {
   const ultimate = foe => foe.ult > 1 ? FURY : ULT;
   // BOSS 的行動：和玩家保持距離，連挨 combo 下就跳開。edge 為飛行與落地離畫面邊緣的最小距離，留給玩家躲。
   const BOSS = { walk: 70, close: 100, far: 230, combo: 3, edge: 110, high: 230, away: 520, hop: 150, drop: 110 };
-  // 練習關：木頭人每次挨打 hits 下就暴氣，用 run 的速度逃跑 time 秒，累了再站著；光球漂浮的高度、移動速度與光波速度。
-  const TAME = { hits: [3, 4, 5], run: 165, time: 2.4, lift: 190, glide: 520, wave: 280 };
+  // 練習關：木頭人平常用 jog 的速度來回跑，挨打時頓一下（stun 秒）；每次挨打 hits 下就暴氣，用 run 的速度逃跑 time 秒；光球漂浮的高度、移動速度與光波速度。
+  const TAME = { hits: [3, 4, 5], jog: 95, stun: 0.25, run: 165, time: 2.4, lift: 190, glide: 520, wave: 280 };
   // BOSS 關玩家有 5 格血：被打到扣一格、往後彈開並短暫無敵，扣完就整關重來。
   const LIFE = 5, KNOCK = { time: 0.18, speed: 330, hop: 260 };
   // 打倒 BOSS 後，寶物從天而降，碰到就過關；沒有寶物時，倒下的動畫播完就過關。
@@ -2277,7 +2277,7 @@ const Core = (() => {
       dash: 0, dashWait: 0, airDash: true, airJump: true,
       hp: level.enemies.map(e => e.hp), shots: [],
       foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.boss && e.type !== "dummy" ? 1 : 0, next: 0,
-        x: (e.x1 + e.x2 - e.w) / 2, lift: 0, combo: 0, from: 0, to: 0, aim: 0, ult: 0, dance: false })), shield: level.enemies.map(e => Boolean(e.shield)),
+        x: (e.x1 + e.x2 - e.w) / 2, lift: 0, combo: 0, from: 0, to: 0, aim: 0, stun: 0, ult: 0, dance: false })), shield: level.enemies.map(e => Boolean(e.shield)),
       broken: level.cracks.map(() => false), taken: level.pickups.map(() => false),
       crumbled: level.crumbles.map(() => -1), deaths: 0, won: false, events: [] };
   }
@@ -2562,10 +2562,16 @@ const Core = (() => {
     s.events.push("evade");
   }
 
-  // 木頭人：平常站著讓玩家打，挨打幾下後暴氣（見 strike），往反方向逃跑一陣子，wait 為剩下的逃跑時間。
+  // 木頭人：平常在場上跑來跑去，挨打幾下後暴氣（見 strike），往反方向逃跑一陣子，wait 為剩下的逃跑時間。
   function flee(s, e, foe, away) {
+    if (foe.wait <= 0) {
+      if (foe.stun > 0) { foe.stun -= STEP; return; }
+      const x = inside(e, foe.x + foe.dir * TAME.jog * STEP);
+      if (x === foe.x) foe.dir = -foe.dir; // 跑到底就折返
+      foe.x = x;
+      return;
+    }
     foe.dir = Math.sign(away) || 1;
-    if (foe.wait <= 0) return;
     foe.wait = Math.max(0, foe.wait - STEP);
     const x = inside(e, foe.x - foe.dir * TAME.run * STEP);
     if (x !== foe.x) foe.dir = -foe.dir;
@@ -2680,6 +2686,7 @@ const Core = (() => {
       Object.assign(foe, { act: null, t: 0, combo: 0, wait: RAGE.roar });
       s.events.push("rage");
     } else if (e.tame) {
+      foe.stun = TAME.stun;
       if (s.hp[i] > 0 && foe.wait <= 0 && ++foe.combo >= TAME.hits[foe.next % TAME.hits.length]) {
         Object.assign(foe, { act: "burst", t: 0, combo: 0, next: foe.next + 1 });
         s.events.push("burst");
@@ -2954,7 +2961,7 @@ const LEVELS = (() => {
       boulders: [[800, 560, 2, 150, 2.5]],
       enemies: [["slime", 480, 720, 0, 45], ["slime", 220, 440, 2, 45]] },
 
-    { name: "攻擊練習", theme: "bamboo", medals: [35, 50], ...coach("dummy", 260, 860), tip: "靠近木頭人，按 X 攻擊" },
+    { name: "攻擊練習", theme: "bamboo", medals: [50, 70], ...coach("dummy", 260, 860), tip: "追上木頭人，按 X 攻擊" },
 
     { name: "冰雪峽谷", theme: "ice", medals: [20, 30],
       ...down([], [[330, 270]], [[260, 90]]),

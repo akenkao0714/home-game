@@ -84,7 +84,7 @@ const LEVELS = (() => {
       boulders: [[800, 560, 2, 150, 2.5]],
       enemies: [["slime", 480, 720, 0, 45], ["slime", 220, 440, 2, 45]] },
 
-    { name: "攻擊練習", theme: "bamboo", medals: [35, 50], ...coach("dummy", 260, 860), tip: "靠近木頭人，按 X 攻擊" },
+    { name: "攻擊練習", theme: "bamboo", medals: [50, 70], ...coach("dummy", 260, 860), tip: "追上木頭人，按 X 攻擊" },
 
     { name: "冰雪峽谷", theme: "ice", medals: [20, 30],
       ...down([], [[330, 270]], [[260, 90]]),
