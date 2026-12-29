@@ -2099,12 +2099,12 @@ const Core = (() => {
   };
   // 血量低於 30% 進入狂暴：先停頓吼叫，之後蓄力、走路和出招間隔都變快，火球與震波多一發，隕石多兩顆。
   const RAGE = { below: 0.3, roar: 0.9, windup: 1.3, walk: 1.8, wait: 0.4, again: 0.45 };
-  // 大絕招：血量降到 at 以下時使用一次，期間打不到 BOSS，只能閃躲。
+  // 大絕招：血量降到 at 的每個比例時各使用一次，期間打不到 BOSS，只能閃躲。
   //   熔岩怪：地面輪流噴發，每 beat 秒一次，先標示 warn 秒；只有 safe 格是安全的，每次移動 steps 格。
   //   星星怪：貼地光波從一側掃過全場，一波接一波，要跳過。
   //   巨龍：整片火海，只有會移動的安全區沒有火，還要跳過火波。
-  const ULT = { at: 0.6, time: 10, high: 250, cell: 60, safe: 4, beat: 1.65, warn: 1.2, burn: 0.4, steps: [0, 2, 3, -2, -3, 2],
-    zone: 210, drift: 105, star: [0, 1.1, 2.2, 4.9, 6, 7.1], dragon: [2.4, 4.7, 7], speed: 330 };
+  const ULT = { at: [0.6, 0.2], time: 10, high: 250, cell: 60, safe: 3, beat: 1.65, warn: 1.2, burn: 0.4, steps: [0, 2, 3, -2, -3, 2],
+    zone: 160, drift: 105, star: [0, 1.1, 2.2, 4.9, 6, 7.1], dragon: [2.4, 4.7, 7], speed: 330 };
   // BOSS 的行動：和玩家保持距離，連挨 combo 下就跳開。edge 為飛行與落地離畫面邊緣的最小距離，留給玩家躲。
   const BOSS = { walk: 70, close: 100, far: 230, combo: 3, edge: 110, high: 230, away: 520, hop: 150, drop: 110 };
   // BOSS 關玩家有 5 格血：被打到扣一格、往後彈開並短暫無敵，扣完就整關重來。
@@ -2259,7 +2259,7 @@ const Core = (() => {
       dash: 0, dashWait: 0, airDash: true, airJump: true,
       hp: level.enemies.map(e => e.hp), shots: [],
       foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.boss ? 1 : 0, next: 0,
-        x: (e.x1 + e.x2 - e.w) / 2, lift: 0, combo: 0, from: 0, to: 0, aim: 0, ult: false, dance: false })), shield: level.enemies.map(e => Boolean(e.shield)),
+        x: (e.x1 + e.x2 - e.w) / 2, lift: 0, combo: 0, from: 0, to: 0, aim: 0, ult: 0, dance: false })), shield: level.enemies.map(e => Boolean(e.shield)),
       broken: level.cracks.map(() => false), taken: level.pickups.map(() => false),
       crumbled: level.crumbles.map(() => -1), deaths: 0, won: false, events: [] };
   }
@@ -2596,8 +2596,8 @@ const Core = (() => {
     if (!before && raging(s, level, i)) {
       Object.assign(foe, { act: null, t: 0, combo: 0, wait: RAGE.roar });
       s.events.push("rage");
-    } else if (e.boss && level.arena && !foe.ult && s.hp[i] > 0 && s.hp[i] <= e.hp * ULT.at) {
-      Object.assign(foe, { act: "ult", ult: true, t: 0, combo: 0, from: foe.x, aim: s.x + W / 2 });
+    } else if (e.boss && level.arena && s.hp[i] > 0 && s.hp[i] <= e.hp * ULT.at[foe.ult]) {
+      Object.assign(foe, { act: "ult", ult: foe.ult + 1, t: 0, combo: 0, from: foe.x, aim: s.x + W / 2 });
       s.shots = [];
       s.events.push("ult");
     } else if (e.boss && s.hp[i] > 0 && ++foe.combo >= BOSS.combo) evade(s, e, foe);
@@ -2870,7 +2870,7 @@ const LEVELS = (() => {
       jets: [[390, 1, 1, 1.5], [710, 1, 1, 1.5, 1.6], [630, 2, 0.9, 1.4]],
       enemies: [["slime", 490, 670, 1, 45], ["slime", 490, 620, 3, 45], ["slime", 715, 850, 3, 45]] },
 
-    { name: "熔岩怪", theme: "lava", medals: [40, 55], ...arena("magma", 400, 720), tip: "打倒熔岩怪，拿到靴子" },
+    { name: "熔岩怪", theme: "lava", medals: [55, 75], ...arena("magma", 400, 720), tip: "打倒熔岩怪，拿到靴子" },
 
     { name: "螢光菇林", theme: "mushroom", medals: [18, 25], mirror: true,
       ...loop([[120, 240]], [[260, 240]]),
@@ -2905,7 +2905,7 @@ const LEVELS = (() => {
       jets: [[390, 0, 0.8, 1.4], [500, 1, 0.8, 1.4, 0.6], [240, 2, 0.8, 1.5]],
       enemies: [["golem", 520, 790, 0, 40], ["spiny", 480, 600, 2, 50], ["golem", 690, 850, 2, 35]] },
 
-    { name: "星星怪", theme: "space", medals: [45, 65], ...arena("star", 370, 700), tip: "打倒星星怪，拿到翅膀" },
+    { name: "星星怪", theme: "space", medals: [60, 85], ...arena("star", 370, 700), tip: "打倒星星怪，拿到翅膀" },
 
     { name: "雲海浮島", theme: "cloud", medals: [24, 36],
       ...up([[640, 90]], [[220, 240]], [[200, 90]]),
@@ -2941,7 +2941,7 @@ const LEVELS = (() => {
       enemies: [["slime", 245, 325, 0, 45], ["knight", 420, 545, 0, 40], ["golem", 565, 665, 1, 35], ["spiny", 100, 148, 1, 30],
         ["slime", 190, 390, 2, 55], ["knight", 520, 670, 2, 40], ["golem", 770, 870, 2, 35]] },
 
-    { name: "巨龍", theme: "dragon", medals: [55, 85], ...arena("dragon", 340, 700), tip: "打倒巨龍！" }
+    { name: "巨龍", theme: "dragon", medals: [70, 100], ...arena("dragon", 340, 700), tip: "打倒巨龍！" }
   ];
   let no = 0;
   return list.map(l => ({ ...l, no: l.arena ? no : ++no }));
@@ -6523,7 +6523,7 @@ const Zhuyin = (() => {
     更ㄍㄥˋ 高ㄍㄠ 戰ㄓㄢˋ 斧ㄈㄨˇ 打ㄉㄚˇ 破ㄆㄛˋ 裂ㄌㄧㄝˋ 牆ㄑㄧㄤˊ 二ㄦˋ 段ㄉㄨㄢˋ 上ㄕㄤˋ 的ㄉㄜ˙ 閃ㄕㄢˇ 電ㄉㄧㄢˋ 倒ㄉㄠˇ 巨ㄐㄩˋ
     學ㄒㄩㄝˊ 會ㄏㄨㄟˋ 新ㄒㄧㄣ 技ㄐㄧˋ 能ㄋㄥˊ 往ㄨㄤˇ 前ㄑㄧㄢˊ 了ㄌㄜ˙ 登ㄉㄥ 頂ㄉㄧㄥˇ 成ㄔㄥˊ 功ㄍㄨㄥ 金ㄐㄧㄣ 銀ㄧㄣˊ 銅ㄊㄨㄥˊ 牌ㄆㄞˊ
     一ㄧ 玩ㄨㄢˊ 得ㄉㄜˊ 終ㄓㄨㄥ 點ㄉㄧㄢˇ 爬ㄆㄚˊ 樓ㄌㄡˊ 梯ㄊㄧ 重ㄔㄨㄥˊ 十ㄕˊ 五ㄨˇ 境ㄐㄧㄥˋ 始ㄕˇ 遊ㄧㄡˊ 戲ㄒㄧˋ
-    用ㄩㄥˋ 壁ㄅㄧˋ 盾ㄉㄨㄣˋ 就ㄐㄧㄡˋ 不ㄅㄨˋ 你ㄋㄧˇ 好ㄏㄠˇ 棒ㄅㄤˋ 強ㄑㄧㄤˊ 太ㄊㄞˋ 是ㄕˋ 手ㄕㄡˇ 狂ㄎㄨㄤˊ 暴ㄅㄠˋ 接ㄐㄧㄝ 住ㄓㄨˋ 寶ㄅㄠˇ 大ㄉㄚˋ 絕ㄐㄩㄝˊ 招ㄓㄠ 快ㄎㄨㄞˋ 試ㄕˋ 次ㄘˋ 音ㄧㄣ 效ㄒㄧㄠˋ 怪ㄍㄨㄞˋ 物ㄨˋ`;
+    用ㄩㄥˋ 壁ㄅㄧˋ 盾ㄉㄨㄣˋ 就ㄐㄧㄡˋ 不ㄅㄨˋ 你ㄋㄧˇ 好ㄏㄠˇ 棒ㄅㄤˋ 強ㄑㄧㄤˊ 太ㄊㄞˋ 是ㄕˋ 手ㄕㄡˇ 狂ㄎㄨㄤˊ 暴ㄅㄠˋ 接ㄐㄧㄝ 住ㄓㄨˋ 寶ㄅㄠˇ 大ㄉㄚˋ 爆ㄅㄠˋ 發ㄈㄚ 嘯ㄒㄧㄠˋ 烈ㄌㄧㄝˋ 焰ㄧㄢˋ 安ㄢ 全ㄑㄩㄢˊ 區ㄑㄩ 試ㄕˋ 次ㄘˋ 音ㄧㄣ 效ㄒㄧㄠˋ 怪ㄍㄨㄞˋ 物ㄨˋ`;
   // 同一個字在這些詞裡讀音不同。
   const WORDS = { "空白": ["ㄎㄨㄥˋ", "ㄅㄞˊ"], "石頭": ["ㄕˊ", "ㄊㄡ˙"], "旗子": ["ㄑㄧˊ", "ㄗ˙"], "靴子": ["ㄒㄩㄝ", "ㄗ˙"], "一關": ["ㄧˋ", "ㄍㄨㄢ"] };
   const sounds = new Map(TABLE.split(/\s+/).map(v => [v[0], v.slice(1)])), missing = new Set();
@@ -6574,6 +6574,8 @@ const Climb = (() => {
     double: { name: "二段跳", how: "空中再按 Z" }
   };
   const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧" };
+  // BOSS 大絕招的名字，發動時顯示在血條下方。
+  const ULTIMATE = { magma: "火山大爆發！", star: "星光大海嘯！", dragon: "烈焰火海！" };
   const PRAISE = { gold: "太強了！你是高手！", silver: "你好強！", bronze: "你好棒！" };
   const RETRY_DELAY = 4200, SKIP_DELAY = 1500; // BOSS 關血扣完後，BOSS 跳舞到 RETRY（毫秒）整關重來；過了 SKIP 可以按 Z 提早重來
   const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略跳躍鍵，避免誤跳過過關畫面
@@ -6850,7 +6852,7 @@ const Climb = (() => {
     }
     if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
     if (event === "lose") { lostAt = performance.now(); banner = { text: "再試一次！", life: 9, top: true }; }
-    if (event === "ult") { banner = { text: "大絕招！快躲開！", life: 2.4, top: true }; flash = 0.2; shake = 1; }
+    if (event === "ult") { banner = { text: ULTIMATE[level.enemies[level.boss].type], life: 2.6, top: true }; flash = 0.2; shake = 1; }
     if (event === "erupt" || event === "burn") shake = Math.max(shake, 0.25);
     if (event === "rage") { banner = { text: "BOSS 狂暴了！", life: 1.8, top: true }; flash = 0.15; shake = 0.8; }
     if (event === "swap") swapped = true;
@@ -7058,6 +7060,13 @@ const Climb = (() => {
     }
   }
 
+  // 大絕招的躲法提示：安全區上方寫字並跟著移動；沒有安全區的光波則提示跳過。
+  function safety(now) {
+    const foe = s.foes[level.boss], zone = Core.blaze(s, level), bob = 2 * Math.round(Math.sin(now / 130) * 2);
+    if (zone) text("安全區", zone.x + zone.w / 2, 276 + bob, 28, "#8dffab");
+    else if (foe.act === "ult" && level.enemies[level.boss].type === "star" && foe.t < Core.MOVES.ult.stop) text("跳過光波！", 480, 290 + bob, 36, "#8ff3ea");
+  }
+
   // BOSS 的血條放在畫面上方，白線是進入狂暴的位置；狂暴時畫面邊緣泛紅。
   function bossBar(now) {
     const hp = s.hp[level.boss], { hp: full } = level.enemies[level.boss], rage = Core.raging(s, level, level.boss);
@@ -7133,7 +7142,7 @@ const Climb = (() => {
     effects(dt);
     ctx.restore();
     if (level.arena && started && !s.won) bossBar(now);
-    if (level.arena && !s.won) lifeBar(now);
+    if (level.arena && !s.won) { safety(now); lifeBar(now); }
     if (s.lost && now - lostAt > RETRY_DELAY) reset();
     if (s.won) victory(now);
     else if (!started) intro();

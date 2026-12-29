@@ -20,6 +20,8 @@ const Climb = (() => {
     double: { name: "二段跳", how: "空中再按 Z" }
   };
   const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧" };
+  // BOSS 大絕招的名字，發動時顯示在血條下方。
+  const ULTIMATE = { magma: "火山大爆發！", star: "星光大海嘯！", dragon: "烈焰火海！" };
   const PRAISE = { gold: "太強了！你是高手！", silver: "你好強！", bronze: "你好棒！" };
   const RETRY_DELAY = 4200, SKIP_DELAY = 1500; // BOSS 關血扣完後，BOSS 跳舞到 RETRY（毫秒）整關重來；過了 SKIP 可以按 Z 提早重來
   const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略跳躍鍵，避免誤跳過過關畫面
@@ -296,7 +298,7 @@ const Climb = (() => {
     }
     if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
     if (event === "lose") { lostAt = performance.now(); banner = { text: "再試一次！", life: 9, top: true }; }
-    if (event === "ult") { banner = { text: "大絕招！快躲開！", life: 2.4, top: true }; flash = 0.2; shake = 1; }
+    if (event === "ult") { banner = { text: ULTIMATE[level.enemies[level.boss].type], life: 2.6, top: true }; flash = 0.2; shake = 1; }
     if (event === "erupt" || event === "burn") shake = Math.max(shake, 0.25);
     if (event === "rage") { banner = { text: "BOSS 狂暴了！", life: 1.8, top: true }; flash = 0.15; shake = 0.8; }
     if (event === "swap") swapped = true;
@@ -504,6 +506,13 @@ const Climb = (() => {
     }
   }
 
+  // 大絕招的躲法提示：安全區上方寫字並跟著移動；沒有安全區的光波則提示跳過。
+  function safety(now) {
+    const foe = s.foes[level.boss], zone = Core.blaze(s, level), bob = 2 * Math.round(Math.sin(now / 130) * 2);
+    if (zone) text("安全區", zone.x + zone.w / 2, 276 + bob, 28, "#8dffab");
+    else if (foe.act === "ult" && level.enemies[level.boss].type === "star" && foe.t < Core.MOVES.ult.stop) text("跳過光波！", 480, 290 + bob, 36, "#8ff3ea");
+  }
+
   // BOSS 的血條放在畫面上方，白線是進入狂暴的位置；狂暴時畫面邊緣泛紅。
   function bossBar(now) {
     const hp = s.hp[level.boss], { hp: full } = level.enemies[level.boss], rage = Core.raging(s, level, level.boss);
@@ -579,7 +588,7 @@ const Climb = (() => {
     effects(dt);
     ctx.restore();
     if (level.arena && started && !s.won) bossBar(now);
-    if (level.arena && !s.won) lifeBar(now);
+    if (level.arena && !s.won) { safety(now); lifeBar(now); }
     if (s.lost && now - lostAt > RETRY_DELAY) reset();
     if (s.won) victory(now);
     else if (!started) intro();

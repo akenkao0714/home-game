@@ -12,7 +12,7 @@ function play(n,without){
  if(without==='axe'){L.gear=L.gear.filter(w=>w!=='axe');L.pickups=[]}
  const s=Core.create(L);
  let plan,k=0,held=false;
- for(let i=0;!s.won&&s.t<(without?24:50);i++){
+ for(let i=0;!s.won&&s.t<(without?24:80);i++){
   if(i%12===0){const c=Bot.choose(s,L,{plan,k,held});plan=c.plan;k=c.k}
   const a=Bot.intent(s,L,plan,k++);
   Core.tick(s,L,{dx:a.dx,dy:a.dy,hold:a.hold,jump:a.hold&&!held,dash:a.dash,act:a.act,swap:a.swap});
@@ -123,15 +123,15 @@ function rules(){
   assert(top>450&&s.life===5,'飛出畫面、來得及躲');
   // 不會站著挨打：貼著一直揮劍，最多連中 3 下就跳開；而且玩家在角落時不吐息。
   s=Core.create(l);let row=0,most=0,hops=0;
-  for(let i=0;i<50/H&&s.hp[0]>0;i++){const f=s.foes[0],b=Core.foeBox(s,l,0),act=f.act;s.safe=1;s.life=5;s.weapon='sword';
+  for(let i=0;i<80/H&&s.hp[0]>0;i++){const f=s.foes[0],b=Core.foeBox(s,l,0),act=f.act;s.safe=1;s.life=5;s.weapon='sword';
    Core.tick(s,l,{dx:Math.sign(b.x+b.w/2-s.x-14),dy:0,act:true});
    for(const e of s.events){if(e[0]==='enemy')most=Math.max(most,++row);if(e==='evade')hops++}if(s.events.includes('rage')||s.events.includes('ult')||s.events.includes('evade'))row=0;s.events=[];
    if(!act&&f.act==='breath')assert((s.x+14>f.x+boss.w/2?960-f.x-boss.w:f.x)>=230,'角落不吐息');
    assert(f.x>=100&&f.x+boss.w<=860)}
   assert(most<=3&&hops>=2,`BOSS 會跳開 ${most} ${hops}`);
-  // 大絕招：血量降到 60% 用一次，持續約 10 秒，期間打不到 BOSS；站著不動會受傷，照安全區走或跳過光波就完全不會受傷。
-  for(const dodge of [false,true])for(const x of [60,300,480,700,880]){
-   s=Core.create(l);s.hp[0]=Math.floor(boss.hp*.6)+1;s.foes[0].wait=9;s.foes[0].x=x<480?x+40:x-20-boss.w;s.x=x;s.facing=x<480?1:-1;s.weapon='sword';
+  // 大絕招：血量降到 60% 與 20% 各用一次，持續約 10 秒，期間打不到 BOSS；站著不動會受傷，照安全區走或跳過光波就完全不會受傷。
+  for(const [n,at] of [.6,.2].entries())for(const dodge of [false,true])for(const x of [60,300,480,700,880]){
+   s=Core.create(l);s.foes[0].ult=n;s.hp[0]=Math.floor(boss.hp*at)+1;s.foes[0].wait=9;s.foes[0].x=x<480?x+40:x-20-boss.w;s.x=x;s.facing=x<480?1:-1;s.weapon='sword';
    for(let i=0;i<40&&s.foes[0].act!=='ult';i++)Core.tick(s,l,{dx:0,dy:0,act:i===0});
    assert.equal(s.foes[0].act,'ult');const hp=s.hp[0];s.life=5;s.safe=0;let time=0,held=false;
    while(s.foes[0].act==='ult'&&!s.lost){
@@ -140,7 +140,7 @@ function rules(){
     Core.tick(s,l,dodge?{dx,dy:0,jump,hold:held,act:true}:{dx:0,dy:0});if(!dodge)s.life=Math.max(s.life,1);if(z&&z.on||s.shots.length)time+=H;
    }
    assert.equal(s.hp[0],hp);if(dodge)assert.equal(s.life,5,`${l.name} 大絕招躲得掉 ${x}`);else assert(s.life<=4,`${l.name} 站著會受傷 ${x}`);
-   if(dodge&&!s.lost){assert.equal(s.foes[0].ult,true);assert(Core.MOVES.ult.stop-Core.MOVES.ult.windup===10)}
+   if(dodge&&!s.lost){assert.equal(s.foes[0].ult,n+1);assert(Core.MOVES.ult.stop-Core.MOVES.ult.windup===10)}
   }
   // 玩家有 5 格血：被打到扣一格、彈開、短暫無敵，不退回起點，BOSS 的血也不恢復；扣完才輸。
   s=Core.create(l);s.hp[l.boss]=9;s.foes[0].wait=99;assert.equal(s.life,5);
@@ -173,7 +173,7 @@ else{
  assert.equal(LEVELS.length,18);
  const Zhuyin=require('../rush/climb/zhuyin.js');
  LEVELS.forEach(l=>Zhuyin.split(l.name+l.tip));Object.values(Core.WEAPONS).forEach(w=>Zhuyin.split(w.name));
- const lines=require('fs').readFileSync(require('path').join(__dirname,'../rush/climb/game.js'),'utf8').match(/(HINTS|PRAISE) = .*|text: .*/g);assert(lines.length>5);lines.forEach(v=>Zhuyin.split(v));
+ const lines=require('fs').readFileSync(require('path').join(__dirname,'../rush/climb/game.js'),'utf8').match(/(HINTS|PRAISE|ULTIMATE) = .*|text: .*|text\("[^"]+"/g);assert(lines.length>5);lines.forEach(v=>Zhuyin.split(v));
  assert.deepEqual([...Zhuyin.missing],[],'關卡文字都要有注音');
  assert.equal(new Set(LEVELS.filter(l=>!l.arena).map(l=>l.theme)).size,15,'一般關卡背景都不同');
  LEVELS.forEach((raw,n)=>{

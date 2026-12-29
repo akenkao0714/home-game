@@ -40,12 +40,12 @@ const Core = (() => {
   };
   // 血量低於 30% 進入狂暴：先停頓吼叫，之後蓄力、走路和出招間隔都變快，火球與震波多一發，隕石多兩顆。
   const RAGE = { below: 0.3, roar: 0.9, windup: 1.3, walk: 1.8, wait: 0.4, again: 0.45 };
-  // 大絕招：血量降到 at 以下時使用一次，期間打不到 BOSS，只能閃躲。
+  // 大絕招：血量降到 at 的每個比例時各使用一次，期間打不到 BOSS，只能閃躲。
   //   熔岩怪：地面輪流噴發，每 beat 秒一次，先標示 warn 秒；只有 safe 格是安全的，每次移動 steps 格。
   //   星星怪：貼地光波從一側掃過全場，一波接一波，要跳過。
   //   巨龍：整片火海，只有會移動的安全區沒有火，還要跳過火波。
-  const ULT = { at: 0.6, time: 10, high: 250, cell: 60, safe: 4, beat: 1.65, warn: 1.2, burn: 0.4, steps: [0, 2, 3, -2, -3, 2],
-    zone: 210, drift: 105, star: [0, 1.1, 2.2, 4.9, 6, 7.1], dragon: [2.4, 4.7, 7], speed: 330 };
+  const ULT = { at: [0.6, 0.2], time: 10, high: 250, cell: 60, safe: 3, beat: 1.65, warn: 1.2, burn: 0.4, steps: [0, 2, 3, -2, -3, 2],
+    zone: 160, drift: 105, star: [0, 1.1, 2.2, 4.9, 6, 7.1], dragon: [2.4, 4.7, 7], speed: 330 };
   // BOSS 的行動：和玩家保持距離，連挨 combo 下就跳開。edge 為飛行與落地離畫面邊緣的最小距離，留給玩家躲。
   const BOSS = { walk: 70, close: 100, far: 230, combo: 3, edge: 110, high: 230, away: 520, hop: 150, drop: 110 };
   // BOSS 關玩家有 5 格血：被打到扣一格、往後彈開並短暫無敵，扣完就整關重來。
@@ -200,7 +200,7 @@ const Core = (() => {
       dash: 0, dashWait: 0, airDash: true, airJump: true,
       hp: level.enemies.map(e => e.hp), shots: [],
       foes: level.enemies.map(e => ({ clock: 0, dir: -1, act: null, t: 0, wait: e.boss ? 1 : 0, next: 0,
-        x: (e.x1 + e.x2 - e.w) / 2, lift: 0, combo: 0, from: 0, to: 0, aim: 0, ult: false, dance: false })), shield: level.enemies.map(e => Boolean(e.shield)),
+        x: (e.x1 + e.x2 - e.w) / 2, lift: 0, combo: 0, from: 0, to: 0, aim: 0, ult: 0, dance: false })), shield: level.enemies.map(e => Boolean(e.shield)),
       broken: level.cracks.map(() => false), taken: level.pickups.map(() => false),
       crumbled: level.crumbles.map(() => -1), deaths: 0, won: false, events: [] };
   }
@@ -537,8 +537,8 @@ const Core = (() => {
     if (!before && raging(s, level, i)) {
       Object.assign(foe, { act: null, t: 0, combo: 0, wait: RAGE.roar });
       s.events.push("rage");
-    } else if (e.boss && level.arena && !foe.ult && s.hp[i] > 0 && s.hp[i] <= e.hp * ULT.at) {
-      Object.assign(foe, { act: "ult", ult: true, t: 0, combo: 0, from: foe.x, aim: s.x + W / 2 });
+    } else if (e.boss && level.arena && s.hp[i] > 0 && s.hp[i] <= e.hp * ULT.at[foe.ult]) {
+      Object.assign(foe, { act: "ult", ult: foe.ult + 1, t: 0, combo: 0, from: foe.x, aim: s.x + W / 2 });
       s.shots = [];
       s.events.push("ult");
     } else if (e.boss && s.hp[i] > 0 && ++foe.combo >= BOSS.combo) evade(s, e, foe);

@@ -128,7 +128,7 @@ const hints = [], views = [], moments = new Set();
 const snap = (name, now) => { if (now && !moments.has(name)) { moments.add(name); views.push($$('#trailGame').toDataURL()); } }; // BOSS 狂暴與寶物落下的畫面
 let plan, k = 0, base = 0, held = false, next = 0;
 const begin = performance.now();
-while (!Climb.state().won && !Climb.state().lost && performance.now() - begin < 50000) {
+while (!Climb.state().won && !Climb.state().lost && performance.now() - begin < 65000) {
   const s = Climb.state(), L = Climb.level(), tick = Math.round(s.t * 120);
   if (tick >= next) {
     const c = Bot.choose(s, L, { plan, k: tick - base, held });
@@ -191,6 +191,6 @@ for (const job of jobs) {
       .replace('<body>', () => '<body>' + setup).replace('</body></html>', () => test + '</body></html>'));
     browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--mute-audio', '--no-first-run', '--autoplay-policy=no-user-gesture-required',
       '--user-data-dir=' + path.join(temp, 'profile'), '--window-size=1280,800', pathToFileURL(page).href], { stdio: 'ignore', cwd: temp });
-    timer = setTimeout(() => finish(false, '逾時'), 65000);
+    timer = setTimeout(() => finish(false, '逾時'), 80000);
   });
 }
