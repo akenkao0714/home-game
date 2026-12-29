@@ -83,7 +83,7 @@ const audio = ${JSON.stringify(fs.readFileSync(path.join(root, 'rush/climb/audio
 // 最大聲的 0.1 秒平均音量。
 const loud = (data, scale, rate) => { let top = 0; const n = rate / 10; for (let i = 0; i + n <= data.length; i += 441) { let sum = 0; for (let k = 0; k < n; k++) sum += data[i + k] ** 2; top = Math.max(top, Math.sqrt(sum / n) * scale); } return +top.toFixed(3); };
 const volume = {}, rate = 44100;
-for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill', 'hurt', 'warn', 'slam', 'thrust', 'fireball', 'breath', 'meteor', 'rage', 'bossdown', 'lose', 'dive', 'sky', 'drop', 'evade', 'ult', 'erupt', 'wave', 'burn', 'dance']) {
+for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill', 'hurt', 'warn', 'slam', 'thrust', 'fireball', 'breath', 'meteor', 'rage', 'bossdown', 'lose', 'dive', 'sky', 'drop', 'evade', 'ult', 'erupt', 'wave', 'burn', 'dance', 'bump']) {
   let context;
   const fake = { AudioContext: function () { context = new OfflineAudioContext(1, rate * 1.5, rate); context.resume = () => {}; return context; } };
   const kit = new Function('window', audio + ';return Sound')(fake);
