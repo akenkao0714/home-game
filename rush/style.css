@@ -69,7 +69,8 @@ b{color:var(--tone)}
 #screen{outline:2px solid var(--tone);box-shadow:0 0 22px var(--glow);overflow:hidden;background:#060623;position:relative}
 #game{outline:0;touch-action:none;aspect-ratio:16/9;cursor:crosshair}
 #controls{color:#e3e7ff;padding:.4em .9em;background:#07061de0;text-align:center;word-spacing:.3em}
-#trail{font-size:clamp(16px,2.7vh,26px);gap:1svh}
+/* 遊戲外圍用素色深底，按鍵說明才看得清楚 */
+#trail{background:#0d0b22;font-size:clamp(16px,2.7vh,26px);gap:1svh}
 /* 國字右邊直排注音；聲調在右側，輕聲在上方 */
 .zh{display:inline-flex;align-items:center;margin-right:.1em;white-space:nowrap}
 .zh i{position:relative;display:inline-flex;flex-direction:column;font-style:normal;font-size:.42em;line-height:.92;letter-spacing:0;margin-left:.08em;padding-right:.7em}
@@ -87,10 +88,9 @@ b{color:var(--tone)}
 #trailLevels .gold{background:#ffc931}#trailLevels .silver{background:#dfe6f2}#trailLevels .bronze{background:#d8844a}
 #trailScreen{outline:2px solid var(--tone);box-shadow:0 0 22px var(--glow);overflow:hidden;background:#060623}
 #trailGame{outline:0;aspect-ratio:16/9;image-rendering:auto;touch-action:none}
-#trailControls{display:flex;flex-wrap:wrap;justify-content:center;gap:.1em 1.4em;font-size:1.25em;font-weight:bold;color:#fff;padding:.3em .9em;background:#07061de0;text-align:center}
+#trailControls{display:flex;flex-wrap:wrap;justify-content:center;gap:.1em 1.4em;font-size:1.25em;font-weight:bold;color:#fff;padding:.3em .9em;text-align:center}
 #trailControls>span{display:inline-flex;align-items:center;white-space:pre}#trailControls .off{display:none}
 #trailControls kbd{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.5em;margin:0 .22em .16em 0;padding:0 .3em;border-radius:.28em;background:linear-gradient(#fff,#dcd8f0);color:#1b1740;font:inherit;line-height:1;box-shadow:0 .16em 0 #8a82b8,0 .16em 0 2px #0d0a24,0 0 0 2px #0d0a24}
-#trailControls kbd.space{min-width:2.7em}#trailControls kbd.space::after{content:"";width:1.3em;height:.32em;border:.12em solid #1b1740;border-top:0;margin-top:.2em}
 #trailMusic.off{opacity:.45;text-decoration:line-through}#trailLevels button:disabled{opacity:.35}
 #touch,#trailTouch{display:none}
 #letters{display:contents}#touch[data-mode=type]>button{display:none}

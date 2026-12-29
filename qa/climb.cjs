@@ -112,6 +112,12 @@ function rules(){
  // 魔王活著時終點不開放。
  [L,s]=make({floors:base.floors.slice(0,1),enemies:[['dragon',200,320,0,0]]});s.x=895;run(s,L,.1);assert.equal(s.won,false);
  s.hp[0]=0;run(s,L,.1);assert.equal(s.won,true);
+ // 爬梯：身體過半時按左右會順勢爬上樓；還不到一半則離開梯子；往下爬時不會被拉回去。
+ for(const dx of [-1,1])for(const [above,floor] of [[18,1],[30,0]]){
+  [L,s]=make({ladders:[[400,0,1]]});s.x=406;Core.tick(s,L,{dx:0,dy:-1});assert.equal(s.ladder,0);s.y=180-40+above;
+  Core.tick(s,L,{dx,dy:0,turn:true});run(s,L,.4);assert.deepEqual([s.floor,s.onGround,s.ladder,s.y],[floor,true,-1,floor?140:290],`爬梯 ${dx} ${above}`);
+ }
+ [L,s]=make({ladders:[[400,0,1]]});s.x=406;s.y=140;s.floor=1;for(let i=0;i<60;i++)Core.tick(s,L,{dx:1,dy:1,turn:i===10});assert(s.y>150,'往下爬');
  // 二段跳不能從下層跳上樓、也不能碰到上層的終點。
  [L,s]=make({});s.x=890;
  for(let i=0;i<240;i++){Core.tick(s,L,{dx:0,dy:0,jump:i===0||i===40,hold:true});assert.equal(s.floor,0)}

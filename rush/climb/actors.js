@@ -1238,7 +1238,7 @@ const Actors = (() => {
     c.globalAlpha = 1;
     rect(c, "#1b183277", o.x - 16, o.y - 1, 32, 3);
     hold(c, o.type, o.x - (o.type === "bow" ? 8 : 16), y + (o.type === "bow" ? 0 : 14), o.type === "bow" ? 0 : -.75, 1);
-    rect(c, ink, o.x - 10, y - 46, 20, 18); rect(c, "#fff4bc", o.x - 8, y - 44, 16, 14); rect(c, ink, o.x + 1, y - 42, 3, 10); rect(c, ink, o.x - 4, y - 35, 5, 3);
+    rect(c, ink, o.x - 10, y - 46, 20, 18); rect(c, "#fff4bc", o.x - 8, y - 44, 16, 14); for (let i = 0; i < 5; i++) for (const q of [i, 4 - i]) rect(c, ink, o.x - 5 + q * 2, y - 42 + i * 2, 2, 2); // X
   }
 
   // ---------- 技能寶物：懸在終點上方，過關頁也用同一個圖示 ----------

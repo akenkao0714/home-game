@@ -42,14 +42,19 @@ check('沒有劍不能攻擊', !Climb.state().attack && $$('#trailAct').classLis
 pick(6); await tap('KeyC');
 check('C 衝刺', Climb.state().x !== Climb.level().start.x);
 check('第 6 關起顯示衝刺', !$$('#trailDash').classList.contains('off'));
-check('按鍵說明只有跳、攻擊、衝刺、換武器', document.querySelectorAll('#trailControls > span').length === 4);
+check('按鍵說明', [...document.querySelectorAll('#trailControls kbd')].map(k => k.textContent).join('') === '←→↑↓ZXCR');
+pick(13); await wait(100);
+const row = [...document.querySelectorAll('#trailControls > span')].map(e => e.getBoundingClientRect());
+check('按鍵說明排成一行', row.length === 6 && row.every(r => r.width && Math.abs(r.top - row[0].top) < 3) && row[5].right <= innerWidth);
+check('整頁不用捲動', document.documentElement.scrollHeight <= innerHeight);
+await tap('KeyZ'); check('Z 跳', !Climb.state().onGround);
 pick(13); await tap('KeyR');
 check('R 切換弓箭', Climb.state().weapon === 'bow');
 await tap('KeyX');
 check('X 射箭', Climb.state().attack || Climb.state().arrows.length);
 await tap('Escape');
 check('Esc 重來', Climb.state().t === 0);
-for (const old of ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'MetaLeft', 'MetaRight']) await tap(old);
+for (const old of ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'Space', 'MetaLeft', 'MetaRight']) await tap(old);
 check('舊按鍵與 Win 鍵不會觸發遊戲', !Climb.state().started && Climb.state().t === 0);
 const b = $$('#trailTouch [data-key=KeyC]');
 b.setPointerCapture = () => {};
@@ -74,7 +79,7 @@ while (!Climb.state().won && performance.now() - begin < 50000) {
     next = tick + 12;
   }
   const a = Bot.intent(s, L, plan, tick - base), air = tick - base - plan.jumpAt;
-  set('ArrowLeft', a.dx < 0); set('ArrowRight', a.dx > 0); set('ArrowUp', a.dy < 0); set('ArrowDown', a.dy > 0); set('Space', a.hold);
+  set('ArrowLeft', a.dx < 0); set('ArrowRight', a.dx > 0); set('ArrowUp', a.dy < 0); set('ArrowDown', a.dy > 0); set('KeyZ', a.hold);
   set('KeyC', air >= plan.dash && air < plan.dash + 6); // 畫面每幀才判斷一次，容許幾個刻度的誤差
   set('KeyX', Boolean(a.act) && !down.has('KeyX')); set('KeyR', Boolean(a.swap) && !down.has('KeyR'));
   held = a.hold;

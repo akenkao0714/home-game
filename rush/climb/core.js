@@ -5,7 +5,7 @@ const Core = (() => {
 
   const STEP = 1 / 120, W = 28, H = 40, WIDTH = 960;
   const SPEED = 200, CLIMB = 140, GRAVITY = 1600, JUMP = 560;
-  const SHORT_JUMP = 330;      // 放開空白鍵後，上升速度最多剩這麼多
+  const SHORT_JUMP = 330;      // 放開跳躍鍵後，上升速度最多剩這麼多
   const BUFFER = 0.12;         // 落地前這段時間內按跳也算數
   const COYOTE = 0.08;         // 剛離開平台邊緣仍可起跳
   const DEAD = 0.55, SAFE = 1.2;
@@ -173,7 +173,7 @@ const Core = (() => {
 
   function create(level) {
     return { t: 0, x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, facing: 1 * level.floors[0].dir,
-      ladder: -1, floor: 0, mover: -1, buffer: 0, coyote: 0, rising: false, detached: false,
+      ladder: -1, floor: 0, mover: -1, buffer: 0, coyote: 0, rising: false, detached: false, mount: false,
       dead: 0, safe: 0, cooldown: 0, attack: null, arrows: [], owned: [...level.gear], weapon: level.gear[0] || null,
       dash: 0, dashWait: 0, airDash: true, airJump: true,
       hp: level.enemies.map(e => e.hp), shots: [],
@@ -443,7 +443,7 @@ const Core = (() => {
     });
   }
 
-  // input：dx、dy 為 -1/0/1；jump、act、dash、swap、turn 只在按下的那一刻為 true；hold 為空白鍵是否按著。
+  // input：dx、dy 為 -1/0/1；jump、act、dash、swap、turn 只在按下的那一刻為 true；hold 為跳躍鍵是否按著。
   function tick(s, level, input) {
     if (s.won) return;
     s.t += STEP;
@@ -474,7 +474,9 @@ const Core = (() => {
       s.events.push("dash");
     }
 
-    if (s.ladder >= 0 && (input.jump || (input.turn && dx))) {
+    // 爬梯時身體有一半以上高過樓板，按左右就順勢爬上去；還不到一半則離開梯子。
+    s.mount = s.ladder >= 0 && dy <= 0 && (s.mount || dx !== 0 && s.y + H / 2 <= level.ladders[s.ladder].top);
+    if (s.ladder >= 0 && !s.mount && (input.jump || (input.turn && dx))) {
       s.detached = Boolean(dy);
       s.vy = 0;
       s.ladder = -1;
@@ -489,7 +491,7 @@ const Core = (() => {
         const l = level.ladders[s.ladder];
         s.x = l.x + (l.w - W) / 2;
         s.vx = 0;
-        s.vy = dy * CLIMB;
+        s.vy = s.mount ? -CLIMB * 2 : dy * CLIMB;
         s.onGround = s.rising = false;
         s.mover = -1;
         s.floor = l.low;

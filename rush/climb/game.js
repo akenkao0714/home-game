@@ -10,16 +10,16 @@ const Climb = (() => {
   const SAVE = "climb-game-v3", OLD = "climb-game-v2", KEPT = 2; // 舊紀錄只有前 2 關地形沒變
   const MEDALS = { gold: ["金牌", "#ffc931", "#fff0a8", "#b9780f"], silver: ["銀牌", "#cdd7e8", "#ffffff", "#7c88a3"],
     bronze: ["銅牌", "#d8844a", "#ffc797", "#8a4722"] };
-  const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "KeyX", "KeyC", "KeyR", "Escape"]);
+  const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyZ", "KeyX", "KeyC", "KeyR", "Escape"]);
   // 正式發布時改為 true：過關才解鎖下一關。
   const LOCKED = false;
   const SKILLS = {
     dash: { name: "衝刺", how: "按 C 往前衝" },
-    double: { name: "二段跳", how: "空中再按空白鍵" }
+    double: { name: "二段跳", how: "空中再按 Z" }
   };
   const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧" };
   const PRAISE = { gold: "太強了！你是高手！", silver: "你好強！", bronze: "你好棒！" };
-  const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略空白鍵，避免誤跳過過關畫面
+  const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略跳躍鍵，避免誤跳過過關畫面
 
   let save = { best: [], music: true };
   try {
@@ -70,8 +70,8 @@ const Climb = (() => {
     gear();
   }
 
-  // 說明列的文字：按鍵畫成鍵帽，「_」是長長的空白鍵。
-  const keycaps = value => value.split(" ").map(v => /^[A-Z]$/.test(v) ? `<kbd>${v}</kbd>` : v === "_" ? "<kbd class=\"space\" aria-label=\"空白鍵\"></kbd>" : Zhuyin.html(v)).join("");
+  // 說明列的文字：按鍵畫成鍵帽。
+  const keycaps = value => value.split(" ").map(v => /^[A-Z←→↑↓]$/.test(v) ? `<kbd>${v}</kbd>` : Zhuyin.html(v)).join("");
 
   // 說明列：沒有的能力變淡，並顯示手上的武器。
   function gear() {
@@ -119,7 +119,7 @@ const Climb = (() => {
     if (held.has(key)) return;
     if (key === "Escape") return reset();
     if (s.won) {
-      if (key !== "Space") return;
+      if (key !== "KeyZ") return;
       held.add(key);
       // choose() 會清空輸入，所以這次按鍵不會讓新關卡開始計時或起跳。
       if (performance.now() - wonAt >= NEXT_DELAY) choose((index + 1) % levels.length);
@@ -127,7 +127,7 @@ const Climb = (() => {
     }
     started = true;
     held.add(key);
-    if (key === "Space") pressed.jump = true;
+    if (key === "KeyZ") pressed.jump = true;
     if (key === "KeyX") pressed.act = true;
     if (key === "KeyC") pressed.dash = true;
     if (key === "KeyR") pressed.swap = true;
@@ -166,9 +166,9 @@ const Climb = (() => {
         if (!event.repeat) music();
         return;
       }
+      // 空白鍵在遊戲中沒有作用，也不讓網頁捲動；用 Tab 選到按鈕時保留原本功能。
+      if (key === "Space" && event.target.tagName !== "BUTTON") event.preventDefault();
       if (!GAME_KEYS.has(key)) return;
-      // 用 Tab 選到按鈕時，保留空白鍵的原本功能。
-      if (event.target.tagName === "BUTTON" && key === "Space") return;
       event.preventDefault();
       if (!event.repeat) press(key);
     });
@@ -211,7 +211,7 @@ const Climb = (() => {
   function input() {
     const right = held.has("ArrowRight"), left = held.has("ArrowLeft");
     const now = { dx: right && left ? lastX : right - left, dy: held.has("ArrowDown") - held.has("ArrowUp"),
-      jump: Boolean(pressed.jump), hold: held.has("Space"), act: Boolean(pressed.act),
+      jump: Boolean(pressed.jump), hold: held.has("KeyZ"), act: Boolean(pressed.act),
       dash: Boolean(pressed.dash), swap: Boolean(pressed.swap), turn: Boolean(pressed.turn) };
     pressed = {};
     return now;
@@ -293,10 +293,10 @@ const Climb = (() => {
     }
     result = { medal };
     wonAt = performance.now();
-    // 過關當下還按著的空白鍵要記住，放開後重新按下才能進下一關。
-    const space = held.has("Space");
+    // 過關當下還按著的跳躍鍵要記住，放開後重新按下才能進下一關。
+    const jump = held.has("KeyZ");
     held.clear();
-    if (space) held.add("Space");
+    if (jump) held.add("KeyZ");
     burst(level.flag.x + 20, level.flag.y + 20, 50, [gold, light, "#ff4150", "#7fe3ff"], 280, 1.1, 60);
     setTimeout(() => { if (active && s.won) Sound.play(level.grants ? "ability" : "medal"); }, 550);
     refresh();
@@ -434,7 +434,7 @@ const Climb = (() => {
       text(praise, 480, 402, (medal === "gold" ? 39 : 44) * beat, medal === "gold" ? "#ffe27a" : "#ffffff");
     }
     rect(ctx, "#403958", 210, 426, 540, 2);
-    text(`空白鍵 ${final ? "第 1 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
+    text(`Z ${final ? "第 1 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
   }
 
   // 拿到長劍的那一關：教按 X 打第一隻小怪。拿到弓箭的那一關：教按 R 換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。
