@@ -21,6 +21,7 @@ const Climb = (() => {
   };
   const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧" };
   const PRAISE = { gold: "太強了！你是高手！", silver: "你好強！", bronze: "你好棒！" };
+  const RETRY_DELAY = 1700; // BOSS 關血扣完後，過這段時間（毫秒）整關重來
   const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略跳躍鍵，避免誤跳過過關畫面
 
   let save = { best: [], music: true };
@@ -39,7 +40,7 @@ const Climb = (() => {
   }
 
   let index = 0, level = levels[0], s = Core.create(level);
-  let swapped = false, started, last, accumulator, result, particles, flash, shake, banner, stepY, wonAt;
+  let swapped = false, started, last, accumulator, result, particles, flash, shake, banner, stepY, wonAt, lostAt;
   const held = new Set();
   let pressed = {}, lastX = 0;
 
@@ -285,6 +286,7 @@ const Climb = (() => {
     if (event === "dash") { dashing(true); shake = Math.max(shake, 0.06); }
     if (event === "pickup") { banner = { text: `得到${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }
     if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
+    if (event === "lose") { lostAt = performance.now(); banner = { text: "再試一次！", life: 9, top: true }; }
     if (event === "rage") { banner = { text: "BOSS 狂暴了！", life: 1.8, top: true }; flash = 0.15; shake = 0.8; }
     if (event === "swap") swapped = true;
     if (event === "swap") banner = { text: Core.WEAPONS[s.weapon].name, life: 0.7 };
@@ -478,6 +480,19 @@ const Climb = (() => {
     for (let i = 0; i < 4; i++) bar("#ffd24d", tip + way * (4 + i * 5), 4 + i * 5, 5);
   }
 
+  // BOSS 關玩家的 5 格血，畫在左上角；剛失去的那一格會閃爍。
+  const HEART = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"];
+  function hearts(now) {
+    for (let i = 0; i < Core.LIFE; i++) {
+      const x = 22 + i * 42, y = 20, just = i === s.life && s.safe > 0 && now % 200 < 100;
+      const color = i < s.life ? "#ff3d5c" : just ? "#ffffff" : "#4a4260";
+      const cells = (dx, dy, fill) => HEART.forEach((row, r) => [...row].forEach((v, k) => { if (v === "1") rect(ctx, fill, x + k * 5 + dx, y + r * 5 + dy, 5, 5); }));
+      for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) cells(dx, dy, ink);
+      cells(0, 0, color);
+      if (i < s.life) rect(ctx, "#ffd0d8", x + 5, y + 5, 5, 5);
+    }
+  }
+
   // BOSS 的血條放在畫面上方，白線是進入狂暴的位置；狂暴時畫面邊緣泛紅。
   function bossBar(now) {
     const hp = s.hp[level.boss], { hp: full } = level.enemies[level.boss], rage = Core.raging(s, level, level.boss);
@@ -553,6 +568,8 @@ const Climb = (() => {
     effects(dt);
     ctx.restore();
     if (level.arena && started && !s.won) bossBar(now);
+    if (level.arena && !s.won) hearts(now);
+    if (s.lost && now - lostAt > RETRY_DELAY) reset();
     if (s.won) victory(now);
     else if (!started) intro();
     else drawHint(now);

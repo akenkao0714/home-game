@@ -89,6 +89,7 @@ const Sound = (() => {
     fireball: () => { hiss(800, 3200, 0.4, 2); tone(260, 80, 0.36, { type: "sawtooth", volume: 1 }); },
     breath: () => { hiss(700, 2600, 0.8, 1.6); tone(110, 65, 0.7, { type: "sawtooth", volume: 0.6 }); },
     meteor: () => { tone(900, 140, 0.8, { type: "triangle", volume: 0.7 }); hiss(500, 90, 0.4, 1.8, 0.8); tone(110, 40, 0.35, { type: "sine", volume: 1.2, delay: 0.85 }); },
+    lose: () => [392, 330, 262, 196].forEach((n, i) => tone(n, n * 0.97, 0.3, { type: "triangle", volume: 0.8, delay: 0.25 + i * 0.17 })),
     rage: () => { tone(130, 62, 0.95, { type: "sawtooth", volume: 0.9 }); tone(196, 88, 0.95, { type: "square", volume: 0.35 }); hiss(1800, 300, 0.95, 1.1); },
     bossdown: () => { [0, 0.16, 0.32].forEach(delay => { hiss(3200, 160, 0.4, 0.9, delay); tone(170, 40, 0.35, { type: "sine", volume: 0.8, delay }); }); [523, 659, 784, 1047].forEach((n, i) => tone(n, n, 0.25, { type: "triangle", volume: 0.5, delay: 0.55 + i * 0.09 })); },
     pickup: () => tune([523, 659, 784, 1047], 0.07, 0.2),

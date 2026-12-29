@@ -35,6 +35,8 @@ const Core = (() => {
   };
   // 血量低於 30% 進入狂暴：先停頓吼叫，之後蓄力、走路和出招間隔都變快，火球與震波多一發，隕石多兩顆。
   const RAGE = { below: 0.3, roar: 0.9, windup: 1.3, walk: 1.8, wait: 0.4, again: 0.45 };
+  // BOSS 關玩家有 5 格血：被打到扣一格、往後彈開並短暫無敵，扣完就整關重來。
+  const LIFE = 5, KNOCK = { time: 0.18, speed: 330, hop: 260 };
   // 打倒 BOSS 後，寶物從天而降，碰到就過關；沒有寶物時，倒下的動畫播完就過關。
   const PRIZE = { speed: 170, rest: 34, size: 44, end: 1.3 };
   const SHOCK = { speed: 380, range: 150 }, BALL = { speed: 260, range: 620 }, METEOR = { warn: 0.85, fall: 0.3 };
@@ -178,7 +180,7 @@ const Core = (() => {
 
   function create(level) {
     return { t: 0, x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, facing: 1 * level.floors[0].dir,
-      ladder: -1, floor: 0, mover: -1, buffer: 0, coyote: 0, rising: false, detached: false, mount: false, walk: 0, over: 0, prizeX: 0,
+      ladder: -1, floor: 0, mover: -1, buffer: 0, coyote: 0, rising: false, detached: false, mount: false, walk: 0, over: 0, prizeX: 0, life: level.arena ? LIFE : 0, lost: false, knock: 0, push: 0,
       dead: 0, safe: 0, cooldown: 0, attack: null, arrows: [], owned: [...level.gear], weapon: level.gear[0] || null,
       dash: 0, dashWait: 0, airDash: true, airJump: true,
       hp: level.enemies.map(e => e.hp), shots: [],
@@ -226,7 +228,10 @@ const Core = (() => {
     s.vx = (s.dash > 0 ? DASH_SPEED : SPEED) * dx;
     if (dx) s.facing = dx;
     s.walk = dx; // 被石頭或牆擋住時速度是 0，仍要有走路動作
-    if (dx && shiftX(s, level, s.vx * STEP)) s.vx = 0;
+    if (s.knock > 0) { // 被打到往後彈開，這段時間不能走動
+      s.knock -= STEP;
+      shiftX(s, level, s.push * KNOCK.speed * STEP);
+    } else if (dx && shiftX(s, level, s.vx * STEP)) s.vx = 0;
 
     if (takeoff) {
       s.vy = takeoff === 2 ? -JUMP2 : -JUMP;
@@ -278,6 +283,26 @@ const Core = (() => {
     }
     s.coyote = s.onGround ? COYOTE : Math.max(0, s.coyote - STEP);
     if (s.onGround) s.airDash = s.airJump = true;
+  }
+
+  // BOSS 關被打到：還有血就留在原地附近繼續打。
+  function wound(s, level) {
+    s.life--;
+    if (s.life <= 0) {
+      s.lost = true;
+      die(s, "hurt");
+      s.events.push("lose");
+      return;
+    }
+    const b = foeBox(s, level, level.boss), left = s.x + W / 2 < b.x + b.w / 2;
+    s.deaths++;
+    s.safe = SAFE;
+    s.knock = KNOCK.time;
+    s.push = left ? -1 : 1;
+    s.vy = -KNOCK.hop;
+    s.dash = 0;
+    s.rising = s.onGround = false;
+    s.events.push("hurt");
   }
 
   function die(s, cause) {
@@ -335,7 +360,7 @@ const Core = (() => {
       if (s.hp[i] <= 0) return;
       if (!e.moves) { foe.clock += STEP; return; }
       const b = enemyBox(e, foe.clock), away = s.x + W / 2 - b.x - b.w / 2, rage = raging(s, level, i);
-      const seen = e.f === s.floor && s.dead <= 0 && s.safe <= 0 && s.ladder < 0;
+      const seen = e.f === s.floor && s.dead <= 0 && (s.safe <= 0 || level.arena) && s.ladder < 0;
       if (!foe.act) {
         foe.clock += STEP * (rage ? RAGE.walk : 1);
         if (e.boss && seen && Math.abs(away) > 30) foe.dir = Math.sign(away);
@@ -483,7 +508,7 @@ const Core = (() => {
     moveFoes(s, level);
     moveArrows(s, level);
     if (s.dead > 0) {
-      s.dead -= STEP;
+      s.dead = Math.max(s.lost ? 1e-6 : 0, s.dead - STEP); // 血扣完就停在這裡，等整關重來
       if (s.dead <= 0) respawn(s, level);
       return;
     }
@@ -547,7 +572,7 @@ const Core = (() => {
     }
 
     if (s.ladder < 0 && s.y + H > level.floors[s.floor].y + 30) return die(s, "fall");
-    if (s.safe <= 0 && dangerous(s, level)) return die(s, "hurt");
+    if (s.safe <= 0 && dangerous(s, level)) return level.arena ? wound(s, level) : die(s, "hurt");
     const me = { x: s.x, y: s.y, w: W, h: H }, { flag } = level;
     if (level.boss >= 0 && s.hp[level.boss] <= 0) s.over += STEP;
     const prize = prizeBox(s, level);
@@ -562,7 +587,7 @@ const Core = (() => {
     return time <= level.medals[0] ? "gold" : time <= level.medals[1] ? "silver" : "bronze";
   }
 
-  return { STEP, W, H, WEAPONS, DASH_TIME, DASH_WAIT, MOVES, METEOR, SHOCK, RAGE, raging, prizeBox, reachable, foeBox, reachBox, shotBox, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
+  return { STEP, W, H, WEAPONS, DASH_TIME, DASH_WAIT, MOVES, METEOR, SHOCK, LIFE, RAGE, raging, prizeBox, reachable, foeBox, reachBox, shotBox, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
     enemyBox, boulderBoxes, jetPhase, dropBox, crumbleSolid };
 })();
 if (typeof module !== "undefined") module.exports = Core;

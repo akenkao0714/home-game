@@ -56,6 +56,14 @@ pick(13); await tap('KeyR');
 check('R 切換弓箭', Climb.state().weapon === 'bow');
 await tap('KeyX');
 check('X 射箭', Climb.state().attack || Climb.state().arrows.length);
+pick('B5'); await tap('KeyZ');
+let low = 5;
+for (let k = 0; k < 400 && !Climb.state().lost; k++) { const s = Climb.state(); low = Math.min(low, s.life); key('ArrowRight', s.life > 0); await wait(100); }
+key('ArrowRight', false);
+check('BOSS 關血扣完就輸', Climb.state().lost && low === 1);
+await wait(300); const shot = $$('#trailGame').toDataURL(); await wait(2200);
+check('整關重來', !Climb.state().lost && !Climb.state().started && Climb.state().life === 5 && Climb.state().hp[0] === Climb.level().enemies[0].hp);
+pick(13); await tap('KeyZ');
 await tap('Escape');
 check('Esc 重來', Climb.state().t === 0);
 for (const old of ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'Space', 'MetaLeft', 'MetaRight']) await tap(old);
@@ -67,14 +75,14 @@ check('觸控衝刺', Climb.state().dashWait > 0);
 check('每個字都有注音：' + [...Zhuyin.missing].join(''), !Zhuyin.missing.size);
 $$('#trail [data-do=home]').click(); await wait(100);
 check('回主畫面停止音樂', Climb.music().playing === -1);
-return {};
+return { shot };
 `;
 const sound = `
 const audio = ${JSON.stringify(fs.readFileSync(path.join(root, 'rush/climb/audio.js'), 'utf8'))};
 // 最大聲的 0.1 秒平均音量。
 const loud = (data, scale, rate) => { let top = 0; const n = rate / 10; for (let i = 0; i + n <= data.length; i += 441) { let sum = 0; for (let k = 0; k < n; k++) sum += data[i + k] ** 2; top = Math.max(top, Math.sqrt(sum / n) * scale); } return +top.toFixed(3); };
 const volume = {}, rate = 44100;
-for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill', 'hurt', 'warn', 'slam', 'thrust', 'fireball', 'breath', 'meteor', 'rage', 'bossdown']) {
+for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill', 'hurt', 'warn', 'slam', 'thrust', 'fireball', 'breath', 'meteor', 'rage', 'bossdown', 'lose']) {
   let context;
   const fake = { AudioContext: function () { context = new OfflineAudioContext(1, rate * 1.5, rate); context.resume = () => {}; return context; } };
   const kit = new Function('window', audio + ';return Sound')(fake);
@@ -119,7 +127,7 @@ const hints = [], views = [], moments = new Set();
 const snap = (name, now) => { if (now && !moments.has(name)) { moments.add(name); views.push($$('#trailGame').toDataURL()); } }; // BOSS 狂暴與寶物落下的畫面
 let plan, k = 0, base = 0, held = false, next = 0;
 const begin = performance.now();
-while (!Climb.state().won && performance.now() - begin < 50000) {
+while (!Climb.state().won && !Climb.state().lost && performance.now() - begin < 50000) {
   const s = Climb.state(), L = Climb.level(), tick = Math.round(s.t * 120);
   if (tick >= next) {
     const c = Bot.choose(s, L, { plan, k: tick - base, held });
@@ -138,7 +146,7 @@ while (!Climb.state().won && performance.now() - begin < 50000) {
 const s = Climb.state();
 check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌' }['${n}'] || '')); await wait(700);
 check('每個字都有注音：' + [...Zhuyin.missing].join(''), !Zhuyin.missing.size);
-return { time: +s.t.toFixed(2), deaths: s.deaths, owned: s.owned, views, shot: $$('#trailGame').toDataURL() };
+return { life: s.life, time: +s.t.toFixed(2), deaths: s.deaths, owned: s.owned, views, shot: $$('#trailGame').toDataURL() };
 `;
 
 for (const job of jobs) {

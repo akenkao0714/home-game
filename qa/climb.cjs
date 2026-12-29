@@ -123,8 +123,16 @@ function rules(){
   for(let i=0;i<400;i++)Core.tick(s,l,{dx:0,dy:0});
   assert.equal(s.won,!l.grants,'沒碰到寶物不算過關');
   if(l.grants){const p=Core.prizeBox(s,l);assert(p.x>0&&p.x+p.w<960&&p.y+p.h<=480);for(let i=0;i<200;i++)Core.tick(s,l,{dx:Math.sign(p.x+22-s.x-14),dy:0});assert.equal(s.won,true,'碰到寶物過關')}
+  {const e=l.enemies[l.boss],room=Core.MOVES.breath.reach+Core.W+40;assert(e.x1>=room&&960-e.x2>=room,'BOSS 兩側要有退路')}
+  // 玩家有 5 格血：被打到扣一格、彈開、短暫無敵，不退回起點，BOSS 的血也不恢復；扣完才輸。
+  s=Core.create(l);s.hp[l.boss]=9;assert.equal(s.life,5);
+  for(let n=4;n>=0;n--){
+   const b=Core.foeBox(s,l,l.boss);s.safe=0;s.knock=0;s.x=b.x-10;s.y=440;const x=s.x;Core.tick(s,l,{dx:0,dy:0});
+   assert.equal(s.life,n);assert.equal(s.lost,n===0);if(n){assert(s.safe>1);for(let i=0;i<30;i++)Core.tick(s,l,{dx:1,dy:0});assert(s.x<x&&s.x>100,'往後彈開');assert.equal(s.life,n,'短暫無敵')}
+  }
+  for(let i=0;i<200;i++)Core.tick(s,l,{dx:1,dy:0,act:true});assert.deepEqual([s.lost,s.life,s.won,s.hp[l.boss]],[true,0,false,9]);
   // 血量低於 30% 才狂暴，而且同樣時間內出招更多。
-  const full=l.enemies[l.boss].hp,count=hp=>{const s=Core.create(l);s.hp[l.boss]=hp;let n=0;for(let i=0;i<20/H;i++){s.safe=0;s.dead=0;s.x=l.start.x+100;Core.tick(s,l,{dx:0,dy:0});n+=s.events.filter(e=>e==='warn').length;s.events=[]}return n};
+  const full=l.enemies[l.boss].hp,count=hp=>{const s=Core.create(l);s.hp[l.boss]=hp;let n=0;for(let i=0;i<20/H;i++){s.safe=0;s.dead=0;s.life=9;s.knock=0;s.x=l.start.x+100;Core.tick(s,l,{dx:0,dy:0});n+=s.events.filter(e=>e==='warn').length;s.events=[]}return n};
   const edge=Math.ceil(full*.3)-1;s=Core.create(l);s.hp[l.boss]=edge+1;assert.equal(Core.raging(s,l,l.boss),false);s.hp[l.boss]=edge;assert.equal(Core.raging(s,l,l.boss),true);
   assert(count(edge)>count(full)*1.25,'狂暴出招更快');assert(count(full)>=4,'站遠一點 BOSS 也會攻擊');
  }
