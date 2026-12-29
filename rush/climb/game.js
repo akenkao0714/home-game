@@ -7,35 +7,48 @@ const Climb = (() => {
   const { rect, ink, gold, light } = Px;
   const levels = LEVELS.map((raw, i) => Core.build(raw, i));
   const sceneries = [];
-  const SAVE = "climb-game-v3", OLD = "climb-game-v2", KEPT = 2; // 舊紀錄只有前 2 關地形沒變
+  const SAVE = "climb-game-v5"; // 依關卡代號存，之後插入新關卡也不會錯位
+  // 舊紀錄只沿用沒變的關卡（第 6、7 關已改版）：v4 還沒有練習關，v3 是 BOSS 還在第 5、10、15 關裡的時候，v2 只有前 2 關地形相同。
+  const same = l => !l.practice && (l.arena || l.no !== 6 && l.no !== 7);
+  const OLD = [
+    ["climb-game-v4", l => same(l) && levels.filter(v => !v.practice).indexOf(l)],
+    ["climb-game-v3", l => same(l) && !l.arena && l.no % 5 !== 0 && l.no - 1],
+    ["climb-game-v2", l => same(l) && !l.arena && l.no <= 2 && l.no - 1]
+  ];
   const MEDALS = { gold: ["金牌", "#ffc931", "#fff0a8", "#b9780f"], silver: ["銀牌", "#cdd7e8", "#ffffff", "#7c88a3"],
     bronze: ["銅牌", "#d8844a", "#ffc797", "#8a4722"] };
-  const GAME_KEYS = new Set(["KeyA", "KeyD", "KeyW", "KeyS", "Space", "KeyJ", "KeyK", "KeyR", "Escape"]);
+  const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyZ", "KeyX", "KeyC", "KeyR", "Escape"]);
   // 正式發布時改為 true：過關才解鎖下一關。
   const LOCKED = false;
   const SKILLS = {
-    dash: { name: "衝刺", how: "按 K 往前衝" },
-    double: { name: "二段跳", how: "空中再按空白鍵" }
+    dash: { name: "衝刺", how: "按 C 往前衝" },
+    double: { name: "二段跳", how: "空中再按 Z" }
   };
-  const HINTS = { hit: "按 J 攻擊小怪", change: "按 R 換武器", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧" };
+  const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", far: "站遠一點射箭", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧",
+    chase: "按 X 攻擊", dash: "按 C 衝過去", leap: "跳起來，再按 C", again: "空中再按 Z" };
+  // BOSS 大絕招的名字，發動時顯示在血條下方。
+  const ULTIMATE = { magma: "火山大爆發！", star: "星光大海嘯！", dragon: "烈焰火海！" };
   const PRAISE = { gold: "太強了！你是高手！", silver: "你好強！", bronze: "你好棒！" };
-  const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略空白鍵，避免誤跳過過關畫面
+  const RETRY_DELAY = 4200, SKIP_DELAY = 1500; // BOSS 關血扣完後，BOSS 跳舞到 RETRY（毫秒）整關重來；過了 SKIP 可以按 Z 提早重來
+  const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略跳躍鍵，避免誤跳過過關畫面
 
   let save = { best: [], music: true };
   try {
     const stored = JSON.parse(localStorage.getItem(SAVE));
-    if (stored && Array.isArray(stored.best)) save = { best: stored.best, music: stored.music !== false };
-    else {
-      const old = JSON.parse(localStorage.getItem(OLD));
-      if (old && Array.isArray(old.best)) save.best = old.best.slice(0, KEPT);
+    if (stored && stored.best) save = { best: levels.map(l => stored.best[l.code] || null), music: stored.music !== false };
+    else for (const [key, from] of OLD) {
+      const old = JSON.parse(localStorage.getItem(key));
+      if (!old || !Array.isArray(old.best)) continue;
+      save = { best: levels.map(l => { const i = from(l); return i !== false && old.best[i] || null; }), music: old.music !== false };
+      break;
     }
   } catch { /* 無法讀取紀錄時從空白開始 */ }
   function store() {
-    try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch { /* 無法儲存仍可遊玩 */ }
+    try { localStorage.setItem(SAVE, JSON.stringify({ ...save, best: Object.fromEntries(levels.map((l, i) => [l.code, save.best[i]]).filter(v => v[1])) })); } catch { /* 無法儲存仍可遊玩 */ }
   }
 
   let index = 0, level = levels[0], s = Core.create(level);
-  let swapped = false, started, last, accumulator, result, particles, flash, shake, banner, stepY, wonAt;
+  let swapped = false, started, last, accumulator, result, particles, flash, shake, banner, stepY, wonAt, lostAt;
   const held = new Set();
   let pressed = {}, lastX = 0;
 
@@ -46,6 +59,7 @@ const Climb = (() => {
     last = null;
   }
 
+  const title = l => l.practice ? "練習關" : l.arena ? "BOSS 關" : `第 ${l.no} 關`;
   const open = i => !LOCKED || i === 0 || Boolean(save.best[i - 1]);
 
   function choose(i) {
@@ -53,8 +67,8 @@ const Climb = (() => {
     index = i;
     level = levels[i];
     reset();
-    $("trailStage").innerHTML = Zhuyin.html(`第 ${i + 1} 關　${level.name}`);
-    Tunes.play(i === levels.length - 1 ? 3 : Math.floor(i / 5));
+    $("trailStage").innerHTML = Zhuyin.html(`${title(level)}　${level.name}`);
+    Tunes.play(level.arena && !level.practice ? 3 : Math.floor((level.no - 1) / 5));
     refresh();
   }
 
@@ -70,12 +84,12 @@ const Climb = (() => {
     gear();
   }
 
-  // 說明列的文字：按鍵畫成鍵帽，「_」是長長的空白鍵。
-  const keycaps = value => value.split(" ").map(v => /^[A-Z]$/.test(v) ? `<kbd>${v}</kbd>` : v === "_" ? "<kbd class=\"space\" aria-label=\"空白鍵\"></kbd>" : Zhuyin.html(v)).join("");
+  // 說明列的文字：按鍵畫成鍵帽。
+  const keycaps = value => value.split(" ").map(v => /^[A-Z←→↑↓]$/.test(v) ? `<kbd>${v}</kbd>` : Zhuyin.html(v)).join("");
 
   // 說明列：沒有的能力變淡，並顯示手上的武器。
   function gear() {
-    const near = Core.reachable(s, level) >= 0, act = near ? `J 撿${Core.WEAPONS[level.pickups[Core.reachable(s, level)].type].name}` : "J 攻擊";
+    const near = Core.reachable(s, level) >= 0, act = near ? `X 撿${Core.WEAPONS[level.pickups[Core.reachable(s, level)].type].name}` : "X 攻擊";
     if ($("trailAct").dataset.text !== act) {
       $("trailAct").dataset.text = act;
       $("trailAct").innerHTML = keycaps(act);
@@ -90,9 +104,11 @@ const Climb = (() => {
       b.setAttribute("aria-current", i === index);
       b.disabled = !open(i);
       const medal = save.best[i] ? Core.medal(levels[i], save.best[i]) : "";
-      b.innerHTML = `${i + 1}${medal ? `<i class="${medal}"></i>` : ""}`;
+      b.classList.toggle("boss", levels[i].arena && !levels[i].practice);
+      b.classList.toggle("practice", levels[i].practice);
+      b.innerHTML = `${levels[i].practice ? `<span>${Zhuyin.html("練習")}</span>` : levels[i].arena ? "BOSS" : levels[i].no}${medal ? `<i class="${medal}"></i>` : ""}`;
       b.title = levels[i].name + (medal ? `：${MEDALS[medal][0]} ${formatTime(save.best[i])}` : "");
-      b.setAttribute("aria-label", `第 ${i + 1} 關 ${b.title}`);
+      b.setAttribute("aria-label", `${title(levels[i])} ${b.title}`);
     });
   }
 
@@ -119,20 +135,24 @@ const Climb = (() => {
     if (held.has(key)) return;
     if (key === "Escape") return reset();
     if (s.won) {
-      if (key !== "Space") return;
+      if (key !== "KeyZ") return;
       held.add(key);
       // choose() 會清空輸入，所以這次按鍵不會讓新關卡開始計時或起跳。
       if (performance.now() - wonAt >= NEXT_DELAY) choose((index + 1) % levels.length);
       return;
     }
+    if (s.lost) {
+      if (key === "KeyZ" && performance.now() - lostAt > SKIP_DELAY) { reset(); held.add(key); }
+      return;
+    }
     started = true;
     held.add(key);
-    if (key === "Space") pressed.jump = true;
-    if (key === "KeyJ") pressed.act = true;
-    if (key === "KeyK") pressed.dash = true;
+    if (key === "KeyZ") pressed.jump = true;
+    if (key === "KeyX") pressed.act = true;
+    if (key === "KeyC") pressed.dash = true;
     if (key === "KeyR") pressed.swap = true;
-    if (key === "KeyA" || key === "KeyD") {
-      lastX = key === "KeyD" ? 1 : -1;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      lastX = key === "ArrowRight" ? 1 : -1;
       pressed.turn = true;
     }
   }
@@ -166,9 +186,9 @@ const Climb = (() => {
         if (!event.repeat) music();
         return;
       }
+      // 空白鍵在遊戲中沒有作用，也不讓網頁捲動；用 Tab 選到按鈕時保留原本功能。
+      if (key === "Space" && event.target.tagName !== "BUTTON") event.preventDefault();
       if (!GAME_KEYS.has(key)) return;
-      // 用 Tab 選到按鈕時，保留空白鍵的原本功能。
-      if (event.target.tagName === "BUTTON" && key === "Space") return;
       event.preventDefault();
       if (!event.repeat) press(key);
     });
@@ -209,9 +229,9 @@ const Climb = (() => {
   }
 
   function input() {
-    const right = held.has("KeyD"), left = held.has("KeyA");
-    const now = { dx: right && left ? lastX : right - left, dy: held.has("KeyS") - held.has("KeyW"),
-      jump: Boolean(pressed.jump), hold: held.has("Space"), act: Boolean(pressed.act),
+    const right = held.has("ArrowRight"), left = held.has("ArrowLeft");
+    const now = { dx: right && left ? lastX : right - left, dy: held.has("ArrowDown") - held.has("ArrowUp"),
+      jump: Boolean(pressed.jump), hold: held.has("KeyZ"), act: Boolean(pressed.act),
       dash: Boolean(pressed.dash), swap: Boolean(pressed.swap), turn: Boolean(pressed.turn) };
     pressed = {};
     return now;
@@ -265,8 +285,8 @@ const Climb = (() => {
       }
       burst(x, y, hp > 0 ? 12 : 34, FIRE, hp > 0 ? 160 : 260, 0.6);
       shake = hp > 0 ? 0.08 : 0.2;
-      if (hp <= 0 && i === level.boss) { flash = 0.2; shake = 0.7; banner = { text: "終點開了！", life: 2 }; burst(x, y, 60, FIRE, 420, 1.2, 80); }
-      return Sound.play(hp > 0 ? "hit" : "kill");
+      if (hp <= 0 && i === level.boss) { flash = 0.2; shake = 0.7; banner = { text: level.practice ? "做得好！" : level.grants ? "接住寶物！" : "打倒巨龍！", life: 2.4 }; burst(x, y, 60, FIRE, 420, 1.2, 80); }
+      return Sound.play(hp <= 0 ? i === level.boss ? "bossdown" : "kill" : level.enemies[i].boss ? "bosshit" : "hit");
     }
     Sound.play(event);
     if (event === "jump" || event === "land") burst(mid, feet, event === "jump" ? 5 : 8, DUST, 60, 0.3, 20);
@@ -278,7 +298,18 @@ const Climb = (() => {
     }
     if (event === "dash") { dashing(true); shake = Math.max(shake, 0.06); }
     if (event === "pickup") { banner = { text: `得到${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }
+    if (event === "slam" && level.arena) { // BOSS 落地揚起塵土
+      const b = Core.foeBox(s, level, level.boss);
+      for (let i = 0; i < 18; i++) puff(b.x + Math.random() * b.w, b.y + b.h - 4, (Math.random() - 0.5) * 320, -20 - Math.random() * 60, 22 + Math.random() * 20, DUST, 0.5 + Math.random() * 0.3);
+      shake = 0.4;
+    }
     if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
+    if (event === "burst") { shake = 0.5; flash = 0.12; }
+    if (event === "dodge") { banner = { text: "好棒！", life: 0.9 }; burst(mid, s.y + 10, 16, [gold, light, "#ffffff"], 170, 0.6, 40); }
+    if (event === "lose") { lostAt = performance.now(); banner = { text: "再試一次！", life: 9, top: true }; }
+    if (event === "ult") { banner = { text: ULTIMATE[level.enemies[level.boss].type], life: 2.6, top: true }; flash = 0.2; shake = 1; }
+    if (event === "erupt" || event === "burn") shake = Math.max(shake, 0.25);
+    if (event === "rage") { banner = { text: "BOSS 狂暴了！", life: 1.8, top: true }; flash = 0.15; shake = 0.8; }
     if (event === "swap") swapped = true;
     if (event === "swap") banner = { text: Core.WEAPONS[s.weapon].name, life: 0.7 };
     if (event === "win") finish();
@@ -293,11 +324,12 @@ const Climb = (() => {
     }
     result = { medal };
     wonAt = performance.now();
-    // 過關當下還按著的空白鍵要記住，放開後重新按下才能進下一關。
-    const space = held.has("Space");
+    // 過關當下還按著的跳躍鍵要記住，放開後重新按下才能進下一關。
+    const jump = held.has("KeyZ");
     held.clear();
-    if (space) held.add("Space");
-    burst(level.flag.x + 20, level.flag.y + 20, 50, [gold, light, "#ff4150", "#7fe3ff"], 280, 1.1, 60);
+    if (jump) held.add("KeyZ");
+    const { x, y } = level.flag || s;
+    burst(x + 20, y + 20, 50, [gold, light, "#ff4150", "#7fe3ff"], 280, 1.1, 60);
     setTimeout(() => { if (active && s.won) Sound.play(level.grants ? "ability" : "medal"); }, 550);
     refresh();
   }
@@ -382,7 +414,7 @@ const Climb = (() => {
 
   function intro() {
     panel(130, 190, 700, 160);
-    text(`第 ${index + 1} 關　${level.name}`, 480, 252, 42, light);
+    text(`${title(level)}　${level.name}`, 480, 252, 42, light);
     text(level.tip, 480, 320, 36, "#ffffff");
   }
 
@@ -434,18 +466,24 @@ const Climb = (() => {
       text(praise, 480, 402, (medal === "gold" ? 39 : 44) * beat, medal === "gold" ? "#ffe27a" : "#ffffff");
     }
     rect(ctx, "#403958", 210, 426, 540, 2);
-    text(`空白鍵 ${final ? "第 1 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
+    text(`Z ${final ? "第 1 關" : levels[index + 1].practice ? "練習關" : levels[index + 1].arena ? "BOSS 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
   }
 
-  // 拿到長劍的那一關：教按 J 打第一隻小怪。拿到弓箭的那一關：教按 R 換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。
+  // 拿到長劍的那一關：教按 X 打第一隻小怪。拿到弓箭的那一關：教按 R 換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。
   function hint() {
     const got = type => level.pickups.findIndex((v, i) => v.type === type && s.taken[i] && v.f === s.floor);
     if (s.won) return null;
+    if (level.practice) return lesson();
     if (got("sword") >= 0) {
       const i = level.enemies.findIndex((e, n) => e.f === s.floor && s.hp[n] > 0);
       if (i < 0) return null;
       const b = Core.foeBox(s, level, i);
       return { x: b.x + b.w / 2, y: level.floors[s.floor].y, top: b.y, text: HINTS.hit };
+    }
+    if (got("bow") >= 0) { // 遇到鐵球兵：教玩家站在紅色範圍外射箭；拿著別的武器時提示換回弓箭
+      const i = level.enemies.findIndex((e, n) => e.type === "flail" && e.f === s.floor && s.hp[n] > 0);
+      const b = i >= 0 && Core.foeBox(s, level, i);
+      if (b && Math.abs(b.x - s.x) < 420) return { x: b.x + b.w / 2, y: level.floors[s.floor].y, top: b.y - 30, text: s.weapon === "bow" ? HINTS.far : HINTS.change };
     }
     if (got("bow") >= 0) return swapped ? null : { x: s.x + Core.W / 2, y: level.floors[s.floor].y, text: HINTS.change };
     const p = level.pickups.find(v => v.type === "axe");
@@ -455,6 +493,21 @@ const Climb = (() => {
     if (wall < 0 && foe < 0) return null;
     const b = wall >= 0 ? level.cracks[wall] : Core.foeBox(s, level, foe);
     return { x: b.x + b.w / 2, y: level.floors[p.f].y, text: s.weapon !== "axe" ? HINTS.swap : wall >= 0 ? HINTS.wall : HINTS.shield };
+  }
+
+  // 練習關的提示：指著第一層下一個要克服的東西，做過一兩次就不再顯示。
+  function lesson() {
+    const foe = level.enemies[level.boss], f = level.floors[0];
+    if (foe) {
+      if (s.hp[level.boss] <= foe.hp - 2) return null;
+      if (foe.type === "orb") return { x: 480, y: f.y, text: HINTS.again };
+      const b = Core.foeBox(s, level, level.boss);
+      return { x: b.x + b.w / 2, y: f.y, top: b.y, text: HINTS.chase };
+    }
+    if (s.floor) return null;
+    const ahead = [...f.gaps, ...level.blocks.filter(b => b.f === 0)].map(b => ({ x: b.x + b.w / 2, top: b.h ? b.y : f.y })).filter(b => (b.x - s.x - Core.W / 2) * f.dir > 0)
+      .sort((a, b) => (a.x - b.x) * f.dir)[0];
+    return ahead ? { ...ahead, y: f.y, text: level.blocks.length ? HINTS.again : level.hangs.length ? HINTS.dash : HINTS.leap } : null;
   }
 
   // 提示框放在樓板下方，箭頭往上指著目標；最下層沒有空間時，改放上方、箭頭往下指。
@@ -468,6 +521,46 @@ const Climb = (() => {
     const tip = below ? h.y + 14 + bob : h.top - 14 + bob, way = below ? 1 : -1, bar = (color, at, half, k) => rect(ctx, color, h.x - half, below ? at : at - k, half * 2, k);
     for (let i = 0; i < 5; i++) bar(ink, tip + way * i * 5, 8 + i * 5, 9);
     for (let i = 0; i < 4; i++) bar("#ffd24d", tip + way * (4 + i * 5), 4 + i * 5, 5);
+  }
+
+  // BOSS 關玩家的血條：長條分成 5 格，畫在角色頭上，跟著角色移動；剛失去的那一格會閃爍，剩越少顏色越紅。
+  function lifeBar(now) {
+    const cell = 18, wide = Core.LIFE * (cell + 2) + 2, left = Math.round(Math.max(6, Math.min(954 - wide, s.x + Core.W / 2 - wide / 2))), y = Math.round(s.y) - 38;
+    const [base, shine] = s.life > 2 ? ["#4fd66a", "#c8ffd0"] : s.life > 1 ? ["#ffb02e", "#ffe9a8"] : ["#ff3d4c", "#ffb8b0"];
+    rect(ctx, "#ffffff", left - 2, y - 2, wide + 4, 18);
+    rect(ctx, ink, left, y, wide, 14);
+    for (let i = 0; i < Core.LIFE; i++) {
+      const x = left + 2 + i * (cell + 2), just = i === s.life && s.safe > 0 && now % 200 < 100;
+      rect(ctx, i < s.life ? base : just ? "#ffffff" : "#4a4260", x, y + 2, cell, 10);
+      if (i < s.life) rect(ctx, shine, x, y + 2, cell, 3);
+    }
+  }
+
+  // 大絕招的躲法提示：安全區上方寫字並跟著移動；沒有安全區的光波則提示跳過。
+  function safety(now) {
+    const foe = s.foes[level.boss], zone = Core.blaze(s, level), bob = 2 * Math.round(Math.sin(now / 130) * 2);
+    if (s.shots.some(o => o.tall)) text("二段跳！", 480, 132, 44, "#d9b0ff");
+    if (zone) text("安全區", zone.x + zone.w / 2, 276 + bob, 28, "#8dffab");
+    else if (foe.act === "ult" && level.enemies[level.boss].type === "star" && foe.t < Core.MOVES.ult.stop) text("跳過光波！", 480, 290 + bob, 36, "#8ff3ea");
+  }
+
+  // BOSS 的血條放在畫面上方，白線是進入狂暴的位置；狂暴時畫面邊緣泛紅。
+  function bossBar(now) {
+    const hp = s.hp[level.boss], { hp: full } = level.enemies[level.boss], rage = Core.raging(s, level, level.boss);
+    if (hp <= 0) return;
+    if (rage) for (let i = 0; i < 4; i++) {
+      ctx.globalAlpha = 0.1 + 0.05 * Math.sin(now / 110);
+      const k = 10 + i * 10;
+      for (const box of [[0, 0, 960, k], [0, 540 - k, 960, k], [0, 0, k, 540], [960 - k, 0, k, 540]]) rect(ctx, "#ff2020", ...box);
+    }
+    ctx.globalAlpha = 1;
+    text(level.name, 480, 42, 30, rage && now % 400 < 200 ? "#ff7a5a" : "#fff5dc");
+    rect(ctx, ink, 236, 54, 488, 24);
+    rect(ctx, "#4a4260", 240, 58, 480, 16);
+    const w = 2 * Math.round(240 * hp / full);
+    rect(ctx, rage ? "#ff7a1f" : "#ff3d4c", 240, 58, w, 16);
+    rect(ctx, rage ? "#ffe08a" : "#ffb0a0", 240, 58, w, 4);
+    if (!level.practice) rect(ctx, "#ffffff", 240 + 480 * Core.RAGE.below, 54, 2, 24);
   }
 
   function effects(dt) {
@@ -497,7 +590,8 @@ const Climb = (() => {
     if (banner) {
       const half = Math.max(150, banner.text.length * 30 + 10);
       ctx.globalAlpha = Math.min(1, banner.life * 3);
-      text(banner.text, Math.max(half, Math.min(960 - half, s.x + 14)), s.y < 80 ? s.y + 90 : s.y - 26, 34, "#ffd24d");
+      if (banner.top) text(banner.text, 480, 132, 44, "#ff8a5a"); // 放在血條下方，不擋住 BOSS
+      else text(banner.text, Math.max(half, Math.min(960 - half, s.x + 14)), s.y < 80 ? s.y + 90 : s.y - (level.arena ? 60 : 26), 34, "#ffd24d");
       ctx.globalAlpha = 1;
       if ((banner.life -= dt) <= 0) banner = null;
     }
@@ -524,6 +618,9 @@ const Climb = (() => {
     Actors.draw(ctx, s, level, now / 1000);
     effects(dt);
     ctx.restore();
+    if (level.arena && started && !s.won) bossBar(now);
+    if (level.arena && !s.won) { safety(now); if (!level.practice) lifeBar(now); }
+    if (s.lost && now - lostAt > RETRY_DELAY) reset();
     if (s.won) victory(now);
     else if (!started) intro();
     else drawHint(now);
@@ -533,7 +630,10 @@ const Climb = (() => {
   }
 
   return { open: enter, close, focus, summary,
-    mute(value) { Sound.muted = value; },
+    mute(value) {
+      Sound.muted = value;
+      if (active) banner = { text: value ? "音效關掉了" : "音效打開了", life: 1.6 };
+    },
     // 測試用：只能讀取，不能改變遊戲。
     music: () => Tunes.state,
     state: () => ({ ...Core.clone(s), started, index, hint: (hint() || {}).text }), level: () => level };

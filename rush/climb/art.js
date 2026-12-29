@@ -239,9 +239,10 @@ const Px = (() => {
       const next = level.ladders.find(l => (l.low === i && l.high === i + 1) || (l.high === i && l.low === i + 1));
       const x = f.cp + 14 + f.dir * 72;
       const blocked = [...level.pickups, ...level.blocks, ...level.cracks].some(o => o.f === i && Math.abs(o.x + (o.w || 0) / 2 - x) < 46);
-      if (!blocked && (next || Math.abs(x - level.flag.x) > 90)) sign(c, s, x, f.y, f.dir); // 不擋住旗子
+      if (!blocked && (next || level.flag && Math.abs(x - level.flag.x) > 90)) sign(c, s, x, f.y, f.dir); // 不擋住旗子
       if (next && next.high === i) sign(c, s, next.x + 20 - f.dir * 54, f.y, 0);
     });
+    if (!level.flag) return canvas;
     const { x, y, h } = level.flag;
     rect(c, ink, x - 2, y - 2, 10, h + 2);
     rect(c, "#dfa65b", x, y, 6, h);

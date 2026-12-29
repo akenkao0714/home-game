@@ -121,7 +121,7 @@ const makeMusic = () => {
 
 const Tunes = (() => {
   "use strict";
-  const VOLUME = 0.27, waves = [];
+  const VOLUME = 0.16, waves = [];
   let ac = null, gain, source = null, playing = -1, wanted = -1, off = false, away = false;
 
   function compute(i, rate) {
