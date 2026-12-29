@@ -1144,6 +1144,16 @@ const Actors = (() => {
     const b = Core.shotBox(o);
     if (o.type === "wave") { // 貼地的光波：越前面越高。巨龍的火波也用藍色並加深色外框，在橘色火海裡才看得清楚
       const colors = STYLE.bubble.colors;
+      if (o.tall) { // 高火波：紫色火牆，要二段跳
+        const violet = ["#3a1470", "#7a3cf0", "#c08aff", "#f0dcff"];
+        glow(c, "#a060ff", o.x, o.y - 54, 80, 90, .8);
+        for (let k = 0; k < 7; k++) {
+          const h = even((k ? 116 - k * 13 : 100) + 5 * sin(t * 18 + k * 2)), x = even(o.x + o.dir * (12 - k * 10));
+          rect(c, "#1a0838", x - 8, o.y - h - 4, 16, h + 4);
+          rect(c, violet[1], x - 5, o.y - h, 10, h); rect(c, violet[2], x - 3, o.y - h + 8, 6, h - 8); if (k < 4) rect(c, violet[3], x - 1, o.y - h * .8, 4, h * .8);
+        }
+        return;
+      }
       if (o.look === "dragon") for (let k = 0; k < 9; k++) rect(c, "#10204a", even(o.x + o.dir * (12 - k * 9)) - 9, o.y - (k < 2 ? 30 + k * 8 : 42 - k * 3), 18, k < 2 ? 30 + k * 8 : 42 - k * 3);
       glow(c, "#7ff6ff", o.x, o.y - 14, 60, 44, .7);
       for (let k = 0; k < 9; k++) {

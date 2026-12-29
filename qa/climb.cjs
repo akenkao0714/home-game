@@ -131,21 +131,29 @@ function rules(){
   assert(most<=3&&hops>=2,`BOSS 會跳開 ${most} ${hops}`);
   // 大絕招：血量降到 60% 與 20% 各用一次，持續約 10 秒，期間打不到 BOSS；站著不動會受傷，照安全區走或跳過光波就完全不會受傷。
   for(const [n,at] of [.6,.2].entries())for(const dodge of [false,true])for(const x of [60,300,480,700,880]){
-   s=Core.create(l);s.foes[0].ult=n;const wave=n?Core.FURY.speed:Core.ULT.speed;s.hp[0]=Math.floor(boss.hp*at)+1;s.foes[0].wait=9;s.foes[0].x=x<480?x+40:x-20-boss.w;s.x=x;s.facing=x<480?1:-1;s.weapon='sword';
+   s=Core.create(l);s.foes[0].ult=n;s.hp[0]=Math.floor(boss.hp*at)+1;s.foes[0].wait=9;s.foes[0].x=x<480?x+40:x-20-boss.w;s.x=x;s.facing=x<480?1:-1;s.weapon='sword';
    for(let i=0;i<40&&s.foes[0].act!=='ult';i++)Core.tick(s,l,{dx:0,dy:0,act:i===0});
    assert.equal(s.foes[0].act,'ult');const hp=s.hp[0];s.life=5;s.safe=0;let time=0,held=false;
    while(s.foes[0].act==='ult'&&!s.lost){
     const z=Core.blaze(s,l),me=s.x+14,goal=z?z.x+z.w/2:me,dx=Math.abs(goal-me)>8?Math.sign(goal-me):0;
-    const jump=s.onGround&&s.shots.some(o=>o.type==='wave'&&(me-o.x)*o.dir>0&&(me-o.x)*o.dir<(l.enemies[0].type==='star'?wave*.24:80));held=jump||held&&!s.onGround;
+    // 光波看距離起跳；火波看抵達安全區中央的時間，高的要早一點跳。
+    const plan=n?Core.FURY:Core.ULT,u=s.foes[0].t-Core.MOVES.ult.windup;
+    const soon=boss.type==='dragon'?plan.dragon.some((v,k)=>v>u&&v-u<(plan.tall.includes(k)?.6:.32)):s.shots.some(o=>(me-o.x)*o.dir>0&&(me-o.x)*o.dir<o.speed*.24);
+    const jump=s.onGround?soon:s.airJump&&s.vy>-20&&s.shots.some(o=>o.tall&&(me-o.x)*o.dir>0);held=jump||held&&!s.onGround;
     Core.tick(s,l,dodge?{dx,dy:0,jump,hold:held,act:true}:{dx:0,dy:0});if(!dodge)s.life=Math.max(s.life,1);if(z&&z.on||s.shots.length)time+=H;
    }
    assert.equal(s.hp[0],hp);if(dodge)assert.equal(s.life,5,`${l.name} 大絕招躲得掉 ${x}`);else assert(s.life<=4,`${l.name} 站著會受傷 ${x}`);
    if(dodge&&!s.lost){assert.equal(s.foes[0].ult,n+1);assert(Core.MOVES.ult.stop-Core.MOVES.ult.windup===10)}
   }
-  // 撞到 BOSS 身體只會彈開，不扣血。
-  s=Core.create(l);s.foes[0].wait=99;s.x=s.foes[0].x-60;let bumps=0;
-  for(let i=0;i<5/H;i++){Core.tick(s,l,{dx:Math.sign(s.foes[0].x+boss.w/2-s.x-14),dy:0});bumps+=s.events.filter(e=>e==='bump').length;s.events=[]}
-  assert(bumps>=2&&s.life===5,`${l.name} 撞到只彈開 ${bumps} ${s.life}`);
+  // 高火波：跳一次過不去，二段跳過得去。
+  if(boss.type==='dragon')for(const twice of [false,true]){
+   let clear=false;
+   for(let gap=60;gap<=300;gap+=10){const s=Core.create(l);s.foes[0].wait=99;s.x=400;s.foes[0].x=800;s.shots=[{type:'wave',look:'dragon',tall:true,x:414-gap,y:480,f:0,dir:1,far:0,speed:Core.ULT.rush}];
+    for(let i=0;i<150;i++)Core.tick(s,l,{dx:0,dy:0,jump:i===0||twice&&i===42,hold:true});clear=clear||s.life===5}
+   assert.equal(clear,twice,'高火波要二段跳 '+twice);
+  }
+  // 碰到 BOSS 身體會扣一格並彈開。
+  s=Core.create(l);s.foes[0].wait=99;s.x=s.foes[0].x-10;Core.tick(s,l,{dx:0,dy:0});assert(s.life===4&&s.knock>0,'碰到 BOSS 會扣血');
   // 玩家有 5 格血：被打到扣一格、彈開、短暫無敵，不退回起點，BOSS 的血也不恢復；扣完才輸。
   s=Core.create(l);s.hp[l.boss]=9;s.foes[0].wait=99;assert.equal(s.life,5);
   for(let n=4;n>=0;n--){

@@ -509,6 +509,7 @@ const Climb = (() => {
   // 大絕招的躲法提示：安全區上方寫字並跟著移動；沒有安全區的光波則提示跳過。
   function safety(now) {
     const foe = s.foes[level.boss], zone = Core.blaze(s, level), bob = 2 * Math.round(Math.sin(now / 130) * 2);
+    if (s.shots.some(o => o.tall)) text("二段跳！", 480, 132, 44, "#d9b0ff");
     if (zone) text("安全區", zone.x + zone.w / 2, 276 + bob, 28, "#8dffab");
     else if (foe.act === "ult" && level.enemies[level.boss].type === "star" && foe.t < Core.MOVES.ult.stop) text("跳過光波！", 480, 290 + bob, 36, "#8ff3ea");
   }

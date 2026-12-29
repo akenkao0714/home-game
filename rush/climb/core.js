@@ -43,12 +43,13 @@ const Core = (() => {
   // 大絕招：血量降到 at 的每個比例時各使用一次，期間打不到 BOSS，只能閃躲。
   //   熔岩怪：地面輪流噴發，每 beat 秒一次，先標示 warn 秒；只有 safe 格是安全的，每次移動 steps 格。
   //   星星怪：貼地光波從一側掃過全場，一波接一波，要跳過。
-  //   巨龍：整片火海，只有會移動的安全區沒有火，還要跳過火波。
+  //   巨龍：整片火海，只有會移動的安全區沒有火，還要跳過火波；tall 列出的那幾道特別高，要二段跳才過得去。dragon 是火波抵達安全區中央的時間，
+  //     發射時間由此倒推，所以間隔固定，不會兩道同時到。
   const ULT = { at: [0.6, 0.2], time: 10, high: 250, cell: 60, safe: 3, beat: 1.65, warn: 1.2, burn: 0.4, steps: [0, 2, 3, -2, -3, 2],
-    zone: 160, drift: 105, star: [0, 1.1, 2.2, 4.9, 6, 7.1], dragon: [2.4, 4.7, 7], speed: 330 };
+    zone: 160, drift: 105, star: [0, 1.1, 2.2, 4.9, 6, 7.1], dragon: [4, 6.4, 8.8], tall: [1], height: 106, rush: 420, speed: 330 };
   // 第二次（狂暴中）更難：噴發更快更多波、光波更快更多道、安全區移動更快且火波更多。
   const FURY = { ...ULT, beat: 1.25, warn: 0.9, burn: 0.3, steps: [0, 2, -3, 2, 3, -2, -3, 2], drift: 140,
-    star: [0, 0.9, 1.8, 2.7, 5.1, 6, 6.9, 7.8], dragon: [1.6, 3.2, 4.8, 6.4, 8], speed: 400 };
+    star: [0, 0.9, 1.8, 2.7, 5.1, 6, 6.9, 7.8], dragon: [3.2, 4.8, 6.4, 8, 9.6], tall: [1, 3, 4], speed: 400 };
   const ultimate = foe => foe.ult > 1 ? FURY : ULT;
   // BOSS 的行動：和玩家保持距離，連挨 combo 下就跳開。edge 為飛行與落地離畫面邊緣的最小距離，留給玩家躲。
   const BOSS = { walk: 70, close: 100, far: 230, combo: 3, edge: 110, high: 230, away: 520, hop: 150, drop: 110 };
@@ -174,7 +175,7 @@ const Core = (() => {
   }
   function shotBox(o) {
     if (o.type === "meteor") return { x: o.x - 14, y: o.y - 28 - 260 * Math.max(0, 1 - (o.t - METEOR.warn) / METEOR.fall), w: 28, h: 28 };
-    if (o.type === "wave") return { x: o.x - 13, y: o.y - 30, w: 26, h: 30 };
+    if (o.type === "wave") { const h = o.tall ? ULT.height : 30; return { x: o.x - 13, y: o.y - h, w: 26, h }; }
     const size = o.type === "shock" ? 24 : 26;
     return { x: o.x - size / 2, y: o.y - size, w: size, h: size };
   }
@@ -342,16 +343,6 @@ const Core = (() => {
     s.events.push("respawn");
   }
 
-  // 碰到 BOSS 的身體只會彈開；只有被俯衝壓到才扣血。
-  const crushing = foe => foe.act === "dive" && foe.t >= MOVES.dive.fall && foe.t <= MOVES.dive.land + 0.05;
-  function bump(s, level) {
-    const i = level.boss, foe = s.foes[i];
-    if (!level.arena || s.hp[i] <= 0 || s.knock > 0 || foe.act === "evade" || foe.act === "ult" || crushing(foe)) return;
-    const b = foeBox(s, level, i);
-    if (!hit({ x: s.x + 5, y: s.y + 6, w: W - 10, h: H - 8 }, { x: b.x + 3, y: b.y + 3, w: b.w - 6, h: b.h - 3 })) return;
-    knock(s, s.x + W / 2 < b.x + b.w / 2);
-    s.events.push("bump");
-  }
   function knock(s, left) {
     s.knock = KNOCK.time;
     s.push = left ? -1 : 1;
@@ -375,7 +366,7 @@ const Core = (() => {
         if (s.hp[i] <= 0 || !near(e)) return false;
         if (s.foes[i].act === "evade" || s.foes[i].act === "ult") return false;
         const b = foeBox(s, level, i), reach = reachBox(s, level, i);
-        return (!e.boss || crushing(s.foes[i])) && hit(me, { x: b.x + 3, y: b.y + 3, w: b.w - 6, h: b.h - 3 }) || Boolean(reach && hit(me, reach));
+        return hit(me, { x: b.x + 3, y: b.y + 3, w: b.w - 6, h: b.h - 3 }) || Boolean(reach && hit(me, reach));
       }) ||
       s.shots.some(o => {
         if (!near(o) || (o.type === "meteor" && (o.t < METEOR.warn || o.t > METEOR.warn + METEOR.fall))) return false;
@@ -427,6 +418,12 @@ const Core = (() => {
       s.events.push("drop");
     }
   }
+  // 火海中安全區的中心：先往比較寬的那一側移動，碰到邊緣就折返。u 為大絕招開始後的秒數。
+  function refuge(foe, plan, u) {
+    const low = ULT.zone / 2 + 10, span = WIDTH - 2 * low, start = Math.max(0, Math.min(span, foe.aim - low));
+    const at = ((start < span / 2 ? start : 2 * span - start) + plan.drift * Math.max(0, u)) % (2 * span);
+    return low + (at < span ? at : 2 * span - at);
+  }
   // 大絕招的動作：升到畫面中央，時間到再降落；光波在這裡發出。
   function unleash(s, level, i, m, at) {
     const e = level.enemies[i], foe = s.foes[i], { t } = foe, plan = ultimate(foe);
@@ -436,10 +433,13 @@ const Core = (() => {
     foe.x = t < m.stop ? foe.from + (middle - foe.from) * part(0.3, 1.4) : middle + (foe.to - middle) * part(m.stop, m.end);
     foe.lift = ULT.high * (part(0.3, 1.4) - part(m.stop, m.end));
     foe.dir = s.x + W / 2 < WIDTH / 2 ? -1 : 1;
-    const wave = dir => { s.shots.push({ type: "wave", look: e.type, x: dir > 0 ? -20 : WIDTH + 20, y: e.y, f: e.f, dir, far: 0, speed: e.type === "star" ? plan.speed : ULT.speed }); s.events.push("wave"); };
+    const wave = (dir, tall = false) => { s.shots.push({ type: "wave", look: e.type, x: dir > 0 ? -20 : WIDTH + 20, y: e.y, f: e.f, dir, far: 0, tall, speed: e.type === "star" ? plan.speed : ULT.rush }); s.events.push("wave"); };
     if (e.type === "star") plan.star.forEach((v, n) => { if (at(m.windup + v)) wave((foe.aim < WIDTH / 2 ? -1 : 1) * (n < plan.star.length / 2 ? 1 : -1)); });
     if (e.type === "dragon") {
-      plan.dragon.forEach(v => { if (at(m.windup + v)) wave(s.x + W / 2 < WIDTH / 2 ? -1 : 1); });
+      plan.dragon.forEach((v, n) => { // 從離安全區較遠的一側發射，留時間反應
+        const x = refuge(foe, plan, v), dir = x < WIDTH / 2 ? -1 : 1, far = (dir > 0 ? x : WIDTH - x) + 20;
+        if (at(m.windup + v - far / ULT.rush)) wave(dir, plan.tall.includes(n));
+      });
       for (let v = 0; v < ULT.time; v++) if (at(m.windup + v)) s.events.push("burn");
     }
     if (e.type === "magma") for (let k = 0; k < plan.steps.length; k++) if (at(m.windup + k * plan.beat + plan.warn)) s.events.push("erupt");
@@ -458,10 +458,7 @@ const Core = (() => {
     }
     if (type === "dragon") {
       if (u < -1.2 || u > ULT.time) return null;
-      const low = ULT.zone / 2 + 10, span = WIDTH - 2 * low, start = Math.max(0, Math.min(span, foe.aim - low));
-      // 先往比較寬的那一側移動，碰到邊緣就折返。
-      const run = (start < span / 2 ? start : 2 * span - start) + plan.drift * Math.max(0, u), at = run % (2 * span);
-      return { x: low + (at < span ? at : 2 * span - at) - ULT.zone / 2, w: ULT.zone, on: u >= 0, p: Math.min(1, (u + 1.2) / 1.2) };
+      return { x: refuge(foe, plan, u) - ULT.zone / 2, w: ULT.zone, on: u >= 0, p: Math.min(1, (u + 1.2) / 1.2) };
     }
     return null;
   }
@@ -716,7 +713,6 @@ const Core = (() => {
     }
 
     if (s.ladder < 0 && s.y + H > level.floors[s.floor].y + 30) return die(s, "fall");
-    bump(s, level);
     if (s.safe <= 0 && dangerous(s, level)) return level.arena ? wound(s, level) : die(s, "hurt");
     const me = { x: s.x, y: s.y, w: W, h: H }, { flag } = level;
     if (level.boss >= 0 && s.hp[level.boss] <= 0) s.over += STEP;

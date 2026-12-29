@@ -83,7 +83,7 @@ const audio = ${JSON.stringify(fs.readFileSync(path.join(root, 'rush/climb/audio
 // 最大聲的 0.1 秒平均音量。
 const loud = (data, scale, rate) => { let top = 0; const n = rate / 10; for (let i = 0; i + n <= data.length; i += 441) { let sum = 0; for (let k = 0; k < n; k++) sum += data[i + k] ** 2; top = Math.max(top, Math.sqrt(sum / n) * scale); } return +top.toFixed(3); };
 const volume = {}, rate = 44100;
-for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill', 'hurt', 'warn', 'slam', 'thrust', 'fireball', 'breath', 'meteor', 'rage', 'bossdown', 'lose', 'dive', 'sky', 'drop', 'evade', 'ult', 'erupt', 'wave', 'burn', 'dance', 'bump']) {
+for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill', 'hurt', 'warn', 'slam', 'thrust', 'fireball', 'breath', 'meteor', 'rage', 'bossdown', 'lose', 'dive', 'sky', 'drop', 'evade', 'ult', 'erupt', 'wave', 'burn', 'dance']) {
   let context;
   const fake = { AudioContext: function () { context = new OfflineAudioContext(1, rate * 1.5, rate); context.resume = () => {}; return context; } };
   const kit = new Function('window', audio + ';return Sound')(fake);
@@ -141,7 +141,7 @@ while (!Climb.state().won && !Climb.state().lost && performance.now() - begin < 
   set('KeyX', Boolean(a.act) && !down.has('KeyX')); set('KeyR', Boolean(a.swap) && !down.has('KeyR'));
   held = a.hold;
   await new Promise(requestAnimationFrame);
-  if (L.arena) { { const f = s.foes[L.boss]; snap('dive', f.act === 'dive' && f.t > 1.5); snap('ult', f.act === 'ult' && f.t > 4.9); snap('burst', f.act === 'ult' && (Core.blaze(s, L) || {}).on); snap('sky', f.act === 'sky' && f.t > 2.2); }
+  if (L.arena) { { const f = s.foes[L.boss]; snap('dive', f.act === 'dive' && f.t > 1.5); snap('ult', f.act === 'ult' && f.t > 4.9); snap('burst', f.act === 'ult' && (Core.blaze(s, L) || {}).on); snap('tall', s.shots.some(o => o.tall && Math.abs(o.x - s.x) < 160)); snap('sky', f.act === 'sky' && f.t > 2.2); }
     snap('rage', Core.raging(s, L, L.boss) && s.foes[L.boss].act); snap('prize', s.over > 1.2); snap('hurt', s.life < 5 && s.safe > 0.6); }
   if (s.hint && !hints.includes(s.hint)) { hints.push(s.hint); await new Promise(requestAnimationFrame); views.push($$('#trailGame').toDataURL()); }
 }
