@@ -24,12 +24,12 @@
 </main>
 <main id="trail" data-skin="3" hidden>
 <div class="bar"><button class="tool" data-do="home" aria-label="回主畫面">↩</button>
-<b id="trailStage"></b><nav><button class="tool audio" data-do="sound"></button></nav></div>
+<b id="trailStage"></b><nav><button class="tool" id="trailMusic">♪</button><button class="tool audio" data-do="sound"></button></nav></div>
 <div id="trailInfo"><nav id="trailLevels" aria-label="選擇關卡"></nav>
-<span>失敗 <b id="trailDeaths">0</b></span><span>最佳 <b id="trailBest">--</b></span><span>時間 <b id="trailTime">00:00.00</b></span></div>
-<div id="trailScreen"><canvas width="960" height="540" tabindex="0" id="trailGame" aria-label="十境山徑遊戲畫面"></canvas></div>
-<div id="trailControls">A D 移動　 W S 上下樓梯　 空白鍵 短按小跳、長按大跳　 <span id="trailSkill">R 絕招　 </span>ESC 重新開始　 M 音效</div>
-<div id="trailTouch"><button data-key="KeyA">←</button><button data-key="KeyD">→</button><button data-key="KeyW">↑</button><button data-key="KeyS">↓</button><button data-key="Space">跳</button><button data-key="KeyR">絕招</button><button data-key="Escape">重來</button></div>
+<b id="trailTime">00:00.00</b></div>
+<div id="trailScreen"><canvas width="960" height="540" tabindex="0" id="trailGame" aria-label="小不點遊戲畫面"></canvas></div>
+<div id="trailControls"><span data-zh="_ 跳"></span><span id="trailAct"></span><span id="trailDash" data-zh="K 衝刺"></span><span id="trailSwap" data-zh="R 換武器"></span></div>
+<div id="trailTouch"><button data-key="KeyA">←</button><button data-key="KeyD">→</button><button data-key="KeyW">↑</button><button data-key="KeyS">↓</button><button data-key="Space">跳</button><button data-key="KeyJ">攻擊</button><button data-key="KeyK">衝刺</button><button data-key="KeyR">換武器</button><button data-key="Escape">重來</button></div>
 </main>
 <dialog id="modal" aria-labelledby="heading"></dialog>
 <script src="rush/art.js"></script>
@@ -41,12 +41,15 @@
 <script src="rush/climb/core.js"></script>
 <script src="rush/climb/levels.js"></script>
 <script src="rush/climb/audio.js"></script>
+<script src="rush/climb/music.js"></script>
 <script src="rush/climb/art.js"></script>
 <script src="rush/climb/scenes1.js"></script>
 <script src="rush/climb/scenes2.js"></script>
 <script src="rush/climb/scenes3.js"></script>
+<script src="rush/climb/scenes4.js"></script>
 <script src="rush/climb/hero.js"></script>
 <script src="rush/climb/actors.js"></script>
+<script src="rush/climb/zhuyin.js"></script>
 <script src="rush/climb/game.js"></script>
 <script src="rush/arcade.js"></script>
 </body></html>

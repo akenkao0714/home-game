@@ -3,7 +3,7 @@
 const Actors = (() => {
   "use strict";
   const { ink, gold, light, rect } = Px;
-  const TAU = Math.PI * 2, DEAD = 0.55, RANGE = 440, FALL = Math.sqrt(2 * 88 / 1600);
+  const TAU = Math.PI * 2, DEAD = 0.55, FALL = Math.sqrt(2 * 88 / 1600);
   const { floor, round, sin, cos, abs, max, min, sqrt, PI } = Math;
 
   // 不用亂數產生器：同樣的輸入永遠得到同樣的 0..1。
@@ -98,6 +98,18 @@ const Actors = (() => {
     c.globalCompositeOperation = "source-in";
     rect(c, "#fffbe8", 0, 0, w.width, w.height);
     return im.white = w;
+  }
+
+  // 衝刺殘影用的單色剪影。
+  function tint(im) {
+    if (im.tint) return im.tint;
+    const w = document.createElement("canvas");
+    w.width = im.width; w.height = im.height; w.pad = im.pad;
+    const c = w.getContext("2d");
+    c.drawImage(im, 0, 0);
+    c.globalCompositeOperation = "source-in";
+    rect(c, "#8ff3ea", 0, 0, w.width, w.height);
+    return im.tint = w;
   }
 
   // 光暈只畫一次，之後縮放貼上。
@@ -269,9 +281,10 @@ const Actors = (() => {
   const STYLE = {
     fire: { colors: FIRE, glow: "#ff7a2a" },
     bubble: { colors: ["#1f7fa8", "#38c6d2", "#8ff3ea", "#d8fff6", "#ffffff"], glow: "#7ff6ff" },
-    laser: { colors: ["#a3104f", "#ff2468", "#ff6fa0", "#ffd0e2", "#ffffff"], glow: "#ff2f74" }
+    laser: { colors: ["#a3104f", "#ff2468", "#ff6fa0", "#ffd0e2", "#ffffff"], glow: "#ff2f74" },
+    bolt: { colors: ["#3a4ce0", "#6c8cff", "#a8c4ff", "#e4eeff", "#ffffff"], glow: "#8ca8ff" }
   };
-  const jetStyle = theme => theme === "sea" ? "bubble" : theme === "neon" || theme === "space" ? "laser" : "fire";
+  const jetStyle = theme => theme === "sea" ? "bubble" : theme === "storm" ? "bolt" : theme === "neon" || theme === "space" ? "laser" : "fire";
 
   function column(style, f) {
     const { colors } = STYLE[style];
@@ -281,6 +294,11 @@ const Actors = (() => {
           const d = abs(x - 4), wob = mod(y + f * 3, 12) < 3 ? 1 : 0;
           g.set(colors[d > 3 ? 0 : d > 2 ? 1 : d > 1 ? (wob ? 3 : 2) : 4], x, y);
         }
+        return;
+      }
+      if (style === "bolt") { // 每一格的折線都不同，看起來會閃動
+        const at = y => 4 + round((hash(floor(y / 6), f + 40) * (1 - y % 6 / 6) + hash(floor(y / 6) + 1, f + 40) * (y % 6 / 6)) * 8 - 4);
+        for (const [c, w] of [[0, 3], [1, 2], [4, 1]]) for (let y = 0; y < 46; y++) g.rect(colors[c], at(y) - w + 1, y, w * 2 - 1, 1);
         return;
       }
       for (let y = -3; y < 46; y++) {
@@ -304,9 +322,9 @@ const Actors = (() => {
   }
   function vent(style) {
     return bake("vent" + style, 15, 6, 1, g => {
-      if (style === "laser") {
+      if (style === "laser" || style === "bolt") {
         g.block(["#c9d3f0", "#8088b0", "#565c86", "#383b60"], 1, 2, 13, 3);
-        g.rect(ink, 3, 1, 9, 2); g.rect("#ff2468", 4, 1, 7, 1); g.rect("#ffd0e2", 6, 1, 3, 1);
+        g.rect(ink, 3, 1, 9, 2); g.rect(STYLE[style].colors[1], 4, 1, 7, 1); g.rect(STYLE[style].colors[3], 6, 1, 3, 1);
         g.rect(gold, 1, 4, 2, 1); g.rect(gold, 12, 4, 2, 1);
       } else {
         const r = style === "bubble" ? ["#e8b58e", "#b57a72", "#80506a", "#54385a"] : ["#b98d84", "#82585f", "#573b4c", "#38273a"];
@@ -320,7 +338,7 @@ const Actors = (() => {
   }
   function jet(c, theme, o, t) {
     const style = jetStyle(theme), phase = Core.jetPhase(o, t), { colors, glow: tint } = STYLE[style];
-    const f = floor(t * 14) % 4, laser = style === "laser";
+    const f = floor(t * 14) % 4, laser = style === "laser" || style === "bolt";
     if (phase === "on") {
       glow(c, tint, o.x, o.y - 46, 46, 66, .5);
       put(c, column(style, f), o.x - 9, o.y - 92);
@@ -344,8 +362,8 @@ const Actors = (() => {
       }
       c.globalAlpha = 1;
     }
-    if (laser) put(c, bake("lens", 11, 4, 1, g => {
-      g.block(["#c9d3f0", "#8088b0", "#565c86", "#383b60"], 1, 0, 9, 3); g.rect("#ff2468", 3, 3, 5, 1);
+    if (laser) put(c, bake("lens" + style, 11, 4, 1, g => {
+      g.block(["#c9d3f0", "#8088b0", "#565c86", "#383b60"], 1, 0, 9, 3); g.rect(colors[1], 3, 3, 5, 1);
     }), o.x - 11, o.y - 100);
     put(c, vent(style), o.x - 15, o.y - 8);
   }
@@ -368,7 +386,7 @@ const Actors = (() => {
     for (const k of [x, x + w - 4]) for (let y = bottom - 8; y > -8; y -= 8) { rect(c, ink, k - 2, y, 8, 8); rect(c, y % 16 ? "#8f8ab0" : "#5c5880", k, y + 1, 4, 6); }
   }
   function drop(c, theme, level, o, t) {
-    const ice = theme !== "sea", b = Core.dropBox(o, t), im = icicle(ice);
+    const ice = theme === "ice", b = Core.dropBox(o, t), im = icicle(ice);
     if (!covered(level, o.x, o.top - 16)) { // 上方沒有樓板時，給它一個依附的東西
       if (!ice) chains(c, o.x - 18, 36, o.top - 8);
       put(c, bake("ledge" + ice, 28, 7, 1, g => {
@@ -732,58 +750,128 @@ const Actors = (() => {
     g.rect(ink, 7, 13, 9, 2); for (let x = 8; x < 16; x += 3) g.set("#ffffff", x, 13);
   }
 
-  function boss(g, f) {
-    const a = ["#a898e8", "#5c4ca8", "#3c2e78", "#261c50"], cape = ["#ff6078", "#c82850", "#841c4c"], y = ["#fff8c0", "#ffd040", "#d08828", "#8a5028"];
-    // 斗篷
-    g.poly(cape[2], [[7, 18], [25, 18], [32 + f, 59], [27, 57], [23, 61], [16, 57], [9, 61], [5, 57], [-1 - f, 59]]);
-    g.poly(cape[1], [[7, 18], [11, 18], [7, 58], [5, 57], [-1 - f, 59]]);
-    g.line(cape[0], 7, 20, 1, 54);
-    g.line(cape[1], 25, 26, 28 + f, 56);
+  // 持盾兵：盾牌在前方，破盾後改舉劍。
+  function knight(g, f, theme, s, on) {
+    const a = theme === "dragon" ? R.red : theme === "storm" ? R.violet : R.metal, d = R.dark;
+    g.poly(R.red[2], [[5, 11], [9, 11], [6, 28], [1 - f, 27]]);
     g.edge();
-    for (const [x, l] of [[8, f ? 2 : 0], [17, f ? 0 : 2]]) {
-      g.block(a, x, 42, 7, 13 - l); g.rect(y[1], x, 47 - l, 7, 1); g.block(y, x - 2, 55 - l, 10, 6);
-    }
+    for (const [x, l] of [[5, f ? 2 : 0], [11, f ? 0 : 2]]) { g.block(d, x, 22, 4, 8 - l); g.block(a, x - 1, 29 - l, 6, 3); }
     g.edge();
-    g.block(a, 7, 22, 18, 22);
-    g.poly(y[1], [[7, 22], [25, 22], [16, 33]]); g.poly(a[2], [[10, 22], [22, 22], [16, 30]]);
-    g.rect(y[1], 7, 40, 18, 3); g.rect(y[0], 7, 40, 18, 1); g.rect(ink, 14, 39, 5, 5); g.rect("#ff3048", 15, 40, 3, 3); g.set("#ffffff", 15, 40);
-    // 胸口的星核
-    g.rect(ink, 13, 25, 7, 7); g.rect("#48d8e8", 14, 28, 5, 1); g.rect("#48d8e8", 16, 26, 1, 5); g.rect("#ffffff", f ? 15 : 16, 28, f ? 3 : 1, 1); g.rect("#a8fff4", 15, 27, 3, 3); g.set("#ffffff", 16, 28);
+    g.block(a, 5, 11, 10, 12); g.rect(gold, 5, 20, 10, 2); g.rect(ink, 9, 20, 2, 2); g.block(a, 3, 11, 5, 5);
     g.edge();
-    for (const [x, d] of [[1, f ? 1 : -1], [25, 0]]) {
-      g.block(a, x, 24, 6, 16 + d); g.rect(y[1], x, 34 + d, 6, 2); g.block(["#ffd0e0", "#d868a0", "#983c80", "#5c2460"], x, 39 + d, 6, 5);
-      for (let i = 0; i < 3; i++) g.rect("#fff4d0", x + i * 2, 44 + d, 1, 2);
-    }
+    g.block(a, 5, 2, 11, 9); g.rect(ink, 9, 5, 7, 3); g.rect("#ff3030", 10, 6, 2, 1); g.rect("#ff3030", 14, 6, 2, 1);
+    for (let x = 10; x < 16; x += 2) g.rect(ink, x, 9, 1, 2);
+    g.rect(R.red[1], 6, 0, 6, 2); g.rect(R.red[2], 3, 1, 4, 3);
     g.edge();
-    // 尖刺肩甲
-    for (const [x, m] of [[4, -1], [28, 1]]) {
-      g.poly("#fff4d0", [[x - 3, 20], [x + m * 3, 12], [x + 3, 20]]);
-      g.oval(y, x, 22, 5, 4);
-    }
-    // 權杖
-    g.rect(ink, 28, 17, 3, 44); g.rect(y[1], 29, 17, 1, 43);
-    g.oval(["#ffffff", "#ffb0f0", "#e048c8", "#7c2890"], 29.5, 13.5, 3, 4); g.rect("#ffffff", 28, 11 + f, 1, 2);
-    g.edge();
-    // 角與臉
-    g.poly("#fff0c8", [[10, 15], [4, 14], [2, 6], [5, 9], [10, 10]]); g.poly("#d8b890", [[22, 15], [27, 13], [28, 5], [25, 9], [22, 10]]);
-    g.edge();
-    const skin = ["#ffb0d0", "#c850a0", "#8a3088", "#561c60"];
-    g.block(skin, 9, 9, 14, 12); g.rect(skin[2], 11, 21, 10, 1); g.rect(skin[3], 13, 22, 6, 1);
-    g.poly(ink, [[9, 11], [15, 14], [15, 16], [9, 15]]); g.poly(ink, [[23, 11], [17, 14], [17, 16], [23, 15]]);
-    g.rect("#ffe84a", 10, 13, 4, 2); g.rect("#ffe84a", 18, 13, 4, 2); g.rect("#ff2030", 12, 13, 1, 2); g.rect("#ff2030", 19, 13, 1, 2);
-    g.rect(ink, 11, 17, 10, 3); for (let x = 11; x < 21; x += 2) g.set("#ffffff", x, 17); g.set("#ffffff", 12, 19); g.set("#ffffff", 19, 19);
-    g.edge();
-    // 王冠
-    g.rect(y[1], 8, 6, 16, 4); g.rect(y[0], 8, 6, 16, 1); g.rect(y[2], 8, 9, 16, 1);
-    for (const x of [8, 12, 16, 20]) g.poly(y[1], [[x, 6], [x + 2, x === 12 || x === 16 ? 0 : 1], [x + 4, 6]]);
-    g.rect(y[0], 9, 3, 1, 3); g.rect(y[0], 13, 2, 1, 4);
-    g.rect("#ff3048", 15, 7, 2, 2); g.rect("#48d8e8", 11, 7, 1, 2); g.rect("#48d8e8", 20, 7, 1, 2);
+    if (on) {
+      const k = f ? 1 : 0;
+      g.poly(R.cyan[3], [[12, 10 + k], [20, 10 + k], [20, 23 + k], [16, 29 + k], [12, 23 + k]]);
+      g.poly(R.cyan[2], [[13, 11 + k], [19, 11 + k], [19, 22 + k], [16, 27 + k], [13, 22 + k]]);
+      g.rect(gold, 15, 11 + k, 2, 14); g.rect(gold, 13, 16 + k, 6, 2); g.rect("#ffffff", 13, 11 + k, 1, 8);
+    } else { g.block(a, 13, 15, 4, 4); g.rect(gold, 16, 13, 1, 7); g.rect(STEEL[0], 17, 16, 3, 1); g.rect(STEEL[2], 17, 17, 3, 1); }
   }
 
-  const PAINT = { slime, spiny, bat, golem, boss };
-  const FPS = { slime: 5, spiny: 9, bat: 8, golem: 3, boss: 3 };
-  const enemyImage = (e, f, theme, s) =>
-    bake(`${e.type}${theme}${f}`, e.w / 2, e.h / 2, 2, g => PAINT[e.type](g, f, theme, s));
+  // 巨龍：一律面向入口。hot 為吐火前的蓄力。
+  function dragon(g, f, theme, s, hot) {
+    const r = ["#ffb088", "#e0483c", "#a82a40", "#641c3c"], belly = ["#fff0b8", "#ffd070", "#d89048", "#94583c"], web = ["#ffb24a", "#c85a30", "#7c2c38"];
+    // 遠側翅膀
+    g.poly(web[2], f ? [[24, 22], [34, 2], [46, 8], [40, 12], [42, 18], [34, 18], [30, 25]] : [[24, 22], [38, 6], [50, 16], [42, 17], [42, 23], [34, 21], [30, 26]]);
+    g.edge();
+    // 尾巴：由粗到細
+    for (let i = 0; i < 12; i++) { const k = i / 11; g.oval(r, 12 - k * 12, 38 + sin(k * 4 + f) * 3 - k * 4, 6 - k * 4.4, 5 - k * 3.6); }
+    g.poly(gold, [[-1, 36], [-5, 30], [2, 32]]);
+    g.edge();
+    for (const [x, l] of [[13, f ? 1 : 0], [28, f ? 0 : 1]]) { // 腿
+      g.oval(r, x + 3, 40, 6, 7); g.block(r, x, 42, 7, 6 - l); g.block(r, x - 1, 46 - l, 11, 4);
+      for (let i = 0; i < 3; i++) g.rect("#fff4d0", x + 2 + i * 3, 48 - l, 2, 2);
+    }
+    g.edge();
+    g.oval(r, 22, 33, 14, 11); g.oval(belly, 27, 36, 8, 7.5);
+    for (let y = 31; y < 43; y += 3) g.rect(belly[3], 22, y, 12, 1);
+    for (let i = 0; i < 9; i++) g.rect(r[3], 10 + i * 2, 27 + (i % 3) * 3, 2, 1);
+    g.edge();
+    // 脖子
+    for (let i = 0; i < 9; i++) { const k = i / 8; g.oval(r, 31 + k * 9, 28 - k * 13, 6.5 - k * 1.5, 6 - k * 1.2); }
+    for (let i = 0; i < 5; i++) g.rect(belly[1], 36 + i, 29 - i * 3, 4, 2);
+    for (let i = 0; i < 5; i++) g.poly(gold, [[24 + i * 3, 25 - i * 4], [25 + i * 3, 19 - i * 4], [28 + i * 3, 23 - i * 4]]);
+    g.edge();
+    // 近側翅膀
+    const wing = f ? [[18, 25], [12, 1], [-1, -3], [2, 5], [-4, 9], [3, 13], [1, 20], [9, 19], [14, 28]] : [[18, 25], [8, 7], [-6, 6], [0, 12], [-5, 18], [3, 20], [3, 27], [10, 24], [15, 29]];
+    g.poly(web[1], wing);
+    for (const k of [2, 4, 6]) g.line(web[2], 18, 25, wing[k][0] + 1, wing[k][1] + 1);
+    g.line(r[0], 18, 24, wing[1][0], wing[1][1], 2); g.line(r[1], wing[1][0], wing[1][1], wing[2][0], wing[2][1], 2);
+    g.edge();
+    // 頭
+    g.poly("#fff0c8", [[39, 9], [33, 1], [31, -4], [40, 1], [44, 7]]);
+    g.edge();
+    g.oval(r, 43, 12, 7, 6); g.block(r, 45, 11, 9, 5);
+    const jaw = hot ? 4 : 1;
+    if (hot) { g.rect("#7a1428", 44, 16, 9, jaw); g.rect("#ffd24d", 46, 17, 7, 2); g.rect("#fffbe2", 48, 17, 4, 1); }
+    g.block(r, 43, 16 + jaw, 9, 3);
+    for (const x of [46, 49, 52]) g.rect("#ffffff", x, 16, 1, 2);
+    g.poly(ink, [[41, 8], [48, 11], [47, 13], [41, 12]]); g.rect("#ffe84a", 43, 10, 4, 2); g.rect("#e0202c", 45, 10, 1, 2);
+    g.rect(ink, 52, 12, 1, 1); g.rect(r[0], 46, 10, 6, 1);
+  }
+
+  // 第 5 關小魔王：熔岩巨人。hot 為出招前張嘴發亮。
+  function magma(g, f, theme, s, hot) {
+    const r = ["#a07c88", "#6a5064", "#443048", "#281c30"], lava = ["#fff6b8", "#ffc040", "#f0642c", "#a02838"], k = f ? 1 : 0;
+    for (const [x, l] of [[7, k], [20, 1 - k]]) { g.block(r, x, 37, 9, 9 - l); g.block(r, x - 1, 45 - l, 11, 5); g.rect(lava[2], x + 1, 41, 6, 1); }
+    g.edge();
+    g.poly(lava[2], [[4, 18], [2, 9 + k], [9, 15]]); g.poly(lava[2], [[32, 18], [34, 9 + k], [27, 15]]); // 肩上的火
+    g.poly(lava[1], [[5, 18], [4, 12 + k], [8, 16]]); g.poly(lava[1], [[31, 18], [32, 12 + k], [28, 16]]);
+    g.edge();
+    g.oval(r, 18, 28, 14, 13);
+    for (const [a, b, c, d] of [[8, 24, 12, 29], [12, 29, 9, 35], [27, 22, 25, 28], [25, 28, 28, 34], [16, 38, 20, 36]]) g.line(lava[1], a, b, c, d);
+    g.edge(null);
+    g.oval([r[3], r[3], r[3], r[3]], 18.5, 28, 6, 6); g.oval(lava, 18.5, 28, 4.6, 4.6); g.rect("#ffffff", 16, 25, 2, 2);
+    g.edge();
+    for (const [x, d] of [[0, k], [28, 1 - k]]) { // 手臂與拳頭
+      g.block(r, x, 17, 8, 14 + d); g.block(r, x - 1, 30 + d, 10, 9);
+      g.rect(lava[2], x + 1, 24, 5, 1); for (let i = 0; i < 3; i++) g.rect(lava[1], x + 1 + i * 3, 35 + d, 1, 3);
+    }
+    g.edge();
+    g.poly("#fff0c8", [[11, 8], [5, 5], [5, -1], [9, 3], [13, 5]]); g.poly("#fff0c8", [[26, 8], [32, 5], [32, -1], [28, 3], [24, 5]]);
+    g.edge();
+    g.block(r, 10, 4, 17, 14); g.poly(lava[2], [[12, 5], [14, k], [17, 4], [19, -1 + k], [22, 4], [24, 1 - k], [25, 5]]);
+    g.rect(ink, 12, 8, 14, 4); g.poly(lava[0], [[13, 8], [18, 10], [18, 12], [13, 12]]); g.poly(lava[0], [[26, 8], [21, 10], [21, 12], [26, 12]]);
+    const jaw = hot ? 4 : 2;
+    g.rect(ink, 13, 14, 12, jaw); if (hot) g.rect(lava[1], 14, 15, 10, 2);
+    for (let x = 14; x < 25; x += 3) g.rect("#ffffff", x, 14, 1, 1);
+  }
+
+  // 第 10 關小魔王：星星獨眼怪。hot 為出招前眼睛發亮。
+  function star(g, f, theme, s, hot) {
+    const r = R.violet, d = R.space, k = f ? 1 : 0;
+    g.poly(d[3], [[8, 18], [28, 18], [35, 44 + k], [28, 41], [24, 47 - k], [18, 42], [12, 47 + k], [8, 41], [1, 44 - k]]); // 披風
+    g.edge();
+    for (const [x, l] of [[10, k], [19, 1 - k]]) { g.block(d, x, 38, 7, 8 - l); g.block(R.bronze, x - 1, 45 - l, 10, 4); }
+    g.edge();
+    g.block(d, 9, 23, 18, 16); g.rect(gold, 9, 35, 18, 2); g.rect(R.cyan[2], 16, 34, 4, 4); g.rect("#ffffff", 17, 35, 1, 1);
+    for (const [x, y] of [[12, 27], [22, 30], [15, 31], [24, 26]]) g.rect("#ffffff", x, y, 1, 1);
+    g.edge();
+    for (const [x, l] of [[1, k], [28, 1 - k]]) { // 手臂與光球
+      g.block(d, x, 23, 7, 10); g.oval(R.cyan, x + 3.5, 35 + l, 4.2, 4.2);
+      g.poly(gold, [[x - 1, 25], [x + 3, 19], [x + 8, 25]]);
+    }
+    g.edge();
+    for (let i = 0; i < 5; i++) { // 星形的頭
+      const a = i * TAU / 5 - PI / 2, b = .62;
+      g.poly(r[i === 0 || i === 4 ? 1 : 2], [[18 + cos(a) * 17, 13 + sin(a) * 15], [18 + cos(a + b) * 9, 13 + sin(a + b) * 8], [18 + cos(a - b) * 9, 13 + sin(a - b) * 8]]);
+    }
+    g.oval(r, 18, 13, 10, 9);
+    g.edge();
+    g.oval(["#ffffff", "#ffffff", "#e4e0ff", "#b8b0e0"], 19, 13, 6.5, 6.5);
+    g.oval(hot ? ["#ffffff", "#ffb0e8", "#ff4fb0", "#c01878"] : R.cyan, 21, 13, 4, 4); g.rect(ink, 21, 11, 2, 4); g.rect("#ffffff", 19, 10, 2, 2);
+    g.line(ink, 12, 6, 25, 8, 2); // 生氣的眉毛
+  }
+
+  const PAINT = { slime, spiny, bat, golem, knight, magma, star, dragon };
+  const FPS = { slime: 5, spiny: 9, bat: 8, golem: 3, knight: 4, magma: 3, star: 3, dragon: 3 };
+  const enemyImage = (e, f, theme, s, mode) =>
+    bake(`${e.type}${theme}${f}${mode}`, e.w / 2, e.h / 2, e.boss ? 8 : 2, g => PAINT[e.type](g, f, theme, s, mode));
+
+  const turned = (e, b) => b.dir < 0;
 
   // 記住血量變化的時間，用來畫受擊閃光與消滅爆散。
   const seen = { level: null, t: 0, hp: [], at: [], box: [] };
@@ -792,21 +880,42 @@ const Actors = (() => {
     if (seen.level !== level || t < seen.t) Object.assign(seen, { level, hp: [...s.hp], at: [], box: [] });
     seen.t = t;
     level.enemies.forEach((e, i) => {
-      if (s.hp[i] < seen.hp[i]) { seen.at[i] = t; seen.box[i] = Core.enemyBox(e, t); }
+      if (s.hp[i] < seen.hp[i]) { seen.at[i] = t; seen.box[i] = Core.foeBox(s, level, i); }
       seen.hp[i] = s.hp[i];
-      const since = seen.at[i] === undefined ? 9 : t - seen.at[i], im = enemyImage(e, floor(t * FPS[e.type] + e.offset) % 2, theme, skin);
+      const since = seen.at[i] === undefined ? 9 : t - seen.at[i],
+        foe = s.foes[i], act = foe.act, move = Core.MOVES[act],
+        charging = Boolean(act) && foe.t < move.windup, hot = e.boss && Boolean(act) && foe.t < (move.stop || move.windup + .3),
+        im = enemyImage(e, floor((act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
       if (s.hp[i] <= 0) {
         if (since < .5) {
           const b = seen.box[i], p = since / .5;
-          if (p < .35) { c.globalAlpha = 1 - p * 2; put(c, white(im), b.x, b.y, b.dir < 0); }
+          if (p < .35) { c.globalAlpha = 1 - p * 2; put(c, white(im), b.x, b.y, turned(e, b)); }
           for (let y = b.h > 60 ? 24 : b.h / 2; y < b.h; y += 34) burst(c, b.x + b.w / 2, b.y + y, p, ["#fffbe2", "#ffd24d", "#ff8c2b", "#ee4426"], 9, max(30, b.w), y);
         }
         return;
       }
-      const b = Core.enemyBox(e, t), tall = e.hp > 1;
+      const b = Core.foeBox(s, level, i), tall = e.hp > 1;
+      const posture = pose(e, foe, move);
       if (!e.fly) rect(c, "#1b183277", b.x + 1, e.y - 1, b.w - 2, 3);
       if (tall) glow(c, "#ff3850", b.x + b.w / 2, b.y + b.h / 2, b.w * .95, b.h * .66, .34 + .08 * sin(t * 4));
-      put(c, since < .3 && floor(since * 20) % 2 === 0 ? white(im) : im, b.x, b.y, b.dir < 0);
+      put(c, since < .3 && floor(since * 20) % 2 === 0 ? white(im) : im, b.x + posture.x, b.y + posture.y, turned(e, b));
+      if (hot) glow(c, e.type === "star" ? "#7ff6ff" : "#ff7a2a", b.dir < 0 ? b.x + 4 : b.x + b.w - 4, b.y + 34, 40, 40, .5 + .3 * sin(t * 30));
+      if (act === "slam" && charging) for (const d of [-1, 1]) glow(c, "#ffb347", b.x + b.w / 2 + d * 22, b.y + 90, 24, 24, .5 + .4 * sin(t * 30));
+      if (act === "thrust") {
+        const out = Core.reachBox(s, level, i) ? 30 : charging ? -10 : 6, hx = b.x + b.w / 2 + b.dir * (12 + out), hy = b.y + b.h - 26;
+        if (out === 30) for (let k = 0; k < 3; k++) { c.globalAlpha = .6 - k * .15; rect(c, "#ffffff", b.dir > 0 ? hx - 16 : hx - 34, hy - 10 + k * 8, 50, 2); c.globalAlpha = 1; }
+        hold(c, "sword", hx, hy, 0, b.dir);
+      }
+      if (act === "breath") {
+        const area = Core.reachBox(s, level, i);
+        const colors = e.type === "star" ? STYLE.bubble.colors : FIRE, mouth = b.y + (e.type === "star" ? 26 : 38);
+        if (area) breath(c, area, b.dir, t, mouth, colors);
+        else if (charging) breathWarning(c, b.dir > 0 ? b.x + b.w : b.x, e.y, b.dir, move.reach, foe.t / move.windup, t, mouth, colors);
+      }
+      if (charging) { // 驚嘆號：快要出招了
+        const x = round(b.x + b.w / 2), y = b.y - (tall ? 52 : 34) + (floor(t * 12) % 2) * 2;
+        rect(c, ink, x - 7, y, 14, 30); rect(c, "#ff4040", x - 5, y + 2, 10, 26); rect(c, "#ffffff", x - 2, y + 5, 4, 12); rect(c, "#ffffff", x - 2, y + 20, 4, 4);
+      }
       if (tall) {
         const x = round(b.x + b.w / 2 - e.hp * 7), y = b.y - 16;
         rect(c, ink, x - 2, y - 2, e.hp * 14 + 2, 12);
@@ -865,6 +974,7 @@ const Actors = (() => {
     return im;
   }
   function player(c, s) {
+    animate(s);
     const x = round(s.x), y = round(s.y), flip = s.facing < 0;
     if (s.dead > 0) {
       const p = 1 - s.dead / DEAD, im = heroImage("jump");
@@ -895,69 +1005,301 @@ const Actors = (() => {
     if (s.onGround) rect(c, "#28193177", x - 2, y + 38, 32, 2);
     if (faint) c.globalAlpha = .35;
     const im = heroImage(pose);
+    if (s.dash > 0 || s.dashWait > .3) for (let k = 3; k > 0; k--) { // 衝刺殘影
+      c.globalAlpha = (.5 - k * .12) * (s.dash > 0 ? 1 : (s.dashWait - .3) / .05);
+      if (c.globalAlpha > 0 && c.globalAlpha < 1) put(c, tint(im), x - s.facing * k * 24, y, flip);
+      c.globalAlpha = 1;
+    }
+    ring(c, s);
+    if (tumbling(s)) { roll(c, s, x, y); c.globalAlpha = 1; return; }
+    const behind = lag(s) > .5; // 甩到身後時由身體遮住握把
+    if (behind) weapon(c, s, x, y);
     // 圖的左右留白都是 10，翻轉後仍對齊碰撞範圍。
     put(c, im, x, y, flip);
     c.globalAlpha = 1;
-    if (s.cooldown > 0) {
-      const w = 2 * round(13 * (1 - s.cooldown / Core.COOLDOWN));
-      rect(c, ink, x - 1, y - 12, 30, 7);
-      rect(c, "#5a4a5c", x + 1, y - 10, 26, 3);
-      rect(c, "#ff8c2b", x + 1, y - 10, w, 3);
-      rect(c, "#ffd24d", x + 1, y - 10, w, 1);
-    }
+    if (!behind) weapon(c, s, x, y);
   }
 
-  // ---------- 烈焰衝擊波：往前捲的巨浪，浪頭像張口的火獸 ----------
-  function flame(f) {
-    return bake("wave" + f, 34, 37, 4, g => {
-      const q = f * PI / 2, w = (k, a = 1) => sin(q + k) * a;
-      const blobs = [
-        [3, 32, 8], [9, 28, 11], [12, 22, 12], [15, 15, 12], [20, 10.5, 11], [25.5, 10.5, 8.5], [29.5, 14, 5.5], [31.5, 17 + w(2, .5), 3.6],
-        [14, 31, 10], [21, 32, 9], [27, 33, 7], [32, 34.5, 4.5]
-      ];
-      // 往後上方飄的火舌：由粗到細的一串圓
-      for (const [bx, by, dx, dy, r, k] of [[7, 26, -11, -2, 6, 0], [9, 19, -11, -7, 6.5, 2], [12, 12, -11, -10, 6.5, 4], [18, 6, -9, -9, 6, 1], [25, 6, -7, -8, 5, 3]])
-        for (let i = 0; i < 7; i++) { const p = i / 6; blobs.push([bx + dx * p, by + dy * p + sin(q + k + p * 4) * 1.6 * p, r * (1 - p * .8)]); }
-      for (let y = -4; y < 37; y++) for (let x = -4; x < 38; x++) {
-        let heat = 0;
-        for (const [bx, by, r] of blobs) {
-          const d = 1 - ((x + .5 - bx) ** 2 + (y + .5 - by) ** 2) / (r * r);
-          if (d > 0) heat += d * d * min(1, r / 9);
-        }
-        if (heat < .04) continue;
-        heat += (sin(x * .8 + y * .5 + q) + sin(y * .9 - x * .4 - q)) * .06 * min(1, heat * 2);
-        g.set(FIRE[heat < .2 ? 0 : heat < .5 ? 1 : heat < .95 ? 2 : heat < 1.95 ? 3 : 4], x, y);
-      }
-      // 眼睛與獠牙
-      g.poly("#7a1428", [[20, 8], [23, 9], [29, 13], [27, 15], [22, 13]]); g.rect("#ffffff", 24, 12, 3, 1); g.rect("#ffd24d", 23, 11, 2, 1);
-      for (const x of [23, 27]) g.poly("#fffbe2", [[x, 18], [x + 3, 18], [x + 2, 23]]);
-      for (const x of [24, 28]) g.poly("#fffbe2", [[x, 29], [x + 2, 25], [x + 3, 29]]);
-    }, "#6a1230");
+  // 蓄力時身體往上或往後，出手時落下或前衝。
+  function pose(e, foe, move) {
+    if (!move) return { x: 0, y: 0 };
+    const p = min(1, foe.t / move.windup), done = foe.t >= move.windup;
+    if (foe.act === "slam") return { x: 0, y: done ? 0 : -round(p * 5) * 2 };
+    if (foe.act === "thrust") return { x: foe.dir * (done ? (foe.t < move.stop ? 12 : 4) : -round(p * 4) * 2), y: 0 };
+    return { x: done ? 0 : -foe.dir * round(p * 3) * 2, y: 0 };
   }
-  function wave(c, w, t) {
-    const fade = max(0, min(1, (RANGE - w.far) / 150)), left = w.dir < 0, f = floor(t * 16);
-    const x = w.x - 34, y = w.y - 34;
-    glow(c, "#ff7a2a", w.x, w.y + 4, 78, 62, .6 * fade);
-    for (let k = 3; k > 0; k--) if (w.far > k * 18) {
-      c.globalAlpha = fade * (.42 - k * .1);
-      put(c, flame(mod(f - k, 4)), x - w.dir * k * 20, y, left);
+  // 吐息預警：紅色區塊是會燒到的範圍，由龍嘴往外填滿就噴火；箭頭指向安全的方向。
+  function breathWarning(c, front, ground, dir, reach, p, t, mouth, colors) {
+    const h = 48, top = ground - h, bar = (from, w, y, k, color) => rect(c, color, dir > 0 ? front + from : front - from - w, y, w, k);
+    c.globalAlpha = .4;
+    bar(0, reach, top, h, "#ff2a2a");
+    c.globalAlpha = .55;
+    bar(0, even(reach * p), top, h, "#ff8a1f");
+    c.globalAlpha = 1;
+    for (let k = 0; k < reach; k += 20) bar(k, 12, top, 4, "#ffe08a");
+    bar(0, reach, ground - 4, 4, "#ff4040");
+    for (let n = 0; n < 3; n++) { // 往外移動的箭頭
+      const x = 14 + even(mod(n * 44 + t * 90, 132));
+      for (let k = 0; k < 6; k++) {
+        const far = k < 3 ? k : 5 - k;
+        bar(x + far * 6 - 2, 14, top + 8 + k * 5, 7, ink);
+        bar(x + far * 6, 10, top + 9 + k * 5, 5, "#ffffff");
+      }
     }
-    // 地面火痕
-    for (let i = 0; i < 9; i++) {
-      const d = 24 + i * 11, h = 4 + 2 * floor(hash(i + floor(t * 12), 20) * 5) - floor(i / 3) * 2;
-      if (d > w.far + 20 || h < 2) continue;
-      c.globalAlpha = fade * (1 - i / 10);
-      rect(c, FIRE[1], even(w.x - w.dir * d - 5), w.y + 40 - h, 10, h);
-      rect(c, FIRE[3], even(w.x - w.dir * d - 2), w.y + 40 - h / 2, 4, h / 2);
+    for (let k = 0; k < 7; k++) bar(reach - 4, 8, top - 8 + k * 8, 8, k % 2 ? ink : "#ffd24d"); // 安全線
+    const size = 16 + p * 34; // 龍嘴聚火
+    glow(c, colors[2], front, mouth, size * 1.6, size * 1.6, .8);
+    for (let i = 0; i < 14; i++) {
+      const q = 1 - mod(t * 1.8 + hash(i, 43), 1), a = hash(i, 44) * TAU;
+      rect(c, colors[q < .4 ? 4 : 2], even(front + cos(a) * q * size), even(mouth + sin(a) * q * size), 6, 6);
     }
-    c.globalAlpha = fade;
-    put(c, flame(f % 4), x, y, left);
-    for (let i = 0; i < 16; i++) {
-      const p = mod(t * (1.6 + hash(i, 21)) + hash(i, 22), 1), z = p < .5 ? 4 : 2;
-      c.globalAlpha = fade * (1 - p);
-      rect(c, FIRE[2 + i % 3], even(w.x + w.dir * (16 - p * 92)), even(w.y + 34 - hash(i, 23) * 66 - p * 26), z, z);
+  }
+  // 從嘴巴（mouth 高度）斜噴到地面，再往前捲。
+  function breath(c, a, dir, t, mouth, colors) {
+    const start = dir > 0 ? a.x : a.x + a.w;
+    glow(c, colors[2], a.x + a.w / 2, a.y + a.h / 2, a.w * .7, 60, .7);
+    for (let i = 0; i < 130; i++) {
+      const p = mod(t * 2.6 + hash(i, 41), 1), z = 6 + 2 * floor(p * 5), spread = 6 + p * (a.h - 14);
+      c.globalAlpha = p > .85 ? .5 : 1;
+      rect(c, colors[p < .2 ? 4 : p < .45 ? 3 : p < .75 ? 2 : 1], even(start + dir * p * (a.w - 6) - z / 2), even(mouth + (a.y + a.h / 2 - mouth) * min(1, p / .35) + (hash(i, 42) - .5) * spread - z / 2), z, z);
     }
     c.globalAlpha = 1;
+  }
+  function shot(c, s, theme, o, t) {
+    const b = Core.shotBox(o);
+    if (o.type === "ball") return fireball(c, b, t, o.dir);
+    if (o.type === "shock") {
+      const { rock } = THEMES[theme].skin;
+      c.globalAlpha = min(1, (Core.SHOCK.range - o.far) / 40 + .3);
+      for (let k = 0; k < 4; k++) {
+        const h = max(4, 26 - k * 7), x = even(o.x - o.dir * k * 11);
+        rect(c, ink, x - 6, o.y - h - 2, 12, h + 2); rect(c, rock[1], x - 4, o.y - h, 8, h); rect(c, "#ffe08a", x - 4, o.y - h, 8, 4);
+      }
+      c.globalAlpha = 1;
+      return;
+    }
+    const { warn, fall } = Core.METEOR;
+    if (o.t < 0) return;
+    if (o.t < warn + fall) { // 落點標記
+      c.globalAlpha = floor(t * 14) % 2 ? 1 : .7;
+      rect(c, ink, o.x - 22, o.y - 10, 44, 10); rect(c, "#fff07a", o.x - 20, o.y - 8, 40, 6); rect(c, "#ff4040", o.x - 14, o.y - 6, 28, 2);
+      for (let y = o.y - 28; y > o.y - 140; y -= 18) { rect(c, ink, o.x - 3, y - 1, 6, 12); rect(c, "#fff07a", o.x - 2, y, 4, 10); }
+      c.globalAlpha = 1;
+      if (o.t < warn) return;
+      for (let k = 1; k < 7; k++) { c.globalAlpha = 1 - k / 7; rect(c, FIRE[max(0, 4 - k)], b.x + k * 2, b.y - k * 14, 28 - k * 4, 14); }
+      c.globalAlpha = 1;
+      put(c, boulder(s, theme, mod(floor(t * 20), TURN)), b.x - 2, b.y - 2);
+    } else burst(c, o.x, o.y - 10, min(1, (o.t - warn - fall) / .25), ["#fffbe2", "#ffd24d", "#ff8c2b", "#7f5a74"], 10, 40);
+  }
+
+  function fireball(c, { x, y }, t, dir) {
+    glow(c, "#ff7a2a", x + 13, y + 13, 40, 34, .6);
+    for (let i = 0; i < 5; i++) {
+      const p = mod(t * 4 + i / 5, 1);
+      c.globalAlpha = 1 - p;
+      rect(c, FIRE[1 + i % 3], even(x + 10 - dir * (10 + p * 34)), even(y + 6 + i * 4 - p * 8), 6, 4);
+    }
+    c.globalAlpha = 1;
+    put(c, bake("fireball" + floor(t * 12) % 2, 13, 13, 1, g => {
+      const f = floor(t * 12) % 2;
+      g.oval([FIRE[2], FIRE[1], FIRE[1], FIRE[0]], 6.5, 6.5, 6.5, 6.5); g.oval([FIRE[4], FIRE[3], FIRE[3], FIRE[2]], 5.5 + f, 6.5, 4, 4);
+    }, "#6a1230"), x, y);
+  }
+
+  // ---------- 武器：圖案朝右，握把在 (0, 0) ----------
+  const TOOLS = {
+    sword: g => { g.rect("#8a5428", 0, 4, 4, 2); g.rect(gold, 4, 1, 2, 8); g.rect(STEEL[1], 6, 3, 15, 4); g.rect(STEEL[0], 6, 3, 15, 1); g.rect(STEEL[2], 6, 6, 14, 1); g.rect(STEEL[1], 21, 4, 2, 2); },
+    axe: g => {
+      g.rect("#a86c40", 0, 4, 22, 2); g.rect("#e0a850", 0, 4, 22, 1);
+      g.poly(STEEL[1], [[15, 4], [12, -3], [23, -3], [20, 4]]); g.poly(STEEL[2], [[15, 6], [12, 13], [23, 13], [20, 6]]);
+      g.rect(STEEL[0], 12, -3, 11, 1); g.rect(STEEL[0], 12, 12, 11, 1); g.rect(gold, 15, 3, 5, 4);
+    },
+    bow: g => {
+      for (let y = -6; y <= 15; y++) { const k = (y - 4.5) / 10.5, x = round(8 - k * k * 7); g.rect(abs(k) < .25 ? "#ff6a48" : "#c88a48", x, y, 2, 1); g.set("#ffe0a0", x, y); }
+      g.line("#fff7e0", 1, -6, 1, 15);
+    },
+    arrow: g => { g.rect("#e0b070", 0, 2, 12, 1); g.poly(STEEL[1], [[11, 0], [16, 2.5], [11, 5]]); g.rect("#ff6a48", -1, 1, 3, 1); g.rect("#ff6a48", -1, 3, 3, 1); }
+  };
+  const tool = type => bake("tool" + type, type === "arrow" ? 16 : 24, type === "arrow" ? 5 : 10, 7, TOOLS[type]);
+  function hold(c, type, x, y, angle, dir) {
+    const im = tool(type);
+    c.save();
+    c.translate(round(x), round(y));
+    c.scale(dir, 1);
+    c.rotate(angle);
+    c.drawImage(im, -im.pad - 2, -im.pad - (type === "arrow" ? 5 : 10));
+    c.restore();
+  }
+  // 衝刺的慣性：武器甩到身後的程度，0 為平常拿法，1 為完全拖在後方；衝刺結束後慢慢擺回。
+  function lag(s) {
+    if (s.attack || s.dashWait <= 0) return 0;
+    const { DASH_WAIT: all, DASH_TIME: time } = Core, p = s.dash > 0 ? min(1, (all - s.dashWait) / .04) : max(0, 1 - (all - time - s.dashWait) / .16);
+    return p * p * (3 - 2 * p);
+  }
+  // 只影響畫面的動作：sway 是武器上下的慣性（彈簧），at 是二段跳的時間。
+  const motion = { t: -1, sway: 0, speed: 0, ready: true, at: -9, x: 0, y: 0 };
+  function animate(s) {
+    const m = motion, dt = s.t - m.t, still = s.onGround || s.ladder >= 0 || s.dead > 0 || s.dash > 0;
+    const goal = still ? 0 : max(-1, min(1, -s.vy / 420)); // 往上跳時武器往下沉，下墜時往上飄
+    if (dt < 0 || dt > .2) Object.assign(m, { sway: goal, speed: 0, at: -9, ready: s.airJump });
+    else for (let left = dt; left > 1e-6; left -= 1 / 120) {
+      const h = min(left, 1 / 120);
+      m.speed += ((goal - m.sway) * 420 - m.speed * 17) * h;
+      m.sway += m.speed * h;
+    }
+    if (m.ready && !s.airJump && !s.onGround) Object.assign(m, { at: s.t, x: s.x + 14, y: s.y + 40 });
+    m.ready = s.airJump;
+    m.t = s.t;
+  }
+  // 二段跳的翻滾：縮成一團往前轉一圈，共 12 格。先縮小成一格一像素再旋轉，像素才不會歪斜。
+  const ROLL = .42, TURNS = 12;
+  function rollImage(step) {
+    const key = "roll" + step, old = cache.get(key);
+    if (old) return old;
+    const sheet = size => { const im = document.createElement("canvas"); im.width = im.height = size; return [im, im.getContext("2d")]; };
+    let base = cache.get("rollbase");
+    if (!base) { // 先畫好沒有旋轉的姿勢
+      const [im, c] = sheet(56), H = HERO, { hero } = H;
+      c.translate(14, 12);
+      rect(c, hero.d, -6, 18, 12, 6); rect(c, hero.r, -8, 18, 14, 4);
+      Px.sprite(c, H.torso, hero, 0, 18);
+      Px.sprite(c, H.leap, hero, 0, 26);
+      Px.sprite(c, H.face, hero, 0, 12);
+      Px.sprite(c, H.helmet, hero);
+      rect(c, ink, 16, 22, 10, 8); rect(c, light, 18, 24, 6, 4); // 抱住膝蓋的手
+      cache.set("rollbase", base = im);
+    }
+    const [im, c] = sheet(28);
+    c.imageSmoothingEnabled = false;
+    c.translate(14, 14);
+    c.rotate(step * TAU / TURNS);
+    c.drawImage(base, -14, -14, 28, 28);
+    cache.set(key, im);
+    return im;
+  }
+  const tumbling = s => {
+    const age = s.t - motion.at;
+    return age >= 0 && age < ROLL && !s.onGround && s.ladder < 0 && !s.attack && s.dash <= 0 && s.dead <= 0;
+  };
+  function roll(c, s, x, y) {
+    const step = floor((s.t - motion.at) / ROLL * TURNS) % TURNS, angle = step * TAU / TURNS;
+    if (s.weapon) hold(c, s.weapon, x + 14 + s.facing * cos(angle + .3) * 8, y + 20 + sin(angle + .3) * 8, angle + (s.weapon === "bow" ? 0 : -.4), s.facing);
+    c.save();
+    c.imageSmoothingEnabled = false;
+    c.translate(x + 14, y + 20);
+    c.scale(s.facing * 2, 2);
+    c.drawImage(rollImage(step), -14, -14);
+    c.restore();
+  }
+  // 起跳處踩出一圈光環。
+  function ring(c, s) {
+    const p = (s.t - motion.at) / .3;
+    if (p < 0 || p >= 1 || s.dead > 0) return;
+    const wide = 12 + (1 - (1 - p) ** 2) * 40;
+    c.globalAlpha = 1 - p;
+    for (let i = -wide; i <= wide; i += 4) {
+      const h = Math.sqrt(max(0, 1 - (i / wide) ** 2)) * wide * .24;
+      for (const d of [-1, 1]) rect(c, d < 0 ? "#8ff3ea" : "#ffffff", even(motion.x + i), even(motion.y + d * h), 4, 4);
+    }
+    c.globalAlpha = 1;
+  }
+  function weapon(c, s, x, y) {
+    if (!s.weapon || s.ladder >= 0) return;
+    const { facing: dir, attack } = s, hx = x + 14 + dir * 9, hy = y + 29;
+    if (!attack) {
+      const back = lag(s), bow = s.weapon === "bow";
+      const sway = motion.sway * (1 - back);
+      return hold(c, s.weapon, hx - dir * back * (bow ? 26 : 16), hy - back * 2 + sway * 5, bow ? -back * .7 + sway * .6 : -1 - back * 1.9 + sway * (sway > 0 ? 1.15 : .9), dir);
+    }
+    const w = Core.WEAPONS[attack.type], k = attack.t;
+    if (attack.type === "bow") {
+      hold(c, "bow", hx + dir * 4, hy - 4, 0, dir);
+      if (k < w.from) hold(c, "arrow", hx - dir * k * 60, hy - 8, 0, dir);
+      return;
+    }
+    // 由上往前下方揮；戰斧先往後舉。
+    const big = attack.type === "axe", p = max(0, min(1, (k - w.from) / (w.to - w.from)));
+    const angle = -2.1 - (big ? min(1, k / w.from) * .4 : 0) + p * (big ? 3.1 : 2.8);
+    if (p > 0) for (let i = 0; i < 12; i++) { // 刀光
+      const a = angle - i * .13, fade = (1 - i / 12) * (k > w.to ? max(0, 1 - (k - w.to) / (w.life - w.to)) : 1);
+      if (a < -2.3) break;
+      c.globalAlpha = fade * .85;
+      const z = big ? 8 : 6;
+      for (const q of [w.reach - 2, w.reach - 12]) rect(c, q > w.reach - 5 ? "#ffffff" : big ? "#ffb060" : "#9fe8ff", even(hx + dir * cos(a) * q - z / 2), even(hy - 4 + sin(a) * q - z / 2), z, z);
+    }
+    c.globalAlpha = 1;
+    hold(c, attack.type, hx, hy - 4, angle, dir);
+  }
+
+  function pickup(c, o, t) {
+    const y = o.y - 34 + round(sin(t * 3) * 3);
+    glow(c, "#ffe08a", o.x, y, 46, 46, .75);
+    for (let i = 0; i < 5; i++) { const p = mod(t * .7 + i / 5, 1); c.globalAlpha = 1 - p; rect(c, i % 2 ? gold : "#ffffff", even(o.x - 20 + i * 10), even(o.y - 6 - p * 48), 2, 4); }
+    c.globalAlpha = 1;
+    rect(c, "#1b183277", o.x - 16, o.y - 1, 32, 3);
+    hold(c, o.type, o.x - (o.type === "bow" ? 8 : 16), y + (o.type === "bow" ? 0 : 14), o.type === "bow" ? 0 : -.75, 1);
+    rect(c, ink, o.x - 10, y - 46, 20, 18); rect(c, "#fff4bc", o.x - 8, y - 44, 16, 14); rect(c, ink, o.x + 1, y - 42, 3, 10); rect(c, ink, o.x - 4, y - 35, 5, 3);
+  }
+
+  // ---------- 技能寶物：懸在終點上方，過關頁也用同一個圖示 ----------
+  const RELICS = {
+    dash: g => { // 疾風之靴
+      const wing = ["#ffffff", "#c8f4ff", "#7fd0f0"];
+      for (const [i, [x, y, w]] of [[0, 3, 9], [1, 6, 8], [3, 9, 6]].entries()) { g.rect(wing[1], x, y, w, 3); g.rect(wing[0], x, y, w, 1); g.rect(wing[2], x + 1, y + 2, w - 1, 1); if (i < 2) g.set(wing[0], x - 1, y); }
+      g.edge();
+      g.block(R.red, 8, 3, 8, 11); g.block(R.red, 8, 11, 13, 6); g.rect(R.red[0], 17, 11, 3, 1);
+      g.rect(gold, 7, 2, 10, 3); g.rect(light, 7, 2, 10, 1); g.rect(gold, 10, 9, 6, 2); g.rect("#48d8e8", 12, 9, 2, 2);
+      g.rect("#8a5428", 7, 17, 15, 2); g.rect("#e0a850", 7, 17, 15, 1);
+    },
+    double: g => { // 雲之羽翼
+      for (const m of [0, 1]) {
+        const X = (x, w) => m ? 22 - x - w : x;
+        for (const [x, y, w] of [[0, 2, 9], [0, 5, 9], [1, 8, 8], [2, 11, 7], [4, 14, 5]]) { g.rect("#d8f0ff", X(x, w), y, w, 3); g.rect("#ffffff", X(x, w), y, w, 1); g.rect("#8fb8ec", X(x, w), y + 2, w, 1); }
+        g.rect("#ffffff", X(1, 3), 0, 3, 2);
+      }
+      g.edge();
+      g.oval(R.cyan, 11, 9, 4, 5.5); g.rect("#ffffff", 9, 6, 2, 2);
+      g.rect(gold, 8, 3, 6, 2); g.rect(light, 8, 3, 6, 1); g.rect(gold, 9, 14, 4, 2);
+    }
+  };
+  // size 是放大倍數，座標為中心。
+  function relic(c, kind, x, y, size, t) {
+    const im = bake("relic" + kind, 22, 19, 1, RELICS[kind]);
+    glow(c, kind === "dash" ? "#ffb060" : "#8fe0ff", x, y, 46 * size, 42 * size, .75 + .15 * sin(t * 4));
+    for (let i = 0; i < 8; i++) { // 環繞的星光
+      const a = t * 1.4 + i * TAU / 8, z = i % 2 ? 2 : 4;
+      c.globalAlpha = .55 + .45 * sin(t * 5 + i * 2);
+      rect(c, i % 2 ? "#ffffff" : gold, even(x + cos(a) * 34 * size - z / 2), even(y + sin(a) * 25 * size - z / 2), z, z);
+    }
+    c.globalAlpha = 1;
+    c.save();
+    c.imageSmoothingEnabled = false;
+    c.drawImage(im, round(x - im.width * size / 2), round(y - im.height * size / 2), im.width * size, im.height * size);
+    c.restore();
+  }
+
+  // 裂牆：頂到上層樓板，裂縫發亮。
+  function crack(c, s, o, t) {
+    const [dark, mid, lit] = s.wall, top = o.y + 16, h = o.h - 16;
+    rect(c, ink, o.x - 2, top, o.w + 4, h);
+    for (let j = 0, y = top; y < o.y + o.h; j++, y += 16) for (const [x, w] of j % 2 ? [[0, 10], [12, 24]] : [[0, 22], [24, 12]]) {
+      const k = min(14, o.y + o.h - y);
+      rect(c, mid, o.x + x, y, w, k); rect(c, lit, o.x + x, y, w, 2); rect(c, dark, o.x + x, y + k - 2, w, 2);
+    }
+    c.globalAlpha = .75 + .25 * sin(t * 4);
+    let x = o.x + 16;
+    for (let y = top + 8, i = 0; y < o.y + o.h - 8; y += 8, i++) {
+      const next = o.x + 8 + even(hash(i, 31) * 18);
+      rect(c, ink, min(x, next), y, abs(next - x) + 4, 4); rect(c, ink, next, y, 4, 10); rect(c, "#ffb347", next, y + 2, 2, 6);
+      x = next;
+    }
+    c.globalAlpha = 1;
+  }
+
+  // 魔王還在時，旗子被鎖鏈封住。
+  function lock(c, { x, y }, t) {
+    for (let i = 0; i < 9; i++) for (const d of [1, -1]) { const k = x - 24 + i * 7, j = y + 34 + d * (i - 4) * 7; rect(c, ink, k - 1, j - 1, 8, 8); rect(c, i % 2 ? "#c0bad8" : "#8f8ab0", k + 1, j + 1, 4, 4); }
+    rect(c, ink, x - 8, y + 26, 24, 20); rect(c, floor(t * 3) % 2 ? "#ff5a4a" : "#e0a850", x - 6, y + 28, 20, 16); rect(c, ink, x + 2, y + 32, 4, 8);
   }
 
   function draw(ctx, s, level, now) {
@@ -972,12 +1314,21 @@ const Actors = (() => {
     level.jets.forEach(o => jet(ctx, theme, o, t));
     level.drops.forEach(o => drop(ctx, theme, level, o, t));
     level.boulders.forEach(o => rolling(ctx, skin, theme, level, o, t));
+    level.cracks.forEach((o, i) => { if (!s.broken[i]) crack(ctx, skin, o, now); });
+    level.pickups.forEach((o, i) => { if (!s.taken[i]) pickup(ctx, o, now); });
     enemies(ctx, s, skin, level);
     flag(ctx, level.flag, now);
+    // 寶物懸在旗桿上方，過關時就由玩家取得。
+    if (level.grants && !s.won) relic(ctx, level.grants, level.flag.x + 3, level.flag.y - 32 + 2 * round(sin(now * 2.4) * 2), 1, now);
+    if (Core.locked(s, level)) lock(ctx, level.flag, now);
     player(ctx, s);
-    s.waves.forEach(w => wave(ctx, w, t));
+    s.shots.forEach(o => shot(ctx, skin, theme, o, t));
+    s.arrows.forEach(a => {
+      const angle = Math.atan2(a.vy, a.vx); // 箭頭朝著飛行方向，尖端對準實際位置
+      hold(ctx, "arrow", a.x - a.dir * cos(angle) * 14, a.y - sin(angle) * 14, angle, a.dir);
+    });
     ctx.restore();
   }
 
-  return { draw };
+  return { draw, relic };
 })();
