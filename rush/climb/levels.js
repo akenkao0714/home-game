@@ -65,7 +65,7 @@ const LEVELS = (() => {
 
     { name: "沙漠遺跡", theme: "desert", medals: [19, 27],
       ...up([], [[640, 90], [240, 250]]),
-      tip: "按 J 撿長劍，再按 J 攻擊",
+      tip: "按 X 撿長劍，再按 X 攻擊",
       pickups: [["sword", 150, 0]],
       spikes: [[270, 50, 0]],
       crumbles: [[390, 60, 1], [280, 60, 1]],
@@ -89,7 +89,7 @@ const LEVELS = (() => {
 
     { name: "螢光菇林", theme: "mushroom", medals: [18, 25], mirror: true,
       ...loop([[120, 240]], [[260, 240]]),
-      tip: "跳起來，再按 K 衝刺",
+      tip: "跳起來，再按 C 衝刺",
       enemies: [["slime", 470, 610, 0, 45], ["slime", 230, 420, 2, 50], ["slime", 560, 740, 2, 50]] },
 
     { name: "月夜古堡", theme: "castle", medals: [20, 30], mirror: true,
@@ -135,7 +135,7 @@ const LEVELS = (() => {
 
     { name: "機械鐘塔", theme: "clock", medals: [28, 42], mirror: true,
       ...up([[130, 270]], [[330, 320]], []),
-      tip: "二段跳，再按 K 衝刺",
+      tip: "二段跳，再按 C 衝刺",
       movers: [[130, 400, 80, 0, 3.6]], blocks: [[490, 0], [270, 2]],
       jets: [[230, 1, 0.8, 1.5]],
       enemies: [["knight", 630, 830, 0, 40], ["golem", 450, 820, 2, 45]] },

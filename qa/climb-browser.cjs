@@ -37,21 +37,21 @@ check('按鈕開啟音樂', Climb.music().sounding);
 await tap('KeyM');
 check('M 只關音效', Sound.muted && Climb.music().sounding);
 await tap('KeyM');
-pick(3); await tap('KeyJ');
+pick(3); await tap('KeyX');
 check('沒有劍不能攻擊', !Climb.state().attack && $$('#trailAct').classList.contains('off'));
-pick(6); await tap('KeyK');
-check('K 衝刺', Climb.state().x !== Climb.level().start.x);
+pick(6); await tap('KeyC');
+check('C 衝刺', Climb.state().x !== Climb.level().start.x);
 check('第 6 關起顯示衝刺', !$$('#trailDash').classList.contains('off'));
 check('按鍵說明只有跳、攻擊、衝刺、換武器', document.querySelectorAll('#trailControls > span').length === 4);
 pick(13); await tap('KeyR');
 check('R 切換弓箭', Climb.state().weapon === 'bow');
-await tap('KeyJ');
-check('J 射箭', Climb.state().attack || Climb.state().arrows.length);
+await tap('KeyX');
+check('X 射箭', Climb.state().attack || Climb.state().arrows.length);
 await tap('Escape');
 check('Esc 重來', Climb.state().t === 0);
-await tap('KeyL');
-check('L 沒有作用', Climb.state().t === 0);
-const b = $$('#trailTouch [data-key=KeyK]');
+for (const old of ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'MetaLeft', 'MetaRight']) await tap(old);
+check('舊按鍵與 Win 鍵不會觸發遊戲', !Climb.state().started && Climb.state().t === 0);
+const b = $$('#trailTouch [data-key=KeyC]');
 b.setPointerCapture = () => {};
 b.onpointerdown({ preventDefault() {}, pointerId: 1 }); await wait(80); b.onpointerup();
 check('觸控衝刺', Climb.state().dashWait > 0);
@@ -74,15 +74,15 @@ while (!Climb.state().won && performance.now() - begin < 50000) {
     next = tick + 12;
   }
   const a = Bot.intent(s, L, plan, tick - base), air = tick - base - plan.jumpAt;
-  set('KeyA', a.dx < 0); set('KeyD', a.dx > 0); set('KeyW', a.dy < 0); set('KeyS', a.dy > 0); set('Space', a.hold);
-  set('KeyK', air >= plan.dash && air < plan.dash + 6); // 畫面每幀才判斷一次，容許幾個刻度的誤差
-  set('KeyJ', Boolean(a.act) && !down.has('KeyJ')); set('KeyR', Boolean(a.swap) && !down.has('KeyR'));
+  set('ArrowLeft', a.dx < 0); set('ArrowRight', a.dx > 0); set('ArrowUp', a.dy < 0); set('ArrowDown', a.dy > 0); set('Space', a.hold);
+  set('KeyC', air >= plan.dash && air < plan.dash + 6); // 畫面每幀才判斷一次，容許幾個刻度的誤差
+  set('KeyX', Boolean(a.act) && !down.has('KeyX')); set('KeyR', Boolean(a.swap) && !down.has('KeyR'));
   held = a.hold;
   await new Promise(requestAnimationFrame);
   if (s.hint && !hints.includes(s.hint)) { hints.push(s.hint); await new Promise(requestAnimationFrame); views.push($$('#trailGame').toDataURL()); }
 }
 const s = Climb.state();
-check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 J 攻擊小怪', 7: '按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌' }[${n}] || '')); await wait(700);
+check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌' }[${n}] || '')); await wait(700);
 check('每個字都有注音：' + [...Zhuyin.missing].join(''), !Zhuyin.missing.size);
 return { time: +s.t.toFixed(2), deaths: s.deaths, owned: s.owned, views, shot: $$('#trailGame').toDataURL() };
 `;

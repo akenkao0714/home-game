@@ -10,14 +10,14 @@ const Climb = (() => {
   const SAVE = "climb-game-v3", OLD = "climb-game-v2", KEPT = 2; // 舊紀錄只有前 2 關地形沒變
   const MEDALS = { gold: ["金牌", "#ffc931", "#fff0a8", "#b9780f"], silver: ["銀牌", "#cdd7e8", "#ffffff", "#7c88a3"],
     bronze: ["銅牌", "#d8844a", "#ffc797", "#8a4722"] };
-  const GAME_KEYS = new Set(["KeyA", "KeyD", "KeyW", "KeyS", "Space", "KeyJ", "KeyK", "KeyR", "Escape"]);
+  const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "KeyX", "KeyC", "KeyR", "Escape"]);
   // 正式發布時改為 true：過關才解鎖下一關。
   const LOCKED = false;
   const SKILLS = {
-    dash: { name: "衝刺", how: "按 K 往前衝" },
+    dash: { name: "衝刺", how: "按 C 往前衝" },
     double: { name: "二段跳", how: "空中再按空白鍵" }
   };
-  const HINTS = { hit: "按 J 攻擊小怪", change: "按 R 換武器", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧" };
+  const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧" };
   const PRAISE = { gold: "太強了！你是高手！", silver: "你好強！", bronze: "你好棒！" };
   const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略空白鍵，避免誤跳過過關畫面
 
@@ -75,7 +75,7 @@ const Climb = (() => {
 
   // 說明列：沒有的能力變淡，並顯示手上的武器。
   function gear() {
-    const near = Core.reachable(s, level) >= 0, act = near ? `J 撿${Core.WEAPONS[level.pickups[Core.reachable(s, level)].type].name}` : "J 攻擊";
+    const near = Core.reachable(s, level) >= 0, act = near ? `X 撿${Core.WEAPONS[level.pickups[Core.reachable(s, level)].type].name}` : "X 攻擊";
     if ($("trailAct").dataset.text !== act) {
       $("trailAct").dataset.text = act;
       $("trailAct").innerHTML = keycaps(act);
@@ -128,11 +128,11 @@ const Climb = (() => {
     started = true;
     held.add(key);
     if (key === "Space") pressed.jump = true;
-    if (key === "KeyJ") pressed.act = true;
-    if (key === "KeyK") pressed.dash = true;
+    if (key === "KeyX") pressed.act = true;
+    if (key === "KeyC") pressed.dash = true;
     if (key === "KeyR") pressed.swap = true;
-    if (key === "KeyA" || key === "KeyD") {
-      lastX = key === "KeyD" ? 1 : -1;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      lastX = key === "ArrowRight" ? 1 : -1;
       pressed.turn = true;
     }
   }
@@ -209,8 +209,8 @@ const Climb = (() => {
   }
 
   function input() {
-    const right = held.has("KeyD"), left = held.has("KeyA");
-    const now = { dx: right && left ? lastX : right - left, dy: held.has("KeyS") - held.has("KeyW"),
+    const right = held.has("ArrowRight"), left = held.has("ArrowLeft");
+    const now = { dx: right && left ? lastX : right - left, dy: held.has("ArrowDown") - held.has("ArrowUp"),
       jump: Boolean(pressed.jump), hold: held.has("Space"), act: Boolean(pressed.act),
       dash: Boolean(pressed.dash), swap: Boolean(pressed.swap), turn: Boolean(pressed.turn) };
     pressed = {};
@@ -437,7 +437,7 @@ const Climb = (() => {
     text(`空白鍵 ${final ? "第 1 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
   }
 
-  // 拿到長劍的那一關：教按 J 打第一隻小怪。拿到弓箭的那一關：教按 R 換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。
+  // 拿到長劍的那一關：教按 X 打第一隻小怪。拿到弓箭的那一關：教按 R 換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。
   function hint() {
     const got = type => level.pickups.findIndex((v, i) => v.type === type && s.taken[i] && v.f === s.floor);
     if (s.won) return null;

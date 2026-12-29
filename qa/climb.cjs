@@ -52,7 +52,7 @@ function rules(){
  const base={theme:'dusk',medals:[1,1],floors:[{y:330,x:[0,960],cp:40,dir:1},{y:180,x:[0,960],cp:40,dir:1}],flag:900};
  const make=(raw,index=14)=>{const L=Core.build({...base,...raw},index);return [L,Core.create(L)]};
  const run=(s,L,seconds,first={})=>{for(let i=0;i<seconds/H;i++)Core.tick(s,L,i?{dx:0,dy:0}:{dx:0,dy:0,...first})};
- // 第 3 關：沒有劍時按 J 沒作用；拾取後一刀打倒小怪；R 已無作用。
+ // 第 3 關：沒有劍時按 X 沒作用；拾取後一刀打倒小怪；R 已無作用。
  let [L,s]=make({pickups:[['sword',200,0]],enemies:[['slime',90,122,0,0]]},2);
  run(s,L,.3,{act:true});assert.equal(s.weapon,null);assert.equal(s.hp[0],1);
  s.x=186;run(s,L,.1,{act:true});assert.deepEqual([s.weapon,s.taken[0]],['sword',true]);
