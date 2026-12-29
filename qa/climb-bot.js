@@ -4,11 +4,14 @@ const Bot = (() => {
   const C = typeof Core !== "undefined" ? Core : require("../rush/climb/core.js");
   const GO = 0, STAY = 1, BACK = 2;
 
+  // BOSS 關沒有旗子：打倒前往右邊走，打倒後去接寶物。
+  const finish = (s, L) => L.flag ? L.flag.x - 10 : s.over > 0 ? (L.grants ? s.prizeX - 14 : s.x) : 890;
+
   function remaining(s, L) {
     let sum = 0;
     const links = L.floors.slice(1).map((_, i) => L.ladders.find(l =>
       (l.low === i && l.high === i + 1) || (l.high === i && l.low === i + 1)));
-    const goal = i => i < links.length ? links[i].x + 6 : L.flag.x - 10;
+    const goal = i => i < links.length ? links[i].x + 6 : finish(s, L);
     const f = L.floors[s.floor];
     if (s.ladder >= 0) {
       const l = L.ladders[s.ladder];
@@ -43,7 +46,7 @@ const Bot = (() => {
   function intent(s, L, plan, k) {
     const mode = k < plan.sw ? plan.a : plan.b;
     const link = L.ladders.find(l => (l.low === s.floor && l.high === s.floor + 1) || (l.high === s.floor && l.low === s.floor + 1));
-    const target = link ? link.x + 6 : L.flag.x - 10;
+    const target = link ? link.x + 6 : finish(s, L);
     const gap = target - s.x;
     let dx = 0, dy = 0;
     if (s.ladder >= 0) {

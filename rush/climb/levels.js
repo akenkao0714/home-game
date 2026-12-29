@@ -54,8 +54,8 @@ const LEVELS = (() => {
     walls: [[300, 180, 20, 300]], ladders: [[220, 0, 1], [860, 1, 2], [360, 2, 3]], flag: 910
   });
 
-  // BOSS 關：一整層平地，只有玩家和 BOSS。
-  const arena = (enemy, x1, x2) => ({ arena: true, flag: 900, floors: [{ y: 480, x: [0, 960], cp: 40, dir: 1 }], enemies: [[enemy, x1, x2, 0, 40]] });
+  // BOSS 關：一整層平地，只有玩家和 BOSS，沒有旗子。
+  const arena = (enemy, x1, x2) => ({ arena: true, floors: [{ y: 480, x: [0, 960], cp: 40, dir: 1 }], enemies: [[enemy, x1, x2, 0, 40]] });
 
   const list = [
     { name: "暮色山徑", theme: "dusk", medals: [16, 21], ...loop(),
@@ -91,7 +91,7 @@ const LEVELS = (() => {
       jets: [[390, 1, 1, 1.5], [710, 1, 1, 1.5, 1.6], [630, 2, 0.9, 1.4]],
       enemies: [["slime", 490, 670, 1, 45], ["slime", 490, 620, 3, 45], ["slime", 715, 850, 3, 45]] },
 
-    { name: "熔岩怪", theme: "lava", medals: [20, 30], ...arena("magma", 480, 800), tip: "打倒熔岩怪，拿到靴子" },
+    { name: "熔岩怪", theme: "lava", medals: [25, 40], ...arena("magma", 480, 800), tip: "打倒熔岩怪，拿到靴子" },
 
     { name: "螢光菇林", theme: "mushroom", medals: [18, 25], mirror: true,
       ...loop([[120, 240]], [[260, 240]]),
@@ -126,7 +126,7 @@ const LEVELS = (() => {
       jets: [[390, 0, 0.8, 1.4], [500, 1, 0.8, 1.4, 0.6], [240, 2, 0.8, 1.5]],
       enemies: [["golem", 520, 790, 0, 40], ["spiny", 480, 600, 2, 50], ["golem", 690, 850, 2, 35]] },
 
-    { name: "星星怪", theme: "space", medals: [20, 30], ...arena("star", 480, 820), tip: "打倒星星怪，拿到翅膀" },
+    { name: "星星怪", theme: "space", medals: [35, 50], ...arena("star", 480, 820), tip: "打倒星星怪，拿到翅膀" },
 
     { name: "雲海浮島", theme: "cloud", medals: [24, 36],
       ...up([[640, 90]], [[220, 240]], [[200, 90]]),
@@ -162,7 +162,7 @@ const LEVELS = (() => {
       enemies: [["slime", 245, 325, 0, 45], ["knight", 420, 545, 0, 40], ["golem", 565, 665, 1, 35], ["spiny", 100, 148, 1, 30],
         ["slime", 190, 390, 2, 55], ["knight", 520, 670, 2, 40], ["golem", 770, 870, 2, 35]] },
 
-    { name: "巨龍", theme: "dragon", medals: [30, 45], ...arena("dragon", 440, 860), tip: "打倒巨龍！" }
+    { name: "巨龍", theme: "dragon", medals: [45, 70], ...arena("dragon", 440, 860), tip: "打倒巨龍！" }
   ];
   let no = 0;
   return list.map(l => ({ ...l, no: l.arena ? no : ++no }));

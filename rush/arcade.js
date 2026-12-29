@@ -40,6 +40,8 @@ const bosses=[['草地捕手','交叉雙網','疾風網陣','天羅地網'],['�
 const tips=['移動滑鼠控制方向　 避開迎面飛來的東西　 被撞 3 次失敗','按住左鍵或空白鍵，放開發射　 WASD 走位　 SHIFT 鎖定衝撞　 E 雷霆裂擊　 碰撞時按出英文字母','WASD 移動　 左鍵連射　 SHIFT 閃身步　 E 天殘腳'];
 // 首頁不再選難度，全部使用原本的「標準」；紀錄沿用標準難度的編號。
 const diff=1;
+// 小不點的音效開關獨立，每次進入都是開啟：以前關掉會一直記住，讓人以為遊戲沒有音效。
+let trailMute=false;
 let id=0,level=1,mute=false,records={},persistent=true;
 const saveKey='pixel-rush-survival-v2';
 try{
@@ -66,8 +68,8 @@ $('#games').innerHTML=titles.map((t,i)=>`<button class="cart" data-skin="${i}" d
  <span class="go">${icon('play')}開始遊戲</span>
  </span></span></button>`).join('');
 function sync(){
- Climb.mute(mute);
- document.querySelectorAll('.audio').forEach(b=>{b.innerHTML=icon(mute?'mute':'sound');b.title=mute?'開啟音效':'關閉音效';b.setAttribute('aria-label',b.title)});
+ Climb.mute(trailMute);
+ document.querySelectorAll('.audio').forEach(b=>{const off=b.closest('#trail')?trailMute:mute;b.innerHTML=icon(off?'mute':'sound');b.title=off?'開啟音效':'關閉音效';b.setAttribute('aria-label',b.title)});
 }
 sync();
 function unlock(){
@@ -107,7 +109,7 @@ function selectTrail(){
  <div class="actions kids">${action('start',icon('play')+Zhuyin.html('開始遊戲'))}</div>`);
 }
 function startTrail(){
- modal.close();home.hidden=true;trail.hidden=false;scene='trail';window.scrollTo(0,0);Climb.open();
+ modal.close();home.hidden=true;trail.hidden=false;scene='trail';window.scrollTo(0,0);trailMute=false;sync();Climb.open();
 }
 function start(){
  modal.close();home.hidden=true;arena.hidden=false;arena.dataset.skin=id;window.scrollTo(0,0);
@@ -163,7 +165,7 @@ function advance(){
 }
 const commands={
  home:lobby,start(){id===3?startTrail():start()},next:advance,restart(){runScore=0;level=1;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
- sound(){mute=!mute;sync();save();if(scene==='play')canvas.focus();if(scene==='trail')Climb.focus()},
+ sound(){if(scene==='trail')trailMute=!trailMute;else mute=!mute;sync();save();if(scene==='play')canvas.focus();if(scene==='trail')Climb.focus()},
  select(i){id=i;i===3?selectTrail():select()},
  help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>小不點共 15 關加 3 個 BOSS 關，可任選。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('小不點','方向鍵移動與爬梯，Z 跳，X 攻擊，C 衝刺，R 換武器')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（小不點的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
  scores(){

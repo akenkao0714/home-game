@@ -884,7 +884,7 @@ const Actors = (() => {
       seen.hp[i] = s.hp[i];
       const since = seen.at[i] === undefined ? 9 : t - seen.at[i],
         foe = s.foes[i], act = foe.act, move = Core.MOVES[act],
-        charging = Boolean(act) && foe.t < move.windup, hot = e.boss && Boolean(act) && foe.t < (move.stop || move.windup + .3),
+        charging = Boolean(act) && foe.t < move.windup, rage = Core.raging(s, level, i), hot = rage || e.boss && Boolean(act) && foe.t < (move.stop || move.windup + .3),
         im = enemyImage(e, floor((act ? 0 : t) * FPS[e.type] + e.offset) % 2, theme, skin, s.shield[i] || hot);
       if (s.hp[i] <= 0) {
         if (since < .5) {
@@ -898,6 +898,11 @@ const Actors = (() => {
       const posture = pose(e, foe, move);
       if (!e.fly) rect(c, "#1b183277", b.x + 1, e.y - 1, b.w - 2, 3);
       if (tall) glow(c, "#ff3850", b.x + b.w / 2, b.y + b.h / 2, b.w * .95, b.h * .66, .34 + .08 * sin(t * 4));
+      if (rage) { // 狂暴：全身紅光閃動，火星往上竄
+        glow(c, "#ff2010", b.x + b.w / 2, b.y + b.h / 2, b.w * 1.25, b.h * .95, .6 + .25 * sin(t * 16));
+        for (let k = 0; k < 14; k++) { const p = mod(t * 1.5 + k / 14, 1); c.globalAlpha = 1 - p; rect(c, k % 2 ? "#ffd24d" : "#ff5a2a", even(b.x + mod(k * 37, b.w)), even(b.y + b.h - p * 150), 4, 6); }
+        c.globalAlpha = 1;
+      }
       put(c, since < .3 && floor(since * 20) % 2 === 0 ? white(im) : im, b.x + posture.x, b.y + posture.y, turned(e, b));
       if (hot) glow(c, e.type === "star" ? "#7ff6ff" : "#ff7a2a", b.dir < 0 ? b.x + 4 : b.x + b.w - 4, b.y + 34, 40, 40, .5 + .3 * sin(t * 30));
       if (act === "slam" && charging) for (const d of [-1, 1]) glow(c, "#ffb347", b.x + b.w / 2 + d * 22, b.y + 90, 24, 24, .5 + .4 * sin(t * 30));
@@ -916,7 +921,7 @@ const Actors = (() => {
         const x = round(b.x + b.w / 2), y = b.y - (tall ? 52 : 34) + (floor(t * 12) % 2) * 2;
         rect(c, ink, x - 7, y, 14, 30); rect(c, "#ff4040", x - 5, y + 2, 10, 26); rect(c, "#ffffff", x - 2, y + 5, 4, 12); rect(c, "#ffffff", x - 2, y + 20, 4, 4);
       }
-      if (tall) {
+      if (tall && !e.boss) { // BOSS 的血量畫在畫面上方
         const x = round(b.x + b.w / 2 - e.hp * 7), y = b.y - 16;
         rect(c, ink, x - 2, y - 2, e.hp * 14 + 2, 12);
         for (let k = 0; k < e.hp; k++) {
@@ -1296,10 +1301,16 @@ const Actors = (() => {
     c.globalAlpha = 1;
   }
 
-  // 魔王還在時，旗子被鎖鏈封住。
-  function lock(c, { x, y }, t) {
-    for (let i = 0; i < 9; i++) for (const d of [1, -1]) { const k = x - 24 + i * 7, j = y + 34 + d * (i - 4) * 7; rect(c, ink, k - 1, j - 1, 8, 8); rect(c, i % 2 ? "#c0bad8" : "#8f8ab0", k + 1, j + 1, 4, 4); }
-    rect(c, ink, x - 8, y + 26, 24, 20); rect(c, floor(t * 3) % 2 ? "#ff5a4a" : "#e0a850", x - 6, y + 28, 20, 16); rect(c, ink, x + 2, y + 32, 4, 8);
+  // 寶物從天而降：上方一道光柱，落地前地上有光圈指出位置。
+  function prize(c, s, level, t) {
+    const b = Core.prizeBox(s, level);
+    if (!b) return;
+    const x = b.x + b.w / 2, y = b.y + b.h / 2, ground = level.floors[0].y;
+    for (const [w, a] of [[72, .1], [48, .14], [24, .2]]) { c.globalAlpha = a + .04 * sin(t * 6); rect(c, "#fff3b0", x - w / 2, 0, w, ground); }
+    c.globalAlpha = .6 + .4 * sin(t * 8);
+    rect(c, gold, x - 34, ground - 4, 68, 4);
+    c.globalAlpha = 1;
+    relic(c, level.grants, x, y + 2 * round(sin(t * 3) * 2), 1.7, t);
   }
 
   function draw(ctx, s, level, now) {
@@ -1317,10 +1328,8 @@ const Actors = (() => {
     level.cracks.forEach((o, i) => { if (!s.broken[i]) crack(ctx, skin, o, now); });
     level.pickups.forEach((o, i) => { if (!s.taken[i]) pickup(ctx, o, now); });
     enemies(ctx, s, skin, level);
-    flag(ctx, level.flag, now);
-    // 打倒 BOSS 後寶物才出現，懸在旗桿上方，過關時就由玩家取得。
-    if (level.grants && !s.won && !Core.locked(s, level)) relic(ctx, level.grants, level.flag.x + 3, level.flag.y - 32 + 2 * round(sin(now * 2.4) * 2), 1, now);
-    if (Core.locked(s, level)) lock(ctx, level.flag, now);
+    if (level.flag) flag(ctx, level.flag, now);
+    if (!s.won) prize(ctx, s, level, now);
     player(ctx, s);
     s.shots.forEach(o => shot(ctx, skin, theme, o, t));
     s.arrows.forEach(a => {

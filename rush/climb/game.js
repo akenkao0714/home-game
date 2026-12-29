@@ -271,8 +271,8 @@ const Climb = (() => {
       }
       burst(x, y, hp > 0 ? 12 : 34, FIRE, hp > 0 ? 160 : 260, 0.6);
       shake = hp > 0 ? 0.08 : 0.2;
-      if (hp <= 0 && i === level.boss) { flash = 0.2; shake = 0.7; banner = { text: "終點開了！", life: 2 }; burst(x, y, 60, FIRE, 420, 1.2, 80); }
-      return Sound.play(hp <= 0 ? "kill" : level.enemies[i].boss ? "bosshit" : "hit");
+      if (hp <= 0 && i === level.boss) { flash = 0.2; shake = 0.7; banner = { text: level.grants ? "接住寶物！" : "打倒巨龍！", life: 2.4 }; burst(x, y, 60, FIRE, 420, 1.2, 80); }
+      return Sound.play(hp <= 0 ? i === level.boss ? "bossdown" : "kill" : level.enemies[i].boss ? "bosshit" : "hit");
     }
     Sound.play(event);
     if (event === "jump" || event === "land") burst(mid, feet, event === "jump" ? 5 : 8, DUST, 60, 0.3, 20);
@@ -285,6 +285,7 @@ const Climb = (() => {
     if (event === "dash") { dashing(true); shake = Math.max(shake, 0.06); }
     if (event === "pickup") { banner = { text: `得到${Core.WEAPONS[s.weapon].name}！`, life: 1.6 }; burst(mid, s.y + 10, 24, [gold, light, "#ffffff"], 170, 0.7, 40); }
     if (event === "slam" || event === "breath" || event === "meteor") shake = Math.max(shake, 0.2);
+    if (event === "rage") { banner = { text: "BOSS 狂暴了！", life: 1.8, top: true }; flash = 0.15; shake = 0.8; }
     if (event === "swap") swapped = true;
     if (event === "swap") banner = { text: Core.WEAPONS[s.weapon].name, life: 0.7 };
     if (event === "win") finish();
@@ -303,7 +304,8 @@ const Climb = (() => {
     const jump = held.has("KeyZ");
     held.clear();
     if (jump) held.add("KeyZ");
-    burst(level.flag.x + 20, level.flag.y + 20, 50, [gold, light, "#ff4150", "#7fe3ff"], 280, 1.1, 60);
+    const { x, y } = level.flag || s;
+    burst(x + 20, y + 20, 50, [gold, light, "#ff4150", "#7fe3ff"], 280, 1.1, 60);
     setTimeout(() => { if (active && s.won) Sound.play(level.grants ? "ability" : "medal"); }, 550);
     refresh();
   }
@@ -476,6 +478,25 @@ const Climb = (() => {
     for (let i = 0; i < 4; i++) bar("#ffd24d", tip + way * (4 + i * 5), 4 + i * 5, 5);
   }
 
+  // BOSS 的血條放在畫面上方，白線是進入狂暴的位置；狂暴時畫面邊緣泛紅。
+  function bossBar(now) {
+    const hp = s.hp[level.boss], { hp: full } = level.enemies[level.boss], rage = Core.raging(s, level, level.boss);
+    if (hp <= 0) return;
+    if (rage) for (let i = 0; i < 4; i++) {
+      ctx.globalAlpha = 0.1 + 0.05 * Math.sin(now / 110);
+      const k = 10 + i * 10;
+      for (const box of [[0, 0, 960, k], [0, 540 - k, 960, k], [0, 0, k, 540], [960 - k, 0, k, 540]]) rect(ctx, "#ff2020", ...box);
+    }
+    ctx.globalAlpha = 1;
+    text(level.name, 480, 42, 30, rage && now % 400 < 200 ? "#ff7a5a" : "#fff5dc");
+    rect(ctx, ink, 236, 54, 488, 24);
+    rect(ctx, "#4a4260", 240, 58, 480, 16);
+    const w = 2 * Math.round(240 * hp / full);
+    rect(ctx, rage ? "#ff7a1f" : "#ff3d4c", 240, 58, w, 16);
+    rect(ctx, rage ? "#ffe08a" : "#ffb0a0", 240, 58, w, 4);
+    rect(ctx, "#ffffff", 240 + 480 * Core.RAGE.below, 54, 2, 24);
+  }
+
   function effects(dt) {
     for (const p of particles) {
       p.life -= dt;
@@ -503,7 +524,8 @@ const Climb = (() => {
     if (banner) {
       const half = Math.max(150, banner.text.length * 30 + 10);
       ctx.globalAlpha = Math.min(1, banner.life * 3);
-      text(banner.text, Math.max(half, Math.min(960 - half, s.x + 14)), s.y < 80 ? s.y + 90 : s.y - 26, 34, "#ffd24d");
+      if (banner.top) text(banner.text, 480, 132, 44, "#ff8a5a"); // 放在血條下方，不擋住 BOSS
+      else text(banner.text, Math.max(half, Math.min(960 - half, s.x + 14)), s.y < 80 ? s.y + 90 : s.y - 26, 34, "#ffd24d");
       ctx.globalAlpha = 1;
       if ((banner.life -= dt) <= 0) banner = null;
     }
@@ -530,6 +552,7 @@ const Climb = (() => {
     Actors.draw(ctx, s, level, now / 1000);
     effects(dt);
     ctx.restore();
+    if (level.arena && started && !s.won) bossBar(now);
     if (s.won) victory(now);
     else if (!started) intro();
     else drawHint(now);
@@ -539,7 +562,10 @@ const Climb = (() => {
   }
 
   return { open: enter, close, focus, summary,
-    mute(value) { Sound.muted = value; },
+    mute(value) {
+      Sound.muted = value;
+      if (active) banner = { text: value ? "音效關掉了" : "音效打開了", life: 1.6 };
+    },
     // 測試用：只能讀取，不能改變遊戲。
     music: () => Tunes.state,
     state: () => ({ ...Core.clone(s), started, index, hint: (hint() || {}).text }), level: () => level };

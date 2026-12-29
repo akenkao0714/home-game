@@ -75,7 +75,7 @@ function rules(){
   s=wait({enemies:[['dragon',220,328,0,0]]},3.2,(i,s,L)=>{if(!i){s.foes[0].next=n;s.x=130}return {}});
   assert(s.deaths>0,act+' 會造成傷害');
  }
- // 第 5、10、15 關後面各接一個 BOSS 關，打倒才開放終點與技能；小魔王至少兩種招式，而且都打得到人。
+ // 第 5、10、15 關後面各接一個 BOSS 關，打倒才學到技能；BOSS 至少三種招式，而且都打得到人。
  const all=LEVELS.map((raw,n)=>Core.build(raw,n));
  assert.deepEqual(all.filter(l=>l.boss>=0).map(l=>[l.no,l.arena,l.enemies[l.boss].type,l.grants,l.dash,l.double]),[[5,true,'magma','dash',false,false],[10,true,'star','double',true,false],[15,true,'dragon',null,true,true]]);
  assert.deepEqual(all.map(l=>l.arena?'B':l.no),[1,2,3,4,5,'B',6,7,8,9,10,'B',11,12,13,14,15,'B']);
@@ -84,7 +84,7 @@ function rules(){
  [L,s]=make({rocks:[[120,0]]});for(let i=0;i<90;i++)Core.tick(s,L,{dx:1,dy:0});
  assert.deepEqual([s.x,s.vx,s.walk],[92,0,1]);run(s,L,.05);assert.equal(s.walk,0);
  for(const type of ['magma','star']){
-  const moves=all.flatMap(l=>l.enemies).find(e=>e.type===type).moves;assert(moves.length>=2);
+  const moves=all.flatMap(l=>l.enemies).find(e=>e.type===type).moves;assert(moves.length>=3);
   moves.forEach((act,n)=>{s=wait({enemies:[[type,220,292,0,0]]},3.6,(i,s)=>{if(!i){s.foes[0].next=n;s.x=130}return {}});assert(s.deaths>0,type+' '+act)});
  }
  const acts=new Set();wait({enemies:[['dragon',700,808,0,0]]},14,(i,s)=>{s.safe=0;s.dead=0;acts.add(s.foes[0].act);return {}});
@@ -115,9 +115,19 @@ function rules(){
  run(s,L,.7);assert.equal(s.deaths,1);assert.equal(s.hp[0],0);assert.equal(s.owned.length,3);
  // 衝刺中仍會受傷。
  [L,s]=make({spikes:[[100,40,0]]});run(s,L,.2,{dash:true});assert.equal(s.deaths,1,'衝刺不無敵');
- // 魔王活著時終點不開放。
- [L,s]=make({floors:base.floors.slice(0,1),enemies:[['dragon',200,320,0,0]]});s.x=895;run(s,L,.1);assert.equal(s.won,false);
- s.hp[0]=0;run(s,L,.1);assert.equal(s.won,true);
+ // BOSS 關沒有旗子：打倒後寶物從天而降，碰到才過關；巨龍沒有寶物，倒下後自動過關。
+ for(const l of all.filter(l=>l.arena)){
+  s=Core.create(l);assert.equal(l.flag,null);s.hp[l.boss]=1;s.weapon='sword';const b=Core.foeBox(s,l,l.boss);s.x=b.x-34;
+  for(let i=0;i<30&&s.hp[l.boss];i++)Core.tick(s,l,{dx:0,dy:0,act:i===0});
+  assert.equal(s.hp[l.boss],0);assert.equal(s.won,false);assert.equal(s.deaths,0);
+  for(let i=0;i<400;i++)Core.tick(s,l,{dx:0,dy:0});
+  assert.equal(s.won,!l.grants,'沒碰到寶物不算過關');
+  if(l.grants){const p=Core.prizeBox(s,l);assert(p.x>0&&p.x+p.w<960&&p.y+p.h<=480);for(let i=0;i<200;i++)Core.tick(s,l,{dx:Math.sign(p.x+22-s.x-14),dy:0});assert.equal(s.won,true,'碰到寶物過關')}
+  // 血量低於 30% 才狂暴，而且同樣時間內出招更多。
+  const full=l.enemies[l.boss].hp,count=hp=>{const s=Core.create(l);s.hp[l.boss]=hp;let n=0;for(let i=0;i<20/H;i++){s.safe=0;s.dead=0;s.x=l.start.x+100;Core.tick(s,l,{dx:0,dy:0});n+=s.events.filter(e=>e==='warn').length;s.events=[]}return n};
+  const edge=Math.ceil(full*.3)-1;s=Core.create(l);s.hp[l.boss]=edge+1;assert.equal(Core.raging(s,l,l.boss),false);s.hp[l.boss]=edge;assert.equal(Core.raging(s,l,l.boss),true);
+  assert(count(edge)>count(full)*1.25,'狂暴出招更快');assert(count(full)>=4,'站遠一點 BOSS 也會攻擊');
+ }
  // 爬梯：身體過半時按左右會順勢爬上樓；還不到一半則離開梯子；往下爬時不會被拉回去。
  for(const dx of [-1,1])for(const [above,floor] of [[18,1],[30,0]]){
   [L,s]=make({ladders:[[400,0,1]]});s.x=406;Core.tick(s,L,{dx:0,dy:-1});assert.equal(s.ladder,0);s.y=180-40+above;
@@ -137,7 +147,7 @@ else{
  assert.equal(LEVELS.length,18);
  const Zhuyin=require('../rush/climb/zhuyin.js');
  LEVELS.forEach(l=>Zhuyin.split(l.name+l.tip));Object.values(Core.WEAPONS).forEach(w=>Zhuyin.split(w.name));
- const lines=require('fs').readFileSync(require('path').join(__dirname,'../rush/climb/game.js'),'utf8').match(/(HINTS|PRAISE) = .*/g);assert.equal(lines.length,2);lines.forEach(v=>Zhuyin.split(v));
+ const lines=require('fs').readFileSync(require('path').join(__dirname,'../rush/climb/game.js'),'utf8').match(/(HINTS|PRAISE) = .*|text: .*/g);assert(lines.length>5);lines.forEach(v=>Zhuyin.split(v));
  assert.deepEqual([...Zhuyin.missing],[],'關卡文字都要有注音');
  assert.equal(new Set(LEVELS.filter(l=>!l.arena).map(l=>l.theme)).size,15,'一般關卡背景都不同');
  LEVELS.forEach((raw,n)=>{

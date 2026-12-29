@@ -20,10 +20,10 @@ const Core = (() => {
     bat: { w: 34, h: 24, hp: 1, fly: 44 },
     golem: { w: 44, h: 114, hp: 2, moves: ["slam"] },
     knight: { w: 40, h: 64, hp: 2, shield: true, moves: ["thrust"] },
-    // boss：打倒才開放終點，會一直面向玩家；slow 為出招間隔的倍數。
-    magma: { w: 72, h: 100, hp: 6, boss: true, slow: 1.4, moves: ["slam", "fireball"] },
-    star: { w: 72, h: 100, hp: 8, boss: true, slow: 1.4, moves: ["breath", "meteor"] },
-    dragon: { w: 108, h: 100, hp: 12, boss: true, moves: ["fireball", "breath", "meteor"] }
+    // boss：打倒就過關，會一直面向玩家；slow 為出招間隔的倍數。
+    magma: { w: 72, h: 100, hp: 12, boss: true, slow: 1.1, moves: ["slam", "fireball", "meteor"] },
+    star: { w: 72, h: 100, hp: 16, boss: true, slow: 1, moves: ["breath", "meteor", "fireball"] },
+    dragon: { w: 108, h: 100, hp: 26, boss: true, slow: 0.9, moves: ["fireball", "breath", "meteor", "slam"] }
   };
   // 敵人的招式：near 為發動距離，windup 為蓄力，end 為收招，wait 為下次出招前的間隔（秒）。
   const MOVES = {
@@ -33,6 +33,10 @@ const Core = (() => {
     breath: { near: 1000, windup: 1.3, stop: 2, end: 2.2, wait: 1, reach: 170 },    // 吐息，退開或繞到背後
     meteor: { near: 1000, windup: 0.6, end: 1.1, wait: 1.4 }               // 隕石，避開地上的標記
   };
+  // 血量低於 30% 進入狂暴：先停頓吼叫，之後蓄力、走路和出招間隔都變快，火球與震波多一發，隕石多兩顆。
+  const RAGE = { below: 0.3, roar: 0.9, windup: 1.3, walk: 1.8, wait: 0.4, again: 0.45 };
+  // 打倒 BOSS 後，寶物從天而降，碰到就過關；沒有寶物時，倒下的動畫播完就過關。
+  const PRIZE = { speed: 170, rest: 34, size: 44, end: 1.3 };
   const SHOCK = { speed: 380, range: 150 }, BALL = { speed: 260, range: 620 }, METEOR = { warn: 0.85, fall: 0.3 };
   const ARROW = { gravity: 900, stay: 0.5 };
   // every：出手間隔；from、to：有效的時間；reach：攻擊距離。弓箭在 from 時射出。
@@ -102,7 +106,7 @@ const Core = (() => {
       cracks: list("cracks", ([x, f]) => ({ x: X(x, 36), y: floors[f].y - 150, w: 36, h: 150, f })),
       pickups: list("pickups", ([type, x, f]) => ({ type, x: X(x), y: floors[f].y, f })),
       start: { x: floors[0].cp, y: floors[0].y - H },
-      flag: { x: X(raw.flag, 6), y: last.y - 70, w: 6, h: 70, f: floors.length - 1 }
+      flag: raw.arena ? null : { x: X(raw.flag, 6), y: last.y - 70, w: 6, h: 70, f: floors.length - 1 } // BOSS 關沒有旗子
     };
     level.solidsBy = floors.map((_, f) => [...level.rocks, ...level.walls, ...level.blocks].filter(b => b.f === undefined || b.f === f));
     level.boss = level.enemies.findIndex(e => e.boss);
@@ -174,7 +178,7 @@ const Core = (() => {
 
   function create(level) {
     return { t: 0, x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, facing: 1 * level.floors[0].dir,
-      ladder: -1, floor: 0, mover: -1, buffer: 0, coyote: 0, rising: false, detached: false, mount: false, walk: 0,
+      ladder: -1, floor: 0, mover: -1, buffer: 0, coyote: 0, rising: false, detached: false, mount: false, walk: 0, over: 0, prizeX: 0,
       dead: 0, safe: 0, cooldown: 0, attack: null, arrows: [], owned: [...level.gear], weapon: level.gear[0] || null,
       dash: 0, dashWait: 0, airDash: true, airJump: true,
       hp: level.enemies.map(e => e.hp), shots: [],
@@ -316,39 +320,53 @@ const Core = (() => {
       });
   }
 
+  const raging = (s, level, i) => Boolean(level.enemies[i].boss) && s.hp[i] > 0 && s.hp[i] < level.enemies[i].hp * RAGE.below;
+  // 從天而降的寶物，還沒出現時為 null。
+  function prizeBox(s, level) {
+    if (!level.grants || s.over <= 0) return null;
+    const y = Math.min(level.floors[0].y - PRIZE.rest, -30 + PRIZE.speed * s.over), half = PRIZE.size / 2;
+    return { x: s.prizeX - half, y: y - half, w: PRIZE.size, h: PRIZE.size };
+  }
+
   // 血量兩格以上的敵人：玩家在同一層且夠近就蓄力出招，其餘時間照常巡邏。
   function moveFoes(s, level) {
     level.enemies.forEach((e, i) => {
       const foe = s.foes[i];
       if (s.hp[i] <= 0) return;
       if (!e.moves) { foe.clock += STEP; return; }
-      const b = enemyBox(e, foe.clock), away = s.x + W / 2 - b.x - b.w / 2, rage = e.type === "dragon" && s.hp[i] * 2 <= e.hp;
+      const b = enemyBox(e, foe.clock), away = s.x + W / 2 - b.x - b.w / 2, rage = raging(s, level, i);
       const seen = e.f === s.floor && s.dead <= 0 && s.safe <= 0 && s.ladder < 0;
       if (!foe.act) {
-        foe.clock += STEP;
+        foe.clock += STEP * (rage ? RAGE.walk : 1);
         if (e.boss && seen && Math.abs(away) > 30) foe.dir = Math.sign(away);
         if (seen) foe.wait = Math.max(0, foe.wait - STEP);
-        const act = e.moves[foe.next % e.moves.length];
-        if (!seen || foe.wait > 0 || Math.abs(away) - b.w / 2 > MOVES[act].near) return;
-        Object.assign(foe, { act, t: 0, dir: Math.sign(away) || foe.dir, next: foe.next + 1 });
+        if (!seen || foe.wait > 0) return;
+        // 輪流出招；太遠打不到的招式先跳過。
+        const skip = e.moves.findIndex((_, k) => Math.abs(away) - b.w / 2 <= MOVES[e.moves[(foe.next + k) % e.moves.length]].near);
+        if (skip < 0) return;
+        Object.assign(foe, { act: e.moves[(foe.next + skip) % e.moves.length], t: 0, dir: Math.sign(away) || foe.dir, next: foe.next + skip + 1 });
         s.events.push("warn");
         return;
       }
       const m = MOVES[foe.act], before = foe.t, at = time => before < time && foe.t >= time;
-      foe.t += STEP;
+      foe.t += STEP * (rage && foe.t < m.windup ? RAGE.windup : 1);
       const front = foe.dir > 0 ? b.x + b.w : b.x;
       if (at(m.windup)) {
         s.events.push(foe.act);
-        if (foe.act === "slam") for (const dir of [-1, 1]) s.shots.push({ type: "shock", x: b.x + b.w / 2 + dir * b.w / 2, y: e.y, f: e.f, dir, far: 0 });
+      }
+      const again = rage && at(m.windup + RAGE.again);
+      if (again && (foe.act === "slam" || foe.act === "fireball")) s.events.push(foe.act);
+      if (foe.act === "slam" && (at(m.windup) || again)) for (const dir of [-1, 1]) s.shots.push({ type: "shock", x: b.x + b.w / 2 + dir * b.w / 2, y: e.y, f: e.f, dir, far: 0 });
+      if (at(m.windup)) {
         // 落點以玩家為中心散開，中間留有空隙；入口附近不會落下。
-        if (foe.act === "meteor") [0, -1, 1, -2, 2].forEach((k, n) => {
+        if (foe.act === "meteor") (rage ? [0, -1, 1, -2, 2, -3, 3] : [0, -1, 1, -2, 2]).forEach((k, n) => {
           const x = s.x + W / 2 + k * 115;
           if (x > 120 && x < WIDTH - 20) s.shots.push({ type: "meteor", x, y: e.y, f: e.f, t: -n * 0.12 });
         });
       }
-      if (foe.act === "fireball" && (at(m.windup) || (rage && at(m.windup + 0.4))))
+      if (foe.act === "fireball" && (at(m.windup) || again))
         s.shots.push({ type: "ball", x: front, y: e.y, f: e.f, dir: foe.dir, far: 0 });
-      if (foe.t >= m.end) Object.assign(foe, { act: null, t: 0, wait: m.wait * (e.slow || 1) * (rage ? 0.6 : 1) });
+      if (foe.t >= m.end) Object.assign(foe, { act: null, t: 0, wait: m.wait * (e.slow || 1) * (rage ? RAGE.wait : 1) });
     });
     for (const o of s.shots) {
       if (o.type === "meteor") { o.t += STEP; continue; }
@@ -367,7 +385,16 @@ const Core = (() => {
       s.events.push([weapon === "axe" ? "shield" : "block", i]);
       return;
     }
+    const before = raging(s, level, i);
     s.hp[i] = Math.max(0, s.hp[i] - WEAPONS[weapon].damage);
+    if (!before && raging(s, level, i)) {
+      Object.assign(s.foes[i], { act: null, t: 0, wait: RAGE.roar });
+      s.events.push("rage");
+    }
+    if (i === level.boss && s.hp[i] <= 0) { // 場上的火球與隕石一起消失，寶物落在玩家旁邊較寬的那一側
+      s.shots = [];
+      s.prizeX = s.x + W / 2 + (s.x < WIDTH / 2 ? 130 : -130);
+    }
     s.events.push(["enemy", i, s.hp[i]]);
   }
 
@@ -521,21 +548,21 @@ const Core = (() => {
 
     if (s.ladder < 0 && s.y + H > level.floors[s.floor].y + 30) return die(s, "fall");
     if (s.safe <= 0 && dangerous(s, level)) return die(s, "hurt");
-    if (s.floor === level.flag.f && !locked(s, level) && hit({ x: s.x, y: s.y, w: W, h: H }, level.flag)) {
+    const me = { x: s.x, y: s.y, w: W, h: H }, { flag } = level;
+    if (level.boss >= 0 && s.hp[level.boss] <= 0) s.over += STEP;
+    const prize = prizeBox(s, level);
+    if (flag ? s.floor === flag.f && hit(me, flag) : level.grants ? prize && hit(me, prize) : s.over > PRIZE.end) {
       s.won = true;
       s.vx = s.vy = s.walk = 0;
       s.events.push("win");
     }
   }
 
-  // 魔王還活著時終點不開放。
-  function locked(s, level) { return level.boss >= 0 && s.hp[level.boss] > 0; }
-
   function medal(level, time) {
     return time <= level.medals[0] ? "gold" : time <= level.medals[1] ? "silver" : "bronze";
   }
 
-  return { STEP, W, H, WEAPONS, DASH_TIME, DASH_WAIT, MOVES, METEOR, SHOCK, locked, reachable, foeBox, reachBox, shotBox, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
+  return { STEP, W, H, WEAPONS, DASH_TIME, DASH_WAIT, MOVES, METEOR, SHOCK, RAGE, raging, prizeBox, reachable, foeBox, reachBox, shotBox, CRUMBLE_HOLD, CRUMBLE_BACK, build, create, clone, tick, medal, moverX,
     enemyBox, boulderBoxes, jetPhase, dropBox, crumbleSolid };
 })();
 if (typeof module !== "undefined") module.exports = Core;

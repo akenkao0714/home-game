@@ -1,5 +1,6 @@
 // 小不點真實瀏覽器測試：在 Chrome 或 Edge 開啟離線檔，只用鍵盤事件和按鈕操作。在版本庫根目錄執行：
 //   node qa/climb-browser.cjs ui            介面、按鍵、音樂開關與紀錄轉移
+//   node qa/climb-browser.cjs live          錄下遊戲進行中真正送到喇叭的聲音
 //   node qa/climb-browser.cjs sound         算出攻擊音效的音量，確認比音樂清楚
 //   node qa/climb-browser.cjs 3 12 B5       機器人用鍵盤玩指定關卡，各開一個瀏覽器同時進行；B5 是第 5 關後面的 BOSS 關
 //   node qa/climb-browser.cjs 1-silver      同上，但指定拿到的獎牌，用來看過關畫面
@@ -73,9 +74,9 @@ const audio = ${JSON.stringify(fs.readFileSync(path.join(root, 'rush/climb/audio
 // 最大聲的 0.1 秒平均音量。
 const loud = (data, scale, rate) => { let top = 0; const n = rate / 10; for (let i = 0; i + n <= data.length; i += 441) { let sum = 0; for (let k = 0; k < n; k++) sum += data[i + k] ** 2; top = Math.max(top, Math.sqrt(sum / n) * scale); } return +top.toFixed(3); };
 const volume = {}, rate = 44100;
-for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill']) {
+for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill', 'hurt', 'warn', 'slam', 'thrust', 'fireball', 'breath', 'meteor', 'rage', 'bossdown']) {
   let context;
-  const fake = { AudioContext: function () { context = new OfflineAudioContext(1, rate, rate); context.resume = () => {}; return context; } };
+  const fake = { AudioContext: function () { context = new OfflineAudioContext(1, rate * 1.5, rate); context.resume = () => {}; return context; } };
   const kit = new Function('window', audio + ';return Sound')(fake);
   kit.start(); kit.play(name);
   const data = (await context.startRendering()).getChannelData(0);
@@ -84,15 +85,38 @@ for (const name of ['sword', 'bow', 'axe', 'hit', 'bosshit', 'kill']) {
 }
 const maker = makeMusic();
 let music = 0;
-for (const i of [0, 3]) { const d = maker.render(maker.SONGS[i], 11025); let sum = 0; for (const v of d) sum += v * v; music = Math.max(music, Math.sqrt(sum / d.length) * 0.27); }
+for (const i of [0, 3]) { const d = maker.render(maker.SONGS[i], 11025); let sum = 0; for (const v of d) sum += v * v; music = Math.max(music, Math.sqrt(sum / d.length) * ${fs.readFileSync(path.join(root, 'rush/climb/music.js'), 'utf8').match(/VOLUME = ([\d.]+)/)[1]}); }
 volume.music = +music.toFixed(3);
 for (const name in volume) if (name !== 'music') check(name + ' 比音樂清楚', volume[name] > music * 1.3);
 return { volume };
 `;
+// 遊戲進行中的實際輸出：關掉音樂，逐一做動作並錄下送到喇叭的最大音量。
+const live = `
+const taps = [], connect = AudioNode.prototype.connect;
+AudioNode.prototype.connect = function (to, ...rest) {
+  if (to === this.context.destination) { const a = this.context.createAnalyser(); a.fftSize = 8192; connect.call(this, a); taps.push(a); }
+  return connect.call(this, to, ...rest);
+};
+const played = [], original = Sound.play;
+Sound.play = name => { played.push(name); return original(name); };
+const peak = async ms => {
+  const buffer = new Float32Array(8192), end = performance.now() + ms;
+  let top = 0;
+  while (performance.now() < end) { for (const t of taps) { t.getFloatTimeDomainData(buffer); for (const v of buffer) top = Math.max(top, Math.abs(v)); } await wait(40); }
+  return +top.toFixed(3);
+};
+await enter(); pick('B5'); await tap('KeyN'); await wait(600);
+const heard = {};
+for (const [name, code] of [['jump', 'KeyZ'], ['sword', 'KeyX']]) { key(code, true); heard[name] = await peak(400); key(code, false); await wait(600); }
+played.length = 0; heard.boss = await peak(5000); heard.bossSounds = [...new Set(played)];
+check('其他遊戲關掉的音效不影響小不點', !Sound.muted); check('跳躍有聲音', heard.jump > 0.02); check('揮刀有聲音', heard.sword > 0.02); check('BOSS 攻擊有聲音', heard.boss > 0.02);
+return { heard, muted: Sound.muted, context: Sound.state };
+`;
 const play = n => `
 await enter(); pick('${n}');
 const down = new Set(), set = (code, on) => { if (on !== down.has(code)) { on ? down.add(code) : down.delete(code); key(code, on); } };
-const hints = [], views = [];
+const hints = [], views = [], moments = new Set();
+const snap = (name, now) => { if (now && !moments.has(name)) { moments.add(name); views.push($$('#trailGame').toDataURL()); } }; // BOSS 狂暴與寶物落下的畫面
 let plan, k = 0, base = 0, held = false, next = 0;
 const begin = performance.now();
 while (!Climb.state().won && performance.now() - begin < 50000) {
@@ -108,6 +132,7 @@ while (!Climb.state().won && performance.now() - begin < 50000) {
   set('KeyX', Boolean(a.act) && !down.has('KeyX')); set('KeyR', Boolean(a.swap) && !down.has('KeyR'));
   held = a.hold;
   await new Promise(requestAnimationFrame);
+  if (L.arena) { snap('rage', Core.raging(s, L, L.boss) && s.foes[L.boss].act); snap('prize', s.over > 1.2); }
   if (s.hint && !hints.includes(s.hint)) { hints.push(s.hint); await new Promise(requestAnimationFrame); views.push($$('#trailGame').toDataURL()); }
 }
 const s = Climb.state();
@@ -144,12 +169,12 @@ for (const job of jobs) {
     });
   }).listen(0, '127.0.0.1', () => {
     const old = JSON.stringify(JSON.stringify({ best: [13, 14, 15, 16] }));
-    const setup = `<script>const errors = []; addEventListener('error', e => errors.push(e.message)); localStorage.clear(); localStorage.setItem('climb-game-v2', ${old});</script>`;
+    const setup = `<script>const errors = []; addEventListener('error', e => errors.push(e.message)); localStorage.clear(); localStorage.setItem('pixel-rush-survival-v2', JSON.stringify({ mute: true, records: {} })); localStorage.setItem('climb-game-v2', ${old});</script>`;
     const bot = fs.readFileSync(path.join(__dirname, 'climb-bot.js'), 'utf8');
     const test = `<script>${bot}</script><script>${common}
 (async () => {
   let r = {};
-  try { r = await (async () => { ${job === 'ui' ? ui : job === 'sound' ? sound : (job.includes('-') ? `Core.medal = () => '${job.split('-')[1]}';` : '') + play(job.split('-')[0])} })(); } catch (e) { errors.push(e.stack); }
+  try { r = await (async () => { ${job === 'ui' ? ui : job === 'live' ? live : job === 'sound' ? sound : (job.includes('-') ? `Core.medal = () => '${job.split('-')[1]}';` : '') + play(job.split('-')[0])} })(); } catch (e) { errors.push(e.stack); }
   fetch('http://127.0.0.1:${server.address().port}', { method: 'POST', mode: 'no-cors', body: JSON.stringify({ ...r, errors }) });
 })();</script>`;
     fs.writeFileSync(page, fs.readFileSync(path.join(root, 'PIXEL RUSH.html'), 'utf8')
