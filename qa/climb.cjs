@@ -123,19 +123,32 @@ function rules(){
   assert(top>450&&s.life===5,'飛出畫面、來得及躲');
   // 不會站著挨打：貼著一直揮劍，最多連中 3 下就跳開；而且玩家在角落時不吐息。
   s=Core.create(l);let row=0,most=0,hops=0;
-  for(let i=0;i<30/H&&s.hp[0]>0;i++){const f=s.foes[0],b=Core.foeBox(s,l,0),act=f.act;s.safe=1;s.life=5;s.weapon='sword';
+  for(let i=0;i<50/H&&s.hp[0]>0;i++){const f=s.foes[0],b=Core.foeBox(s,l,0),act=f.act;s.safe=1;s.life=5;s.weapon='sword';
    Core.tick(s,l,{dx:Math.sign(b.x+b.w/2-s.x-14),dy:0,act:true});
-   for(const e of s.events){if(e[0]==='enemy')most=Math.max(most,++row);if(e==='evade')hops++}if(s.events.includes('rage')||s.events.includes('evade'))row=0;s.events=[];
+   for(const e of s.events){if(e[0]==='enemy')most=Math.max(most,++row);if(e==='evade')hops++}if(s.events.includes('rage')||s.events.includes('ult')||s.events.includes('evade'))row=0;s.events=[];
    if(!act&&f.act==='breath')assert((s.x+14>f.x+boss.w/2?960-f.x-boss.w:f.x)>=230,'角落不吐息');
    assert(f.x>=100&&f.x+boss.w<=860)}
   assert(most<=3&&hops>=2,`BOSS 會跳開 ${most} ${hops}`);
+  // 大絕招：血量降到 60% 用一次，持續約 10 秒，期間打不到 BOSS；站著不動會受傷，照安全區走或跳過光波就完全不會受傷。
+  for(const dodge of [false,true])for(const x of [60,300,480,700,880]){
+   s=Core.create(l);s.hp[0]=Math.floor(boss.hp*.6)+1;s.foes[0].wait=9;s.foes[0].x=x<480?x+40:x-20-boss.w;s.x=x;s.facing=x<480?1:-1;s.weapon='sword';
+   for(let i=0;i<40&&s.foes[0].act!=='ult';i++)Core.tick(s,l,{dx:0,dy:0,act:i===0});
+   assert.equal(s.foes[0].act,'ult');const hp=s.hp[0];s.life=5;s.safe=0;let time=0,held=false;
+   while(s.foes[0].act==='ult'&&!s.lost){
+    const z=Core.blaze(s,l),me=s.x+14,goal=z?z.x+z.w/2:me,dx=Math.abs(goal-me)>8?Math.sign(goal-me):0;
+    const jump=s.onGround&&s.shots.some(o=>o.type==='wave'&&(me-o.x)*o.dir>0&&(me-o.x)*o.dir<80);held=jump||held&&!s.onGround;
+    Core.tick(s,l,dodge?{dx,dy:0,jump,hold:held,act:true}:{dx:0,dy:0});if(!dodge)s.life=Math.max(s.life,1);if(z&&z.on||s.shots.length)time+=H;
+   }
+   assert.equal(s.hp[0],hp);if(dodge)assert.equal(s.life,5,`${l.name} 大絕招躲得掉 ${x}`);else assert(s.life<=4,`${l.name} 站著會受傷 ${x}`);
+   if(dodge&&!s.lost){assert.equal(s.foes[0].ult,true);assert(Core.MOVES.ult.stop-Core.MOVES.ult.windup===10)}
+  }
   // 玩家有 5 格血：被打到扣一格、彈開、短暫無敵，不退回起點，BOSS 的血也不恢復；扣完才輸。
   s=Core.create(l);s.hp[l.boss]=9;s.foes[0].wait=99;assert.equal(s.life,5);
   for(let n=4;n>=0;n--){
    const b=Core.foeBox(s,l,l.boss);s.safe=0;s.knock=0;s.x=b.x-10;s.y=440;const x=s.x;Core.tick(s,l,{dx:0,dy:0});
    assert.equal(s.life,n);assert.equal(s.lost,n===0);if(n){assert(s.safe>1);for(let i=0;i<30;i++)Core.tick(s,l,{dx:1,dy:0});assert(s.x<x&&s.x>100,'往後彈開');assert.equal(s.life,n,'短暫無敵')}
   }
-  for(let i=0;i<200;i++)Core.tick(s,l,{dx:1,dy:0,act:true});assert.deepEqual([s.lost,s.life,s.won,s.hp[l.boss]],[true,0,false,9]);
+  for(let i=0;i<200;i++)Core.tick(s,l,{dx:1,dy:0,act:true});assert.deepEqual([s.lost,s.life,s.won,s.hp[l.boss]],[true,0,false,9]);assert(s.foes[0].dance&&s.foes[0].t>1&&s.foes[0].lift===0,'BOSS 跳舞');
   // 血量低於 30% 才狂暴，而且同樣時間內出招更多。
   const full=l.enemies[l.boss].hp,count=hp=>{const s=Core.create(l);s.hp[l.boss]=hp;let n=0;for(let i=0;i<20/H;i++){s.safe=0;s.dead=0;s.life=9;s.knock=0;s.x=l.start.x+100;Core.tick(s,l,{dx:0,dy:0});n+=s.events.filter(e=>e==='warn').length;s.events=[]}return n};
   const edge=Math.ceil(full*.3)-1;s=Core.create(l);s.hp[l.boss]=edge+1;assert.equal(Core.raging(s,l,l.boss),false);s.hp[l.boss]=edge;assert.equal(Core.raging(s,l,l.boss),true);

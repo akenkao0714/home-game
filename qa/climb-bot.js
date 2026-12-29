@@ -4,8 +4,9 @@ const Bot = (() => {
   const C = typeof Core !== "undefined" ? Core : require("../rush/climb/core.js");
   const GO = 0, STAY = 1, BACK = 2;
 
-  // BOSS 關沒有旗子：打倒前靠近 BOSS，打倒後去接寶物。
-  const finish = (s, L) => L.flag ? L.flag.x - 10 : s.over > 0 ? (L.grants ? s.prizeX - 14 : s.x) : C.foeBox(s, L, L.boss).x - 60;
+  // BOSS 關沒有旗子：大絕招時去安全區，沒有安全區就留在原地跳；平時靠近 BOSS，打倒後去接寶物。
+  const calm = s => s.hp[0] > 0 && s.foes[0].act === "ult";
+  const finish = (s, L) => L.flag ? L.flag.x - 10 : calm(s) ? (z => z ? z.x + z.w / 2 - 14 : s.x)(C.blaze(s, L)) : s.over > 0 ? (L.grants ? s.prizeX - 14 : s.x) : C.foeBox(s, L, L.boss).x - 60;
 
   function remaining(s, L) {
     let sum = 0;

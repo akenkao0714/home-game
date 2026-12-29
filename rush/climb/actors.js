@@ -895,6 +895,7 @@ const Actors = (() => {
         return;
       }
       const b = Core.foeBox(s, level, i), tall = e.hp > 1;
+      if (foe.dance) return dancing(c, im, e, b, foe, t + foe.t);
       const posture = pose(e, foe, move);
       if (!e.fly) rect(c, "#1b183277", b.x + 1, e.y - 1, b.w - 2, 3);
       if (act === "dive") landing(c, e, foe, move, t);
@@ -979,6 +980,59 @@ const Actors = (() => {
     cache.set(key, im);
     return im;
   }
+  // 大絕招的範圍：預告時紅色由下往上升，攻擊時整片噴發；安全區有綠色地面和往下的箭頭。
+  function blaze(c, s, level, t) {
+    const z = Core.blaze(s, level);
+    if (!z) return;
+    const ground = level.floors[0].y, magma = level.enemies[level.boss].type === "magma";
+    for (const [x, w] of [[0, z.x], [z.x + z.w, 960 - z.x - z.w]]) {
+      if (w <= 0) continue;
+      if (!z.on) {
+        const h = even(ground * z.p);
+        c.globalAlpha = .2; rect(c, "#ff2a2a", x, 0, w, ground);
+        c.globalAlpha = .3 + .15 * sin(t * 24); rect(c, "#ff5a1f", x, ground - h, w, h);
+        c.globalAlpha = 1;
+      } else {
+        c.globalAlpha = magma ? .75 : .42; rect(c, magma ? "#c8321e" : "#d8321e", x, 0, w, ground);
+        c.globalAlpha = 1;
+        for (let k = 0; k < w; k += 12) { // 火焰或岩漿柱，每一條高度不同
+          const n = hash(floor((x + k) / 12), 7), top = magma ? 40 + n * 90 : 130 + n * 150, h = even(ground - top - 40 * sin(t * (9 + n * 8) + n * 20)), q = min(12, w - k);
+          rect(c, FIRE[1], x + k, ground - h, q, h);
+          rect(c, FIRE[2], x + k, ground - h * .8, q, h * .8);
+          rect(c, FIRE[3], x + k + 2, ground - h * .5, max(0, q - 4), h * .5);
+          rect(c, FIRE[4], x + k + 4, ground - h * .2, max(0, q - 8), h * .2);
+        }
+      }
+      for (let k = 0; k < w; k += 24) rect(c, floor(k / 24 + t * 6) % 2 ? "#ffe08a" : "#ff4040", x + k, ground - 4, min(24, w - k), 6);
+    }
+    c.globalAlpha = .16 + .06 * sin(t * 8); rect(c, "#7dffa0", z.x, 0, z.w, ground); c.globalAlpha = 1;
+    rect(c, "#4fd66a", z.x, ground - 4, z.w, 6); rect(c, "#d8ffe0", z.x, ground - 4, z.w, 2);
+    for (const x of [z.x, z.x + z.w - 4]) rect(c, "#d8ffe0", x, 0, 4, ground);
+    for (let k = 0; k < 6; k++) { // 安全區的箭頭
+      const y = ground - 190 + 6 * round(sin(t * 7)) + k * 5, half = 5 * (6 - k), mid = even(z.x + z.w / 2);
+      rect(c, ink, mid - half - 2, y - 2, half * 2 + 4, 9); rect(c, "#8dffab", mid - half, y, half * 2, 5);
+    }
+  }
+  // 玩家輸了：BOSS 左右轉身、邊跳邊搖，身旁飄出音符。
+  function dancing(c, im, e, b, foe, t) {
+    const beat = foe.t * PI / .42, hop = abs(sin(beat)) * 26, lean = sin(beat) * .16;
+    rect(c, "#1b183277", b.x + 6, e.y - 1, b.w - 12, 3);
+    c.save();
+    c.translate(round(b.x + b.w / 2), round(b.y + b.h - hop));
+    c.rotate(lean);
+    c.scale(1 + .06 * cos(beat * 2), 1 - .06 * cos(beat * 2));
+    c.translate(-round(b.w / 2), -b.h);
+    put(c, im, 0, 0, turned(e, b));
+    c.restore();
+    for (let i = 0; i < 6; i++) { // 音符
+      const p = mod(t * .55 + i / 6, 1), x = even(b.x + b.w / 2 + (i % 2 ? 1 : -1) * (44 + i * 9) + 10 * sin(t * 4 + i)), y = even(b.y + 30 - p * 110);
+      c.globalAlpha = 1 - p;
+      rect(c, ink, x - 2, y - 2, 12, 8); rect(c, ink, x + 6, y - 20, 6, 24); rect(c, ink, x + 8, y - 20, 12, 8);
+      const color = ["#ffd24d", "#7fe3ff", "#ff8ad0"][i % 3];
+      rect(c, color, x, y, 8, 4); rect(c, color, x + 8, y - 18, 2, 20); rect(c, color, x + 10, y - 18, 8, 4);
+    }
+    c.globalAlpha = 1;
+  }
   function player(c, s) {
     animate(s);
     const x = round(s.x), y = round(s.y), flip = s.facing < 0;
@@ -1030,7 +1084,7 @@ const Actors = (() => {
   function pose(e, foe, move) {
     if (!move) return { x: 0, y: 0 };
     const p = min(1, foe.t / move.windup), done = foe.t >= move.windup;
-    if (foe.act === "dive" || foe.act === "sky" || foe.act === "evade") return { x: done ? 0 : 2 * (floor(foe.t * 30) % 2), y: 0 };
+    if (foe.act === "dive" || foe.act === "sky" || foe.act === "evade" || foe.act === "ult") return { x: done ? 0 : 2 * (floor(foe.t * 30) % 2), y: 0 };
     if (foe.act === "slam") return { x: 0, y: done ? 0 : -round(p * 5) * 2 };
     if (foe.act === "thrust") return { x: foe.dir * (done ? (foe.t < move.stop ? 12 : 4) : -round(p * 4) * 2), y: 0 };
     return { x: done ? 0 : -foe.dir * round(p * 3) * 2, y: 0 };
@@ -1088,6 +1142,18 @@ const Actors = (() => {
   }
   function shot(c, s, theme, o, t) {
     const b = Core.shotBox(o);
+    if (o.type === "wave") { // 貼地的光波：越前面越高。巨龍的火波也用藍色並加深色外框，在橘色火海裡才看得清楚
+      const colors = STYLE.bubble.colors;
+      if (o.look === "dragon") for (let k = 0; k < 9; k++) rect(c, "#10204a", even(o.x + o.dir * (12 - k * 9)) - 9, o.y - (k < 2 ? 30 + k * 8 : 42 - k * 3), 18, k < 2 ? 30 + k * 8 : 42 - k * 3);
+      glow(c, "#7ff6ff", o.x, o.y - 14, 60, 44, .7);
+      for (let k = 0; k < 9; k++) {
+        const h = even((k < 2 ? 22 + k * 8 : 34 - k * 3) + 4 * sin(t * 20 + k)), x = even(o.x + o.dir * (12 - k * 9));
+        c.globalAlpha = 1 - k * .09;
+        rect(c, colors[1], x - 5, o.y - h, 10, h); rect(c, colors[3], x - 3, o.y - h + 4, 6, h - 4); rect(c, colors[4], x - 1, o.y - h + 8, 4, h - 8);
+      }
+      c.globalAlpha = 1;
+      return;
+    }
     if (o.type === "ball") return fireball(c, b, t, o.dir);
     if (o.type === "shock") {
       const { rock } = THEMES[theme].skin;
@@ -1343,6 +1409,7 @@ const Actors = (() => {
     level.boulders.forEach(o => rolling(ctx, skin, theme, level, o, t));
     level.cracks.forEach((o, i) => { if (!s.broken[i]) crack(ctx, skin, o, now); });
     level.pickups.forEach((o, i) => { if (!s.taken[i]) pickup(ctx, o, now); });
+    blaze(ctx, s, level, now);
     enemies(ctx, s, skin, level);
     if (level.flag) flag(ctx, level.flag, now);
     if (!s.won) prize(ctx, s, level, now);
