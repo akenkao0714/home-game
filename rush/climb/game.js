@@ -480,16 +480,17 @@ const Climb = (() => {
     for (let i = 0; i < 4; i++) bar("#ffd24d", tip + way * (4 + i * 5), 4 + i * 5, 5);
   }
 
-  // BOSS 關玩家的 5 格血，畫在左上角；剛失去的那一格會閃爍。
+  // BOSS 關玩家的 5 格血，畫在角色頭上，跟著角色移動；剛失去的那一格會閃爍。
   const HEART = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"];
   function hearts(now) {
+    const wide = Core.LIFE * 26 - 5, left = Math.round(Math.max(6, Math.min(954 - wide, s.x + Core.W / 2 - wide / 2))), y = Math.round(s.y) - 42;
     for (let i = 0; i < Core.LIFE; i++) {
-      const x = 22 + i * 42, y = 20, just = i === s.life && s.safe > 0 && now % 200 < 100;
+      const x = left + i * 26, just = i === s.life && s.safe > 0 && now % 200 < 100;
       const color = i < s.life ? "#ff3d5c" : just ? "#ffffff" : "#4a4260";
-      const cells = (dx, dy, fill) => HEART.forEach((row, r) => [...row].forEach((v, k) => { if (v === "1") rect(ctx, fill, x + k * 5 + dx, y + r * 5 + dy, 5, 5); }));
-      for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) cells(dx, dy, ink);
+      const cells = (dx, dy, fill) => HEART.forEach((row, r) => [...row].forEach((v, k) => { if (v === "1") rect(ctx, fill, x + k * 3 + dx, y + r * 3 + dy, 3, 3); }));
+      for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) cells(dx, dy, ink);
       cells(0, 0, color);
-      if (i < s.life) rect(ctx, "#ffd0d8", x + 5, y + 5, 5, 5);
+      if (i < s.life) rect(ctx, "#ffd0d8", x + 3, y + 3, 3, 3);
     }
   }
 
@@ -540,7 +541,7 @@ const Climb = (() => {
       const half = Math.max(150, banner.text.length * 30 + 10);
       ctx.globalAlpha = Math.min(1, banner.life * 3);
       if (banner.top) text(banner.text, 480, 132, 44, "#ff8a5a"); // 放在血條下方，不擋住 BOSS
-      else text(banner.text, Math.max(half, Math.min(960 - half, s.x + 14)), s.y < 80 ? s.y + 90 : s.y - 26, 34, "#ffd24d");
+      else text(banner.text, Math.max(half, Math.min(960 - half, s.x + 14)), s.y < 80 ? s.y + 90 : s.y - (level.arena ? 60 : 26), 34, "#ffd24d");
       ctx.globalAlpha = 1;
       if ((banner.life -= dt) <= 0) banner = null;
     }

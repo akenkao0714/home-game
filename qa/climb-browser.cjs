@@ -44,6 +44,7 @@ await tap('KeyM');
 pick(3); await tap('KeyX');
 check('沒有劍不能攻擊', !Climb.state().attack && $$('#trailAct').classList.contains('off'));
 pick(6); await tap('KeyC');
+for (let k = 0; k < 40 && Climb.state().x === Climb.level().start.x; k++) await wait(50); // 第一次畫背景較慢，等畫面更新
 check('C 衝刺', Climb.state().x !== Climb.level().start.x);
 check('第 6 關起顯示衝刺', !$$('#trailDash').classList.contains('off'));
 check('按鍵說明', [...document.querySelectorAll('#trailControls kbd')].map(k => k.textContent).join('') === '←→↑↓ZXCR');
@@ -140,7 +141,7 @@ while (!Climb.state().won && !Climb.state().lost && performance.now() - begin < 
   set('KeyX', Boolean(a.act) && !down.has('KeyX')); set('KeyR', Boolean(a.swap) && !down.has('KeyR'));
   held = a.hold;
   await new Promise(requestAnimationFrame);
-  if (L.arena) { snap('rage', Core.raging(s, L, L.boss) && s.foes[L.boss].act); snap('prize', s.over > 1.2); }
+  if (L.arena) { snap('rage', Core.raging(s, L, L.boss) && s.foes[L.boss].act); snap('prize', s.over > 1.2); snap('hurt', s.life < 5 && s.safe > 0.6); }
   if (s.hint && !hints.includes(s.hint)) { hints.push(s.hint); await new Promise(requestAnimationFrame); views.push($$('#trailGame').toDataURL()); }
 }
 const s = Climb.state();
