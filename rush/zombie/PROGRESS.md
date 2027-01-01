@@ -6,7 +6,7 @@
 ## 步驟
 
 - [x] 設計定案、three.js 打包成 `three.js`
-- [ ] `core.js` 規則與 10 關，機器人測試 `qa/zombie.cjs`
+- [x] `core.js` 規則與 10 關，機器人測試 `qa/zombie.cjs`
 - [ ] `view.js` 3D 畫面
 - [ ] `audio.js` 音效與音樂
 - [ ] `game.js` 輸入、介面、設定、存檔；接進首頁（`index.html`、`arcade.js`、`style.css`）
