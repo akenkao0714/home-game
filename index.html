@@ -33,6 +33,16 @@
 <dialog id="trailKeys" aria-label="按鍵設定"><h2 data-zh="按鍵設定"></h2><p id="trailKeysNote" aria-live="polite"></p><div id="trailKeysList"></div>
 <div class="actions"><button class="go alt" id="trailKeysReset" data-zh="恢復預設"></button><button class="go" id="trailKeysDone" data-zh="完成"></button></div></dialog>
 </main>
+<main id="zombie" data-skin="4" hidden>
+<div class="bar"><button class="tool" data-do="home" aria-label="回主畫面">↩</button>
+<nav id="zLevels" aria-label="選擇關卡"></nav><nav><button class="tool" id="zSetup" title="按鍵設定">設定</button><button class="tool" id="zMusic" title="音樂開關" aria-label="音樂開關">♪</button><button class="tool audio" data-do="sound"></button></nav></div>
+<div id="zScreen"><canvas width="1280" height="720" tabindex="0" id="zGame" aria-label="殭屍來了！遊戲畫面"></canvas>
+<div id="zHud"><div id="zTower"><i id="zHp"></i><i id="zShield"></i><span>塔</span></div><div id="zBoss" hidden><span id="zBossName"></span><div><i id="zBossHp"></i></div></div><div id="zHearts"></div><div id="zGear"></div><div id="zCombo" hidden></div><div id="zUlt"><b id="zUltKey"></b></div><div id="zTags"><span hidden></span><span hidden></span><span hidden></span><span hidden></span></div><div id="zBanner" hidden></div><div id="zHint" hidden></div></div>
+<div id="zOver" hidden></div></div>
+<div id="zControls"></div>
+<div id="zTouch"><button data-act="left">←</button><button data-act="up">↑</button><button data-act="down">↓</button><button data-act="right">→</button><button data-act="fire">射擊</button><button data-act="ult">大招</button></div>
+<dialog id="zKeys" aria-label="按鍵設定"><h2>按鍵設定</h2><p id="zKeysNote" aria-live="polite"></p><div id="zKeysList"></div><div class="actions"><button class="go alt" id="zKeysReset">恢復預設</button><button class="go" id="zKeysDone">完成</button></div></dialog>
+</main>
 <dialog id="modal" aria-labelledby="heading"></dialog>
 <script src="rush/art.js"></script>
 <script src="rush/scenery.js"></script>
@@ -53,5 +63,10 @@
 <script src="rush/climb/actors.js"></script>
 <script src="rush/climb/zhuyin.js"></script>
 <script src="rush/climb/game.js"></script>
+<script src="rush/zombie/three.js"></script>
+<script src="rush/zombie/core.js"></script>
+<script src="rush/zombie/view.js"></script>
+<script src="rush/zombie/audio.js"></script>
+<script src="rush/zombie/game.js"></script>
 <script src="rush/arcade.js"></script>
 </body></html>

@@ -14,15 +14,15 @@ const ZombieCore = (() => {
     big: { hp: 26, v: 2.5, r: 1.1, s: 1.9, bite: 9, to: 'tower' },
     spitter: { hp: 4, v: 3.4, r: .6, s: 1.05, bite: 2, to: 'player' },
     bomber: { hp: 3, v: 4.3, r: .7, s: 1.1, bite: 0, to: 'tower' },
-    giant: { hp: 2900, v: 2.6, r: 2.2, s: 4, bite: 0, to: 'boss' },
-    king: { hp: 4300, v: 3, r: 2, s: 3.6, bite: 0, to: 'boss' },
+    giant: { hp: 2900, v: 2.6, r: 1.9, s: 2.9, bite: 0, to: 'boss' },
+    king: { hp: 4300, v: 3, r: 1.8, s: 2.7, bite: 0, to: 'boss' },
     rock: { hp: 9, v: 0, r: 1.3, s: 1, bite: 0, to: 'rock' }
   };
   // mix 是各種殭屍的比例；falls 是鐵網倒下的 [秒, 左右, 第幾片]
   const LEVELS = [
     { n: 210, hp: 1.5, mix: { walker: 1 }, falls: [] },
     { n: 245, hp: 2, mix: { walker: 4, runner: 1.3 }, falls: [] },
-    { n: 260, hp: 2.7, mix: { walker: 4, runner: 1, bucket: 1.5 }, falls: [[34, -1, 2]] },
+    { n: 260, hp: 2.3, mix: { walker: 4, runner: 1, bucket: 1.5 }, falls: [[34, -1, 2]] },
     { n: 285, hp: 4, mix: { walker: 5, runner: 1.4, bucket: 1.6, big: .35 }, falls: [[30, 1, 2]] },
     { boss: 'giant', n: 160, hp: 2.4, mix: { walker: 5, runner: 1 }, falls: [] },
     { n: 300, hp: 5.2, mix: { walker: 5, runner: 1.4, bucket: 1.4, spitter: 1.1, big: .2 }, falls: [[18, -1, 2], [40, 1, 3]] },
@@ -268,7 +268,7 @@ const ZombieCore = (() => {
       look(0, 0); if (walk(3, -11, 5)) { emit(s, 'roar', { x: z.x, z: z.z }); go('idle'); } return;
     }
     if (z.act === 'idle') {
-      look(p.x, p.z); const gx = clamp(p.x * .6 + Math.sin(s.t * .5) * 5, -8, 8), gz = king ? -11 : -8 + Math.sin(s.t * .37) * 2; walk(gx, gz, z.v / fast);
+      look(p.x, p.z); const gx = clamp(p.x * .6 + Math.sin(s.t * .5) * 5, -8, 8), gz = king ? -11.5 : -10 + Math.sin(s.t * .37) * 2; walk(gx, gz, z.v / fast);
       if (z.at > 1.15 * fast) { const list = king ? ['orb', 'laser', 'call', 'stomp', 'laser'] : ['rock', 'stomp', 'rock', 'charge']; go(list[z.next++ % list.length]); }
       return;
     }

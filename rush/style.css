@@ -7,7 +7,7 @@ button:focus-visible{outline:3px dashed #ffef74;outline-offset:5px}
 button:active{transform:translateY(3px)}
 button:disabled{opacity:.4;cursor:default}
 @media(hover:hover){button:enabled:hover{filter:brightness(1.28)}.cart:enabled:hover{transform:translateY(-.4em);filter:drop-shadow(0 0 12px color-mix(in srgb,var(--tone) 44%,transparent)) brightness(1.08)}}
-#home, #arena, #trail{min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center}
+#home, #arena, #trail, #zombie{min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center}
 #home{font-size:calc(var(--w)/60);padding:4vh 0 7vh}
 header,nav,.bar,.tool,.select,.go,.actions,#touch{display:flex;align-items:center;justify-content:center}
 header{position:absolute;left:3%;right:3%;top:3.6%;justify-content:space-between;font-size:clamp(14px,1.22vw,18px)}
@@ -20,11 +20,12 @@ canvas{image-rendering:pixelated;display:block;width:100%}
 .select{font:900 1em/1.3 Consolas,monospace;letter-spacing:.31em;color:#e1daff;gap:1em;margin:.63em 0 1.5em;text-shadow:0 0 10px #b068ff}
 .select:before,.select:after{content:"";width:5em;height:.58em;background:linear-gradient(90deg,#7762e0,#bb75ff);clip-path:polygon(0 36%,76% 36%,76% 0,82% 0,82% 100%,76% 100%,76% 64%,0 64%,0 36%,91% 36%,91% 0,100% 0,100% 100%,91% 100%,91% 36%)}
 .select:after{transform:scaleX(-1)}
-#games{display:grid;width:min(94vw,150svh,1400px);grid-template-columns:repeat(4,1fr);gap:1.2em}
+#games{display:grid;width:min(96vw,176svh,1640px);grid-template-columns:repeat(5,1fr);gap:1em}
 [data-skin="0"]{--tone:#36e6ff;--shade:#1470ed;--glow:#103676}
 [data-skin="1"]{--tone:#ff933e;--shade:#ec3d19;--glow:#58152e}
 [data-skin="2"]{--tone:#9cff49;--shade:#40b521;--glow:#164735}
 [data-skin="3"]{--tone:#d58bff;--shade:#7a3be0;--glow:#3a1a66}
+[data-skin="4"]{--tone:#ffb52e;--shade:#e0491e;--glow:#4a1a3a}
 .cart{filter:drop-shadow(0 6px 0 #05041b) drop-shadow(0 0 10px color-mix(in srgb,var(--tone) 25%,transparent));min-width:0}
 .shell{display:block;background:linear-gradient(var(--tone) 12%,var(--shade) 68%,var(--tone));padding:3px;clip-path:var(--cut)}
 .inside{display:block;position:relative;clip-path:var(--cut);background:linear-gradient(0deg,var(--glow) -55%,#0a0920 42%);padding:0 0 1.15em}
@@ -32,6 +33,7 @@ canvas{image-rendering:pixelated;display:block;width:100%}
 [data-skin="1"] .cover{background-image:url(cover.png);background-size:301% auto;background-position:50% 48%}
 [data-skin="2"] .cover{background-position:100% 28%}
 [data-skin="3"] .cover{background-image:url(climb.png);background-size:cover;background-position:center}
+[data-skin="4"] .cover{background-image:url(zombie.png);background-size:cover;background-position:center}
 .cover:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 63%,#0a0920 100%)}
 .idx{position:absolute;top:0;left:0;background:var(--tone);color:#080822;padding:.28em .95em .35em .75em;font:1000 italic 1em/1.15 Consolas,monospace;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
 .gameName{display:block;position:relative;margin:-.42em 0 .06em;font-size:1.86em;line-height:1.35;font-weight:1000;letter-spacing:.08em;text-shadow:0 3px var(--glow);transform:skewX(-5deg)}
@@ -134,3 +136,35 @@ b{color:var(--tone)}
  #controls{display:none}#arena{gap:1.6svh}
  #home{padding-top:7vh}dialog{padding:.8em 1.2em}h2{margin:.2em 0}.row{padding:.35em 0}
 }
+
+/* 殭屍來了！ */
+#zombie{background:#0d0b1e;font-size:clamp(15px,2.5vh,24px);gap:1svh}
+#zombie .bar,#zScreen{width:min(97vw,142svh,1600px)}#zombie .bar{gap:.8em}
+#zLevels{flex:1;gap:.35em;min-width:0}#zLevels button{flex:1;min-width:0;height:2.1em;background:#201c43;border:2px solid #443b69;color:#cbc7ed;font-weight:bold;white-space:nowrap;padding:0 .2em}
+#zLevels .boss{flex:1.7;background:#5a1630;border-color:#c23a56;color:#ffd9de}#zLevels button:disabled{opacity:.35}
+#zLevels .gold{box-shadow:inset 0 -.28em #ffc931}#zLevels .silver{box-shadow:inset 0 -.28em #dfe6f2}#zLevels .bronze{box-shadow:inset 0 -.28em #d8844a}
+#zLevels button[aria-current=true]{background:var(--tone);border-color:#fff;color:#2a1004}
+#zMusic.off{opacity:.45;text-decoration:line-through}
+#zScreen{position:relative;aspect-ratio:16/9;outline:2px solid var(--tone);box-shadow:0 0 22px var(--glow);overflow:hidden;background:#060623;container-type:inline-size}
+#zGame{outline:0;width:100%;height:100%;image-rendering:auto;touch-action:none}
+#zHud{position:absolute;inset:0;pointer-events:none;font-size:2.1cqw;font-weight:900;color:#fff;text-shadow:0 .1em 0 #000,0 0 .3em #000}
+#zHud [hidden]{display:none}
+#zTower{position:absolute;left:50%;top:2.2%;width:34%;height:1.35em;transform:translateX(-50%);background:#2a1c50;border:.16em solid #fff;border-radius:1em;overflow:hidden}
+#zTower i{position:absolute;left:0;top:0;height:100%;background:linear-gradient(#8ff5ff,#2ab4ff);transition:width .15s}#zTower #zShield{height:35%;background:#fff;opacity:.85}
+#zTower span{position:absolute;inset:0;display:grid;place-items:center;font-size:.85em;line-height:1}
+#zTower.low i:first-child{background:linear-gradient(#ff9a7a,#ff3020)}#zTower.hurt{border-color:#ff3a2a;box-shadow:0 0 1.2em #ff2010}
+#zHearts{position:absolute;left:2%;top:1.4%;font-size:1.5em;line-height:1;color:#ff4a5a;letter-spacing:.03em}#zHearts i{font-style:normal;color:#3a3054}#zHearts em{font-size:.62em;font-style:normal;color:#ffe04a}
+#zGear{position:absolute;left:2%;bottom:3%;font-size:.86em;line-height:1.5}#zGear i{font-style:normal;color:#ffd040;letter-spacing:-.08em}#zGear u{text-decoration:none;color:#4a4468}
+#zCombo{position:absolute;right:2.5%;top:2%;text-align:right;font:900 italic 3.1em/.95 "Arial Black",Impact,sans-serif;color:#ffe14a;text-shadow:0 .06em 0 #7a1f00,0 0 .1em #7a1f00;animation:zpop .16s}#zCombo b{display:block;font:900 .4em/1.2 "Microsoft JhengHei",sans-serif;color:#fff}
+#zUlt{--p:0deg;position:absolute;right:2.5%;bottom:4%;width:3.7em;height:3.7em;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#2a1c50 57%,#0000 58%),conic-gradient(#ffb52e var(--p),#54457e 0)}#zUlt b{font-size:1.5em;color:#fff}#zUlt.full{background:#ffb52e;box-shadow:0 0 1.6em .5em #ffb52e;animation:zbeat .5s infinite alternate}
+#zBoss{position:absolute;left:50%;top:9.5%;width:46%;transform:translateX(-50%);text-align:center}#zBoss div{height:.9em;background:#2a0c18;border:.13em solid #ffb0a0;border-radius:.3em;overflow:hidden}#zBossHp{display:block;height:100%;background:linear-gradient(#ff7a5a,#d0182a)}#zBoss.guard #zBossHp{background:#9a7ac8}
+#zTags span{position:absolute;transform:translate(-50%,-50%);font-size:1.25em;white-space:nowrap}
+#zBanner{position:absolute;left:0;right:0;top:25%;text-align:center;font-size:2.5em;color:#ffe14a;animation:zin .22s}#zBanner.big{font-size:3.6em}#zBanner.danger{color:#ff5a48}#zBanner.ult{font-size:4em;color:#ffb040}#zBanner.up{color:#8ff5ff}#zBanner small{display:block;font-size:.55em;color:#8aff9a}
+#zHint{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);background:#120c2ce8;border:.12em solid #ffe14a;border-radius:.6em;padding:.45em 1em;font-size:1.35em;white-space:nowrap}#zHint b{color:#ffe14a}
+#zOver{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0a0820b8;color:#fff;font-size:2.2cqw;text-align:center}#zOver.win{background:#0a082080}#zOver h2{font-size:2.5em;margin:.2em}#zOver p{font-size:1.2em;color:#fff}#zOver>div:last-child{display:flex;gap:.8em;margin-top:.6em}#zOver .go{font-size:1.15em}
+#zOver .medal{font-size:1.6em;font-weight:900;color:#3a1c00;width:4em;height:4em;border-radius:50%;display:grid;place-items:center;background:#ffc931;box-shadow:0 0 1.4em #ffc931,inset 0 0 0 .2em #fff8}#zOver .silver{background:#dfe6f2;box-shadow:0 0 1.4em #dfe6f2,inset 0 0 0 .2em #fff}#zOver .bronze{background:#d8844a;box-shadow:0 0 1.4em #d8844a,inset 0 0 0 .2em #fff8}
+#zControls{display:flex;gap:1.6em;color:#fff;font-weight:bold;font-size:1.1em}
+#zombie kbd{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.5em;margin:0 .15em;padding:0 .35em;border-radius:.28em;background:linear-gradient(#fff,#dcd8f0);color:#1a1238;font:900 .88em/1 "Microsoft JhengHei",sans-serif;box-shadow:0 .14em 0 #8a80b0;text-shadow:none}
+#zKeys{width:min(95vw,700px);color:#fff}#zKeysNote{color:#ffe27a;min-height:1.6em}#zKeysList{display:grid;grid-template-columns:1fr 1fr;gap:.5em .8em}#zKeysList button{display:flex;align-items:center;justify-content:space-between;min-height:2.9em;padding:.3em .8em;background:#201c43;border:2px solid #443b69}#zKeysList button[aria-pressed=true]{border-color:#ffe27a;background:#4a3a12}
+#zTouch{display:none}@media(pointer:coarse){#zTouch{display:flex;gap:10px}#zTouch button{min-width:3.2em;background:#201741;border:2px solid var(--tone);padding:.5em .9em;touch-action:none;color:#fff}#zControls,#zSetup{display:none}#zombie .bar,#zScreen{width:min(97vw,128svh)}}
+@keyframes zpop{from{transform:scale(1.35)}}@keyframes zbeat{to{transform:scale(1.1)}}@keyframes zin{from{transform:scale(1.7);opacity:0}}

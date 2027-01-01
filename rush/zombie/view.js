@@ -79,7 +79,7 @@ const ZombieView = (() => {
       const th = level > 5 ? 1 : 0; if (th === theme) return; theme = th;
       if (stage) { scene.remove(stage); stage.traverse(o => { o.geometry?.dispose?.(); if (o.material && o.material.map !== net) o.material.dispose?.(); }); }
       stage = new T.Group(); scene.add(stage); panels = [];
-      const pal = th ? { sky: 0x2a2440, fog: 0x3a3048, out: 0x4a4a3a, road: 0x5e5a68, line: 0xe0a040, far: 0x2c2838, roof: 0x221e2e, win: 0xff7a4a } : { sky: 0x23275a, fog: 0x34336c, out: 0x4a8a54, road: 0x5c6184, line: 0xe8dca0, far: 0x2e3362, roof: 0x262a55, win: 0xffd76a };
+      const pal = th ? { sky: 0x2a2440, fog: 0x3a3048, out: 0x4a4a3a, road: 0x5e5a68, line: 0xe0a040, far: 0x2c2838, roof: 0x221e2e, win: 0xff7a4a } : { sky: 0x23275a, fog: 0x34336c, out: 0x4a8a54, road: 0x6c6c76, line: 0xe8dca0, far: 0x2e3362, roof: 0x262a55, win: 0xffd76a };
       scene.background = new T.Color(pal.sky); scene.fog = new T.Fog(pal.fog, 26, 78); sky.color.set(th ? 0xc0a8d8 : 0x9fb0ff); sun.color.set(th ? 0xffd8c0 : 0xcfd8ff);
       const parts = []; const bx = (w, h, d, c, x, y, z, k = 1) => parts.push([w, h, d, c, x, y, z, k]);
       bx(160, .2, 190, pal.out, 0, -.13, -45); bx(28, .1, 190, pal.road, 0, -.04, -45);
@@ -108,7 +108,7 @@ const ZombieView = (() => {
     // ---------- 角色 ----------
     const SKIN = [0x7fca58, 0x98d864, 0x68b873], SHIRT = [0x8d5fc0, 0xc9604f, 0x3f86c4, 0xd99a3a, 0x4a9a84], DARK = 0x3d4668;
     function zombie(p, z, o = {}) {
-      const X = B.box, f = z.hurt > 0 ? .75 : 0, L = z.look, kind = z.kind, ice = z.slow > 0 ? .35 : 0, st = o.still ? 0 : Math.sin(o.w || 0) * .65, sway = Math.sin((o.w || 0) * .5) * .08;
+      const X = B.box, f = z.hurt > 0 ? (z.s > 2 ? .22 : .75) : 0, L = z.look, kind = z.kind, ice = z.slow > 0 ? .35 : 0, st = o.still ? 0 : Math.sin(o.w || 0) * .65, sway = Math.sin((o.w || 0) * .5) * .08;
       let skin = SKIN[L % 3], shirt = SHIRT[(L >> 3) % 5], pants = DARK;
       if (kind === 'runner') { shirt = 0xe8e04a; skin = 0xa8e070; pants = 0xc23a3a; } if (kind === 'spitter') { shirt = 0x6a3a9a; skin = 0xb070e0; } if (kind === 'bomber') { shirt = 0x8a2a20; skin = 0xe08a50; }
       if (kind === 'giant') { shirt = 0x9a4a30; skin = 0x6fae52; pants = 0x34405a; } if (kind === 'king') { shirt = 0x4a2a7a; skin = 0x8ad0a0; pants = 0x2a1a44; }
@@ -273,7 +273,7 @@ const ZombieView = (() => {
           const a = z.act, wind = clamp(z.at / .9, 0, 1); o.arms = -.5 + Math.sin(time * 2) * .15; o.arms2 = o.arms;
           if (a === 'rock' || a === 'orb') { o.arms = o.arms2 = z.fired ? -1.2 : -1.2 - wind * 1.8; if (!z.fired) { const r = wind; (z.kind === 'king' ? B.ball : B.ico).put(null, r, r, r, z.x, 3.2 * z.s, z.z + 1, z.kind === 'king' ? 0xb060ff : 0x8a8498, z.kind === 'king' ? 1.5 : 1); } }
           if (a === 'stomp') { y = z.at < 1.2 ? Math.sin(clamp(z.at / 1.3, 0, 1) * Math.PI) * 2.4 : 0; o.arms = o.arms2 = -2.8; } if (a === 'charge' && z.at < 9) { lean = .45; o.w = time * 18; } if (a === 'enter' && z.fired || a === 'call' || a === 'ult') { o.arms = -2.7 + Math.sin(time * 16) * .2; o.arms2 = o.arms; } if (a === 'tired') { lean = .5; o.arms = o.arms2 = 0; }
-          if (z.guard && a === 'ult') B.dome.put(null, 5, 9.5, 5, z.x, 0, z.z, 0xb050ff, 1.6);
+          if (z.guard && a === 'ult') B.dome.put(null, 4, 7.6, 4, z.x, 0, z.z, 0xb050ff, 1.6);
           if (z.rage && Math.random() < .5) spark({ k: 'fire', x: z.x + rr(-2, 2), y: rr(2, 8), z: z.z + 1, vy: 4, life: .5, size: .7, col: 0xff4020 });
         }
         zombie(joint(null, z.x, y, z.z, lean, z.face, 0, z.s), z, o);

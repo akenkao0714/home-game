@@ -9,8 +9,8 @@
 - [x] `core.js` 規則與 10 關，機器人測試 `qa/zombie.cjs`
 - [x] `view.js` 3D 畫面
 - [x] `audio.js` 音效與音樂
-- [ ] `game.js` 輸入、介面、設定、存檔；接進首頁（`index.html`、`arcade.js`、`style.css`）
-- [ ] 首頁封面 `rush/zombie.png`
+- [x] `game.js` 輸入、介面、設定、存檔；接進首頁（`index.html`、`arcade.js`、`style.css`）
+- [x] 首頁封面 `rush/zombie.png`
 - [ ] 真實瀏覽器測試與截圖檢查
 - [ ] 打包、全部測試、README、change_log、日報、push
 

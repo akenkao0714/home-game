@@ -30,7 +30,7 @@ function logo(){
  }
 }
 logo();
-const titles=['紙飛機','陀螺對決','打小強','小不點'],subs=['PAPER PLANE','SPIN CLASH','ROACH SMASH','LITTLE DOT'];
+const titles=['紙飛機','陀螺對決','打小強','小不點','殭屍來了！'],subs=['PAPER PLANE','SPIN CLASH','ROACH SMASH','LITTLE DOT','ZOMBIE RUSH'];
 const moves=[
  [['移動滑鼠','上下左右控制飛行，無需點擊'],['飛行物','從前方迎面飛來，提早移開'],['三次機會','被撞到 3 次就失敗'],['擦身而過','貼近閃過可獲得額外分數']],
  [['按住再放開','滑鼠左鍵或空白鍵，金區發射'],['WASD / Shift','控制陀螺方向／鎖定衝撞'],['碰撞時','依序按出畫面上的 3 個英文字母'],['評價','1 秒內 PERFECT，2 秒內 GOOD，3 秒內 NICE'],['E','雷霆裂擊，下次碰撞破甲加傷']],
@@ -56,7 +56,7 @@ function save(){
   localStorage.setItem(saveKey,JSON.stringify({mute,records}));persistent=true;
  }catch{persistent=false}
 }
-const home=$('#home'),arena=$('#arena'),trail=$('#trail'),modal=$('#modal'),input={keys:new Set(),aim:{x:400,y:132},fire:false,stick:null,auto:false};
+const home=$('#home'),arena=$('#arena'),trail=$('#trail'),zombie=$('#zombie'),modal=$('#modal'),input={keys:new Set(),aim:{x:400,y:132},fire:false,stick:null,auto:false};
 let scene='home',game=null,last=0,count=0,accum=0,endTime=0,outcome,origin=0,touches=new Map();
 const num=n=>('0'+n).slice(-2),bossName=()=>bosses[id][Math.floor((level-1)/5)];
 const row=(a,b)=>'<div class="row"><b>'+a+'</b><span>'+b+'</span></div>';
@@ -68,8 +68,8 @@ $('#games').innerHTML=titles.map((t,i)=>`<button class="cart" data-skin="${i}" d
  <span class="go">${icon('play')}開始遊戲</span>
  </span></span></button>`).join('');
 function sync(){
- Climb.mute(trailMute);
- document.querySelectorAll('.audio').forEach(b=>{const off=b.closest('#trail')?trailMute:mute;b.innerHTML=icon(off?'mute':'sound');b.title=off?'開啟音效':'關閉音效';b.setAttribute('aria-label',b.title)});
+ Climb.mute(trailMute);ZombieSound.mute(trailMute);
+ document.querySelectorAll('.audio').forEach(b=>{const off=b.closest('#trail,#zombie')?trailMute:mute;b.innerHTML=icon(off?'mute':'sound');b.title=off?'開啟音效':'關閉音效';b.setAttribute('aria-label',b.title)});
 }
 sync();
 function unlock(){
@@ -85,7 +85,7 @@ function panel(kicker,title,body,exit='home',skin=id){
  modal.scrollTop=0;modal.querySelector('.actions button').focus({preventScroll:true});
 }
 function lobby(){
- Climb.close();modal.close();arena.hidden=trail.hidden=true;home.hidden=false;game=null;scene='home';resetInput();window.scrollTo(0,origin);
+ Climb.close();Zombie.close();modal.close();arena.hidden=trail.hidden=zombie.hidden=true;home.hidden=false;game=null;scene='home';resetInput();window.scrollTo(0,origin);
 }
 let runScore=0,advanceIn=0;
 function goalText(){
@@ -110,6 +110,15 @@ function selectTrail(){
 }
 function startTrail(){
  modal.close();home.hidden=true;trail.hidden=false;scene='trail';window.scrollTo(0,0);trailMute=false;sync();Climb.open();
+}
+// 「殭屍來了！」同樣有自己的畫面、按鍵和紀錄。
+function selectZombie(){
+ scene='select';resetInput();
+ panel(subs[4],titles[4],`<div class="kids story"><div>守住你的塔</div><div>搶空投，把槍和塔升級</div><div>打倒殭屍王！</div></div>
+ <div class="actions kids">${action('start',icon('play')+'開始遊戲')}</div>`);
+}
+function startZombie(){
+ modal.close();home.hidden=true;zombie.hidden=false;scene='zombie';window.scrollTo(0,0);trailMute=false;sync();Zombie.open();
 }
 function start(){
  modal.close();home.hidden=true;arena.hidden=false;arena.dataset.skin=id;window.scrollTo(0,0);
@@ -164,13 +173,13 @@ function advance(){
  level++;start();
 }
 const commands={
- home:lobby,start(){id===3?startTrail():start()},next:advance,restart(){runScore=0;level=1;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
- sound(){if(scene==='trail')trailMute=!trailMute;else mute=!mute;sync();save();if(scene==='play')canvas.focus();if(scene==='trail')Climb.focus()},
- select(i){id=i;i===3?selectTrail():select()},
- help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>小不點共 15 關，另有 3 個 BOSS 關和 6 個練習關，可任選。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('小不點','方向鍵移動與爬梯，空白鍵跳，X 攻擊，C 衝刺，R 換武器；按「設定」可更改')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（小不點的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
+ home:lobby,start(){id===3?startTrail():id===4?startZombie():start()},next:advance,restart(){runScore=0;level=1;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
+ sound(){if(scene==='trail'||scene==='zombie')trailMute=!trailMute;else mute=!mute;sync();save();if(scene==='play')canvas.focus();if(scene==='trail')Climb.focus();if(scene==='zombie')Zombie.focus()},
+ select(i){id=i;i===3?selectTrail():i===4?selectZombie():select()},
+ help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>小不點共 15 關，另有 3 個 BOSS 關和 6 個練習關，可任選。<br>殭屍來了！共 10 關，第 5、10 關是 BOSS。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('小不點','方向鍵移動與爬梯，空白鍵跳，X 攻擊，C 衝刺，R 換武器；按「設定」可更改')+row('殭屍來了！','方向鍵走位，按住空白鍵射擊，X 大招；按「設定」可更改')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（小不點的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
  scores(){
   const rows=titles.map((name,i)=>{
-   if(i===3)return row(name,Climb.summary());
+   if(i===3)return row(name,Climb.summary());if(i===4)return row(name,Zombie.summary());
    let scores=Array.from({length:20},(_,l)=>record(i,l+1)).filter(Boolean);
    return row(name,scores.length+' / 20 關　'+scores.reduce((s,v)=>s+v.score,0).toLocaleString()+' 分');
   }).join('');
