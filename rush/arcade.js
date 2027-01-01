@@ -114,7 +114,7 @@ function startTrail(){
 // 「殭屍來了！」同樣有自己的畫面、按鍵和紀錄。
 function selectZombie(){
  scene='select';resetInput();
- panel(subs[4],titles[4],`<div class="kids story"><div>守住你的塔</div><div>搶空投，把槍和塔升級</div><div>打倒殭屍王！</div></div>
+ panel(subs[4],titles[4],`<div class="kids story"><div>守住防線</div><div>跑過門，拿強化</div><div>打倒殭屍王！</div></div>
  <div class="actions kids">${action('start',icon('play')+'開始遊戲')}</div>`);
 }
 function startZombie(){
