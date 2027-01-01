@@ -95,13 +95,20 @@ b{color:var(--tone)}
 #trailLevels .gold{background:#ffc931}#trailLevels .silver{background:#dfe6f2}#trailLevels .bronze{background:#d8844a}
 #trailScreen{outline:2px solid var(--tone);box-shadow:0 0 22px var(--glow);overflow:hidden;background:#060623}
 #trailGame{outline:0;aspect-ratio:16/9;image-rendering:auto;touch-action:none}
-#trailControls{display:flex;flex-wrap:wrap;justify-content:center;gap:.1em 1.4em;font-size:1.25em;font-weight:bold;color:#fff;padding:.3em .9em;text-align:center}
+#trailControls{display:flex;flex-wrap:wrap;justify-content:center;gap:.1em 1.4em;font-size:min(1.25em,max(15px,1.7vw));font-weight:bold;color:#fff;padding:.3em .9em;text-align:center}
 #trailControls>span{display:inline-flex;align-items:center;white-space:pre}#trailControls .off{display:none}
-#trailControls kbd{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.5em;margin:0 .22em .16em 0;padding:0 .3em;border-radius:.28em;background:linear-gradient(#fff,#dcd8f0);color:#1b1740;font:inherit;line-height:1;box-shadow:0 .16em 0 #8a82b8,0 .16em 0 2px #0d0a24,0 0 0 2px #0d0a24}
+#trail kbd .zh{margin-right:0}#trailSetup{gap:0;padding:0 .7em}
+#trailKeys{width:min(95vw,800px);font-size:clamp(15px,2.5vh,24px);color:#fff}#trailKeys h2{margin-top:0}
+#trailKeysNote{min-height:1.6em;font-size:1.15em;color:#ffe27a;margin:.4em 0}
+#trailKeysList{display:grid;grid-template-columns:1fr 1fr;gap:.5em .8em}
+#trailKeysList button{display:flex;align-items:center;justify-content:space-between;min-height:2.9em;padding:.3em .8em;background:#201c43;border:2px solid #443b69;font-size:1.1em}
+#trailKeysList button[aria-pressed=true]{border-color:#ffe27a;background:#4a3a12}
+#trailControls kbd,#trailKeys kbd{display:inline-flex;align-items:center;justify-content:center;min-width:1.55em;height:1.5em;margin:0 .22em .16em 0;padding:0 .3em;border-radius:.28em;background:linear-gradient(#fff,#dcd8f0);color:#1b1740;font:inherit;line-height:1;box-shadow:0 .16em 0 #8a82b8,0 .16em 0 2px #0d0a24,0 0 0 2px #0d0a24}
 #trailMusic.off{opacity:.45;text-decoration:line-through}#trailLevels button:disabled{opacity:.35}
 #touch,#trailTouch{display:none}
 #letters{display:contents}#touch[data-mode=type]>button{display:none}
 @media(pointer:coarse){
+ #trailSetup{display:none}
  #trailControls{display:none}
  #trailTouch{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
  #trailTouch button{min-width:3.2em;background:#201741;border:2px solid var(--tone);padding:.5em .9em;touch-action:none}
@@ -153,12 +160,14 @@ b{color:var(--tone)}
 </main>
 <main id="trail" data-skin="3" hidden>
 <div class="bar"><button class="tool" data-do="home" aria-label="回主畫面">↩</button>
-<b id="trailStage"></b><nav><button class="tool" id="trailMusic">♪</button><button class="tool audio" data-do="sound"></button></nav></div>
+<b id="trailStage"></b><nav><button class="tool" id="trailSetup" data-zh="設定" aria-label="按鍵設定" title="按鍵設定"></button><button class="tool" id="trailMusic">♪</button><button class="tool audio" data-do="sound"></button></nav></div>
 <div id="trailInfo"><nav id="trailLevels" aria-label="選擇關卡"></nav>
 <b id="trailTime">00:00.00</b></div>
 <div id="trailScreen"><canvas width="960" height="540" tabindex="0" id="trailGame" aria-label="小不點遊戲畫面"></canvas></div>
-<div id="trailControls"><span data-zh="← → 走路"></span><span data-zh="↑ ↓ 爬樓梯"></span><span data-zh="Z 跳"></span><span id="trailAct"></span><span id="trailDash" data-zh="C 衝刺"></span><span id="trailSwap" data-zh="R 換武器"></span></div>
-<div id="trailTouch"><button data-key="ArrowLeft">←</button><button data-key="ArrowRight">→</button><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button><button data-key="KeyZ">跳</button><button data-key="KeyX">攻擊</button><button data-key="KeyC">衝刺</button><button data-key="KeyR">換武器</button><button data-key="Escape">重來</button></div>
+<div id="trailControls"><span data-zh="{left} {right} 走路"></span><span data-zh="{up} {down} 爬樓梯"></span><span data-zh="{jump} 跳"></span><span id="trailAct"></span><span id="trailDash" data-zh="{dash} 衝刺"></span><span id="trailSwap" data-zh="{swap} 換武器"></span></div>
+<div id="trailTouch"><button data-act="left">←</button><button data-act="right">→</button><button data-act="up">↑</button><button data-act="down">↓</button><button data-act="jump">跳</button><button data-act="act">攻擊</button><button data-act="dash">衝刺</button><button data-act="swap">換武器</button><button data-act="retry">重來</button></div>
+<dialog id="trailKeys" aria-label="按鍵設定"><h2 data-zh="按鍵設定"></h2><p id="trailKeysNote" aria-live="polite"></p><div id="trailKeysList"></div>
+<div class="actions"><button class="go alt" id="trailKeysReset" data-zh="恢復預設"></button><button class="go" id="trailKeysDone" data-zh="完成"></button></div></dialog>
 </main>
 <dialog id="modal" aria-labelledby="heading"></dialog>
 <script>'use strict';
@@ -2955,14 +2964,14 @@ const LEVELS = (() => {
 
     { name: "沙漠遺跡", theme: "desert", medals: [19, 27],
       ...up([], [[640, 90], [240, 250]]),
-      tip: "按 X 撿長劍，再按 X 攻擊",
+      tip: "按 {act} 撿長劍，再按 {act} 攻擊",
       pickups: [["sword", 150, 0]],
       spikes: [[270, 50, 0]],
       crumbles: [[390, 60, 1], [280, 60, 1]],
       boulders: [[800, 560, 2, 150, 2.5]],
       enemies: [["slime", 480, 720, 0, 45], ["slime", 220, 440, 2, 45]] },
 
-    { name: "攻擊練習", theme: "bamboo", medals: [50, 70], ...coach("dummy", 260, 860), tip: "追上木頭人，按 X 攻擊" },
+    { name: "攻擊練習", theme: "bamboo", medals: [50, 70], ...coach("dummy", 260, 860), tip: "追上木頭人，按 {act} 攻擊" },
 
     { name: "冰雪峽谷", theme: "ice", medals: [20, 30],
       ...down([], [[330, 270]], [[260, 90]]),
@@ -2984,18 +2993,18 @@ const LEVELS = (() => {
 
     { name: "衝刺練習", theme: "desert", medals: [16, 24], practice: true,
       ...up([[400, 80]], [[560, 90], [260, 100]], [[320, 100], [620, 110]]),
-      tip: "不要跳，按 C 衝過去",
+      tip: "不要跳，按 {dash} 衝過去",
       hangs: low([400, 80, 0], [560, 90, 1], [260, 100, 1], [320, 100, 2], [620, 110, 2]) },
 
     { name: "衝刺闖關", theme: "lava", medals: [20, 30], practice: true, mirror: true,
       ...up([[280, 100], [620, 100]], [[420, 110]], [[250, 100], [610, 110]]),
-      tip: "等火停了，再按 C 衝刺",
+      tip: "等火停了，再按 {dash} 衝刺",
       hangs: low([280, 100, 0], [620, 100, 0], [420, 110, 1], [250, 100, 2], [610, 110, 2]),
       jets: [[500, 0, 0.8, 1.6], [680, 1, 0.8, 1.6, 0.5], [240, 1, 0.8, 1.6], [480, 2, 0.8, 1.6]] },
 
     { name: "螢光菇林", theme: "mushroom", medals: [18, 25], mirror: true,
       ...loop([[190, 100]], [[330, 110]]),
-      tip: "按 C 衝過坑洞",
+      tip: "按 {dash} 衝過坑洞",
       hangs: low([190, 100, 0], [330, 110, 1]),
       enemies: [["slime", 470, 610, 0, 45], ["slime", 230, 420, 2, 50], ["slime", 560, 740, 2, 50]] },
 
@@ -3009,7 +3018,7 @@ const LEVELS = (() => {
 
     { name: "跳加衝刺", theme: "sea", medals: [16, 24], practice: true,
       ...up([[420, 200]], [[400, 220]], [[380, 240]]),
-      tip: "跳起來，再按 C 衝刺" },
+      tip: "跳起來，再按 {dash} 衝刺" },
 
     { name: "深海神殿", theme: "sea", medals: [21, 31], mirror: true,
       ...down([], [[580, 240], [230, 200]], [[380, 90]]),
@@ -3034,16 +3043,16 @@ const LEVELS = (() => {
 
     { name: "星星怪", theme: "space", medals: [60, 85], ...arena("star", 370, 700), tip: "打倒星星怪，拿到翅膀" },
 
-    { name: "二段跳練習", theme: "cloud", medals: [40, 60], ...coach("orb", 500, 900), tip: "空中再按 Z，跳過光波" },
+    { name: "二段跳練習", theme: "cloud", medals: [40, 60], ...coach("orb", 500, 900), tip: "空中再按 {jump}，跳過光波" },
 
     { name: "翻牆練習", theme: "ice", medals: [18, 27], practice: true, mirror: true,
       ...up([], [], []),
-      tip: "空中再按 Z，跳過高牆",
+      tip: "空中再按 {jump}，跳過高牆",
       blocks: [[300, 0], [600, 0], [600, 1], [300, 1], [260, 2], [470, 2], [680, 2]] },
 
     { name: "雲海浮島", theme: "cloud", medals: [24, 36],
       ...up([[640, 90]], [[220, 240]], [[200, 90]]),
-      tip: "空中再按 Z，跳更高",
+      tip: "空中再按 {jump}，跳更高",
       blocks: [[250, 0], [690, 1], [390, 2]],
       enemies: [["slime", 400, 610, 0, 50], ["golem", 550, 830, 2, 40]] },
 
@@ -3057,7 +3066,7 @@ const LEVELS = (() => {
 
     { name: "機械鐘塔", theme: "clock", medals: [28, 42], mirror: true,
       ...up([[130, 270]], [[330, 320]], []),
-      tip: "二段跳，再按 C 衝刺",
+      tip: "二段跳，再按 {dash} 衝刺",
       movers: [[130, 400, 80, 0, 3.6]], blocks: [[490, 0], [270, 2]],
       jets: [[230, 1, 0.8, 1.5]],
       enemies: [["knight", 630, 830, 0, 40], ["golem", 450, 820, 2, 45]] },
@@ -6660,7 +6669,6 @@ const Actors = (() => {
     c.globalAlpha = 1;
     rect(c, "#1b183277", o.x - 16, o.y - 1, 32, 3);
     hold(c, o.type, o.x - (o.type === "bow" ? 8 : 16), y + (o.type === "bow" ? 0 : 14), o.type === "bow" ? 0 : -.75, 1);
-    rect(c, ink, o.x - 10, y - 46, 20, 18); rect(c, "#fff4bc", o.x - 8, y - 44, 16, 14); for (let i = 0; i < 5; i++) for (const q of [i, 4 - i]) rect(c, ink, o.x - 5 + q * 2, y - 42 + i * 2, 2, 2); // X
   }
 
   // ---------- 技能寶物：懸在終點上方，過關頁也用同一個圖示 ----------
@@ -6774,9 +6782,10 @@ const Zhuyin = (() => {
     學ㄒㄩㄝˊ 會ㄏㄨㄟˋ 新ㄒㄧㄣ 技ㄐㄧˋ 能ㄋㄥˊ 往ㄨㄤˇ 前ㄑㄧㄢˊ 了ㄌㄜ˙ 登ㄉㄥ 頂ㄉㄧㄥˇ 成ㄔㄥˊ 功ㄍㄨㄥ 金ㄐㄧㄣ 銀ㄧㄣˊ 銅ㄊㄨㄥˊ 牌ㄆㄞˊ
     一ㄧ 玩ㄨㄢˊ 得ㄉㄜˊ 終ㄓㄨㄥ 點ㄉㄧㄢˇ 爬ㄆㄚˊ 樓ㄌㄡˊ 梯ㄊㄧ 重ㄔㄨㄥˊ 十ㄕˊ 五ㄨˇ 境ㄐㄧㄥˋ 始ㄕˇ 遊ㄧㄡˊ 戲ㄒㄧˋ
     用ㄩㄥˋ 壁ㄅㄧˋ 盾ㄉㄨㄣˋ 就ㄐㄧㄡˋ 不ㄅㄨˋ 你ㄋㄧˇ 好ㄏㄠˇ 棒ㄅㄤˋ 強ㄑㄧㄤˊ 太ㄊㄞˋ 是ㄕˋ 手ㄕㄡˇ 狂ㄎㄨㄤˊ 暴ㄅㄠˋ 接ㄐㄧㄝ 住ㄓㄨˋ 寶ㄅㄠˇ 大ㄉㄚˋ 爆ㄅㄠˋ 發ㄈㄚ 嘯ㄒㄧㄠˋ 烈ㄌㄧㄝˋ 焰ㄧㄢˋ 安ㄢ 全ㄑㄩㄢˊ 區ㄑㄩ 試ㄕˋ 次ㄘˋ 音ㄧㄣ 效ㄒㄧㄠˋ 怪ㄍㄨㄞˋ 物ㄨˋ 去ㄑㄩˋ
-    練ㄌㄧㄢˋ 習ㄒㄧˊ 木ㄇㄨˋ 追ㄓㄨㄟ 等ㄉㄥˇ 停ㄊㄧㄥˊ 做ㄗㄨㄛˋ 翻ㄈㄢ 加ㄐㄧㄚ 闖ㄔㄨㄤˇ 要ㄧㄠˋ 站ㄓㄢˋ 遠ㄩㄢˇ 靠ㄎㄠˋ 近ㄐㄧㄣˋ`;
+    練ㄌㄧㄢˋ 習ㄒㄧˊ 木ㄇㄨˋ 追ㄓㄨㄟ 等ㄉㄥˇ 停ㄊㄧㄥˊ 做ㄗㄨㄛˋ 翻ㄈㄢ 加ㄐㄧㄚ 闖ㄔㄨㄤˇ 要ㄧㄠˋ 站ㄓㄢˋ 遠ㄩㄢˇ 靠ㄎㄠˋ 近ㄐㄧㄣˋ
+    設ㄕㄜˋ 定ㄉㄧㄥˋ 左ㄗㄨㄛˇ 右ㄧㄡˋ 恢ㄏㄨㄟ 復ㄈㄨˋ 預ㄩˋ 完ㄨㄢˊ 這ㄓㄜˋ 個ㄍㄜ˙ 請ㄑㄧㄥˇ 和ㄏㄢˋ 交ㄐㄧㄠ 想ㄒㄧㄤˇ 改ㄍㄞˇ 動ㄉㄨㄥˋ 作ㄗㄨㄛˋ`;
   // 同一個字在這些詞裡讀音不同。
-  const WORDS = { "空白": ["ㄎㄨㄥˋ", "ㄅㄞˊ"], "石頭": ["ㄕˊ", "ㄊㄡ˙"], "木頭": ["ㄇㄨˋ", "ㄊㄡ˙"], "不要": ["ㄅㄨˊ", "ㄧㄠˋ"], "做得": ["ㄗㄨㄛˋ", "ㄉㄜ˙"], "旗子": ["ㄑㄧˊ", "ㄗ˙"], "靴子": ["ㄒㄩㄝ", "ㄗ˙"], "一關": ["ㄧˋ", "ㄍㄨㄢ"], "一點": ["ㄧˋ", "ㄉㄧㄢˇ"] };
+  const WORDS = { "一個": ["ㄧˊ", "ㄍㄜ˙"], "空白": ["ㄎㄨㄥˋ", "ㄅㄞˊ"], "石頭": ["ㄕˊ", "ㄊㄡ˙"], "木頭": ["ㄇㄨˋ", "ㄊㄡ˙"], "不要": ["ㄅㄨˊ", "ㄧㄠˋ"], "做得": ["ㄗㄨㄛˋ", "ㄉㄜ˙"], "旗子": ["ㄑㄧˊ", "ㄗ˙"], "靴子": ["ㄒㄩㄝ", "ㄗ˙"], "一關": ["ㄧˋ", "ㄍㄨㄢ"], "一點": ["ㄧˋ", "ㄉㄧㄢˇ"] };
   const sounds = new Map(TABLE.split(/\s+/).map(v => [v[0], v.slice(1)])), missing = new Set();
 
   // 拆成 [字, 注音]；不是國字時注音為空字串。
@@ -6822,19 +6831,24 @@ const Climb = (() => {
   ];
   const MEDALS = { gold: ["金牌", "#ffc931", "#fff0a8", "#b9780f"], silver: ["銀牌", "#cdd7e8", "#ffffff", "#7c88a3"],
     bronze: ["銅牌", "#d8844a", "#ffc797", "#8a4722"] };
-  const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyZ", "KeyX", "KeyC", "KeyR", "Escape"]);
+  // 玩家可以自訂的動作與預設按鍵。文字裡的 {jump} 等記號會換成目前的按鍵名稱。
+  const ACTIONS = { left: ["往左走", "ArrowLeft"], right: ["往右走", "ArrowRight"], up: ["往上爬", "ArrowUp"], down: ["往下爬", "ArrowDown"],
+    jump: ["跳", "Space"], act: ["攻擊", "KeyX"], dash: ["衝刺", "KeyC"], swap: ["換武器", "KeyR"] };
+  const KEYS = "climb-keys-v1";
+  const KEY_NAMES = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Space: "空白鍵", Enter: "Enter", Comma: ",", Period: ".", Slash: "/",
+    Semicolon: ";", Quote: "'", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Minus: "-", Equal: "=" };
   // 正式發布時改為 true：過關才解鎖下一關。
   const LOCKED = false;
   const SKILLS = {
-    dash: { name: "衝刺", how: "按 C 往前衝" },
-    double: { name: "二段跳", how: "空中再按 Z" }
+    dash: { name: "衝刺", how: "按 {dash} 往前衝" },
+    double: { name: "二段跳", how: "空中再按 {jump}" }
   };
-  const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", far: "站遠一點射箭", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧",
-    chase: "按 X 攻擊", dash: "按 C 衝過去", leap: "跳起來，再按 C", again: "空中再按 Z" };
+  const HINTS = { hit: "按 {act} 攻擊小怪", change: "按 {swap} 換武器", far: "站遠一點射箭", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 {swap} 換戰斧",
+    chase: "按 {act} 攻擊", dash: "按 {dash} 衝過去", leap: "跳起來，再按 {dash}", again: "空中再按 {jump}" };
   // BOSS 大絕招的名字，發動時顯示在血條下方。
   const ULTIMATE = { magma: "火山大爆發！", star: "星光大海嘯！", dragon: "烈焰火海！" };
   const PRAISE = { gold: "太強了！你是高手！", silver: "你好強！", bronze: "你好棒！" };
-  const RETRY_DELAY = 4200, SKIP_DELAY = 1500; // BOSS 關血扣完後，BOSS 跳舞到 RETRY（毫秒）整關重來；過了 SKIP 可以按 Z 提早重來
+  const RETRY_DELAY = 4200, SKIP_DELAY = 1500; // BOSS 關血扣完後，BOSS 跳舞到 RETRY（毫秒）整關重來；過了 SKIP 可以按跳躍鍵提早重來
   const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略跳躍鍵，避免誤跳過過關畫面
 
   let save = { best: [], music: true };
@@ -6851,6 +6865,18 @@ const Climb = (() => {
   function store() {
     try { localStorage.setItem(SAVE, JSON.stringify({ ...save, best: Object.fromEntries(levels.map((l, i) => [l.code, save.best[i]]).filter(v => v[1])) })); } catch { /* 無法儲存仍可遊玩 */ }
   }
+
+  // 可以使用的按鍵：M、N 是聲音開關，Esc 是重來，Shift、Ctrl、Tab 等系統按鍵容易誤觸，都不開放。
+  const keyName = code => /^Key[A-LO-Z]$/.test(code) ? code[3] : /^Digit\d$/.test(code) ? code[5] : Object.hasOwn(KEY_NAMES, code) ? KEY_NAMES[code] : "";
+  const defaults = () => Object.fromEntries(Object.entries(ACTIONS).map(([a, v]) => [a, v[1]]));
+  let keys = defaults(), waiting = "", swallow = "";
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEYS)), codes = Object.keys(ACTIONS).map(a => stored[a]);
+    if (codes.every(keyName) && new Set(codes).size === codes.length) keys = Object.fromEntries(Object.keys(ACTIONS).map((a, i) => [a, codes[i]]));
+  } catch { /* 沒有設定或設定壞掉時使用預設按鍵 */ }
+  const actionOf = code => code === "Escape" ? "retry" : Object.keys(keys).find(a => keys[a] === code);
+  // 把 {動作} 換成按鍵名稱；名稱是國字時不留空格。
+  const say = value => value.replace(/( ?)\{(\w+)\}( ?)/g, (_, a, action, b) => { const name = keyName(keys[action]); return /[\u4e00-\u9fff]/.test(name) ? name : a + name + b; });
 
   let index = 0, level = levels[0], s = Core.create(level);
   let swapped = false, started, last, accumulator, result, particles, flash, shake, banner, stepY, wonAt, lostAt;
@@ -6890,11 +6916,11 @@ const Climb = (() => {
   }
 
   // 說明列的文字：按鍵畫成鍵帽。
-  const keycaps = value => value.split(" ").map(v => /^[A-Z←→↑↓]$/.test(v) ? `<kbd>${v}</kbd>` : Zhuyin.html(v)).join("");
+  const keycaps = value => value.split(" ").map(v => /^\{\w+\}$/.test(v) ? `<kbd>${Zhuyin.html(say(v))}</kbd>` : Zhuyin.html(v)).join("");
 
   // 說明列：沒有的能力變淡，並顯示手上的武器。
   function gear() {
-    const near = Core.reachable(s, level) >= 0, act = near ? `X 撿${Core.WEAPONS[level.pickups[Core.reachable(s, level)].type].name}` : "X 攻擊";
+    const near = Core.reachable(s, level) >= 0, act = near ? `{act} 撿${Core.WEAPONS[level.pickups[Core.reachable(s, level)].type].name}` : "{act} 攻擊";
     if ($("trailAct").dataset.text !== act) {
       $("trailAct").dataset.text = act;
       $("trailAct").innerHTML = keycaps(act);
@@ -6935,29 +6961,58 @@ const Climb = (() => {
     b.setAttribute("aria-label", title);
   }
 
+  // ---------- 按鍵設定：點一個動作，再按想用的按鍵。開著的時候遊戲暫停 ----------
+  const note = value => { $("trailKeysNote").innerHTML = Zhuyin.html(value); };
+  function showKeys() {
+    document.querySelectorAll("#trail [data-zh]").forEach(e => { e.innerHTML = keycaps(e.dataset.zh); });
+    $("trailAct").dataset.text = ""; // 讓 gear() 重畫
+    [...$("trailKeysList").children].forEach(b => {
+      const a = b.dataset.act;
+      b.setAttribute("aria-pressed", a === waiting);
+      b.setAttribute("aria-label", `${ACTIONS[a][0]}：${keyName(keys[a])}`);
+      b.innerHTML = `<span>${Zhuyin.html(ACTIONS[a][0])}</span>${a === waiting ? "<kbd>?</kbd>" : keycaps(`{${a}}`)}`;
+    });
+  }
+  function wait(action) {
+    waiting = action;
+    note(action ? "請按想用的鍵" : "點一個動作，再按想用的鍵");
+    showKeys();
+  }
+  function storeKeys() {
+    try { localStorage.setItem(KEYS, JSON.stringify(keys)); } catch { /* 無法儲存仍可遊玩 */ }
+  }
+  // 按鍵已經有別的動作在用時，兩個動作交換按鍵，不會有動作沒有按鍵可用。
+  function assign(code) {
+    if (code === "Escape") return wait("");
+    if (!keyName(code)) return note("這個鍵不能用，請換一個");
+    const action = waiting, other = actionOf(code);
+    if (other && other !== action) keys[other] = keys[action];
+    keys[action] = code;
+    storeKeys();
+    wait("");
+    note(other && other !== action ? `和「${ACTIONS[other][0]}」交換了` : "改好了！");
+  }
+
   function press(key) {
     wake();
     if (held.has(key)) return;
-    if (key === "Escape") return reset();
+    if (key === "retry") return reset();
     if (s.won) {
-      if (key !== "KeyZ") return;
+      if (key !== "jump") return;
       held.add(key);
       // choose() 會清空輸入，所以這次按鍵不會讓新關卡開始計時或起跳。
       if (performance.now() - wonAt >= NEXT_DELAY) choose((index + 1) % levels.length);
       return;
     }
     if (s.lost) {
-      if (key === "KeyZ" && performance.now() - lostAt > SKIP_DELAY) { reset(); held.add(key); }
+      if (key === "jump" && performance.now() - lostAt > SKIP_DELAY) { reset(); held.add(key); }
       return;
     }
     started = true;
     held.add(key);
-    if (key === "KeyZ") pressed.jump = true;
-    if (key === "KeyX") pressed.act = true;
-    if (key === "KeyC") pressed.dash = true;
-    if (key === "KeyR") pressed.swap = true;
-    if (key === "ArrowLeft" || key === "ArrowRight") {
-      lastX = key === "ArrowRight" ? 1 : -1;
+    pressed[key] = true;
+    if (key === "left" || key === "right") {
+      lastX = key === "right" ? 1 : -1;
       pressed.turn = true;
     }
   }
@@ -6965,7 +7020,18 @@ const Climb = (() => {
   function setup() {
     canvas = $("trailGame");
     ctx = canvas.getContext("2d");
-    document.querySelectorAll("#trail [data-zh]").forEach(e => { e.innerHTML = keycaps(e.dataset.zh); });
+    for (const a in ACTIONS) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.act = a;
+      b.addEventListener("click", () => wait(a));
+      $("trailKeysList").append(b);
+    }
+    showKeys();
+    $("trailSetup").addEventListener("click", () => { clearInput(); wait(""); $("trailKeys").showModal(); });
+    $("trailKeysDone").addEventListener("click", () => $("trailKeys").close());
+    $("trailKeysReset").addEventListener("click", () => { keys = defaults(); storeKeys(); wait(""); note("恢復預設了"); });
+    $("trailKeys").addEventListener("close", () => { waiting = ""; clearInput(); focus(); });
     levels.forEach((_, i) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -6973,13 +7039,19 @@ const Climb = (() => {
       $("trailLevels").append(b);
     });
     document.querySelectorAll("#trailTouch button").forEach(b => {
-      const key = b.dataset.key;
+      const key = b.dataset.act;
       b.onpointerdown = event => { event.preventDefault(); b.setPointerCapture(event.pointerId); press(key); };
       b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => held.delete(key);
       b.oncontextmenu = event => event.preventDefault();
     });
     window.addEventListener("keydown", event => {
       const key = event.code;
+      if (active && $("trailKeys").open) {
+        if (!waiting) return;
+        event.preventDefault();
+        if (!event.repeat) { swallow = key; assign(key); }
+        return;
+      }
       if (!active || event.ctrlKey || event.metaKey || event.altKey) return;
       if (key === "KeyM") {
         event.preventDefault();
@@ -6991,13 +7063,18 @@ const Climb = (() => {
         if (!event.repeat) music();
         return;
       }
-      // 空白鍵在遊戲中沒有作用，也不讓網頁捲動；用 Tab 選到按鈕時保留原本功能。
-      if (key === "Space" && event.target.tagName !== "BUTTON") event.preventDefault();
-      if (!GAME_KEYS.has(key)) return;
+      // 用 Tab 選到按鈕時，空白鍵和 Enter 保留原本功能；其他時候空白鍵不讓網頁捲動。
+      if ((key === "Space" || key === "Enter") && event.target.tagName === "BUTTON") return;
+      if (key === "Space") event.preventDefault();
+      const action = actionOf(key);
+      if (!action) return;
       event.preventDefault();
-      if (!event.repeat) press(key);
+      if (!event.repeat) press(action);
     });
-    window.addEventListener("keyup", event => held.delete(event.code));
+    window.addEventListener("keyup", event => {
+      if (swallow === event.code) { swallow = ""; event.preventDefault(); } // 剛設定的空白鍵放開時，不要又點到按鈕
+      held.delete(actionOf(event.code));
+    });
     window.addEventListener("blur", clearInput);
     window.addEventListener("focus", clearInput);
     document.addEventListener("visibilitychange", () => { clearInput(); Tunes.away = document.hidden; });
@@ -7034,9 +7111,9 @@ const Climb = (() => {
   }
 
   function input() {
-    const right = held.has("ArrowRight"), left = held.has("ArrowLeft");
-    const now = { dx: right && left ? lastX : right - left, dy: held.has("ArrowDown") - held.has("ArrowUp"),
-      jump: Boolean(pressed.jump), hold: held.has("KeyZ"), act: Boolean(pressed.act),
+    const right = held.has("right"), left = held.has("left");
+    const now = { dx: right && left ? lastX : right - left, dy: held.has("down") - held.has("up"),
+      jump: Boolean(pressed.jump), hold: held.has("jump"), act: Boolean(pressed.act),
       dash: Boolean(pressed.dash), swap: Boolean(pressed.swap), turn: Boolean(pressed.turn) };
     pressed = {};
     return now;
@@ -7130,9 +7207,9 @@ const Climb = (() => {
     result = { medal };
     wonAt = performance.now();
     // 過關當下還按著的跳躍鍵要記住，放開後重新按下才能進下一關。
-    const jump = held.has("KeyZ");
+    const jump = held.has("jump");
     held.clear();
-    if (jump) held.add("KeyZ");
+    if (jump) held.add("jump");
     const { x, y } = level.flag || s;
     burst(x + 20, y + 20, 50, [gold, light, "#ff4150", "#7fe3ff"], 280, 1.1, 60);
     setTimeout(() => { if (active && s.won) Sound.play(level.grants ? "ability" : "medal"); }, 550);
@@ -7158,15 +7235,17 @@ const Climb = (() => {
     return two(cs / 6000) + ":" + two(cs / 100 % 60) + "." + two(cs % 100);
   }
 
-  // 國字右邊直排注音，聲調在注音右側。
+  // 國字右邊直排注音，聲調在注音右側。超過 max 寬度時縮小。
   const FONT = '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-  function text(value, x, y, size, color, align = "center") {
+  function text(value, x, y, size, color, align = "center", max = 940) {
     const small = size * 0.4, side = small * 1.7, step = small * 0.88;
     ctx.lineJoin = "round";
     ctx.textAlign = "left";
     ctx.font = `bold ${size}px ${FONT}`;
     const items = Zhuyin.split(value).map(([char, sound]) => ({ char, sound, w: ctx.measureText(char).width + (sound ? side : 0) }));
-    if (align === "center") x -= items.reduce((sum, i) => sum + i.w, 0) / 2;
+    const total = items.reduce((sum, i) => sum + i.w, 0);
+    if (total > max) return text(value, x, y, Math.floor(size * max / total) - 1, color, align, max);
+    if (align === "center") x -= total / 2;
     const put = (char, px, py, width) => {
       ctx.lineWidth = width;
       ctx.strokeStyle = ink;
@@ -7220,7 +7299,7 @@ const Climb = (() => {
   function intro() {
     panel(130, 190, 700, 160);
     text(`${title(level)}　${level.name}`, 480, 252, 42, light);
-    text(level.tip, 480, 320, 36, "#ffffff");
+    text(say(level.tip), 480, 320, 36, "#ffffff", "center", 670);
   }
 
   // 過關的慶祝效果：金牌有旋轉光芒和滿滿的彩帶，銀牌彩帶少一些，銅牌最少。
@@ -7264,17 +7343,17 @@ const Climb = (() => {
       text(praise, 480, 154, 38 * beat, MEDALS[medal][1]);
       Actors.relic(ctx, level.grants, 480, 238, 2.6 * pop, now / 1000);
       text(`學會${skill.name}！`, 480, 352, 44, "#8ff3ea");
-      text(skill.how, 480, 408, 40, "#ffffff");
+      text(say(skill.how), 480, 408, 40, "#ffffff", "center", 590);
     } else {
       medalIcon(480, 226, Math.max(4, 2 * Math.round(29 * pop)), medal);
       text(MEDALS[medal][0], 480, 334, 36, MEDALS[medal][1]);
       text(praise, 480, 402, (medal === "gold" ? 39 : 44) * beat, medal === "gold" ? "#ffe27a" : "#ffffff");
     }
     rect(ctx, "#403958", 210, 426, 540, 2);
-    text(`Z ${final ? "第 1 關" : levels[index + 1].practice ? "練習關" : levels[index + 1].arena ? "BOSS 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
+    text(`${keyName(keys.jump)}：${final ? "第 1 關" : levels[index + 1].practice ? "練習關" : levels[index + 1].arena ? "BOSS 關" : "下一關"}　ESC：再玩`, 480, 476, 30, "#fff5dc", "center", 590);
   }
 
-  // 拿到長劍的那一關：教按 X 打第一隻小怪。拿到弓箭的那一關：教按 R 換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。
+  // 拿到長劍的那一關：教攻擊第一隻小怪。拿到弓箭的那一關：教換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。
   function hint() {
     const got = type => level.pickups.findIndex((v, i) => v.type === type && s.taken[i] && v.f === s.floor);
     if (s.won) return null;
@@ -7321,11 +7400,24 @@ const Climb = (() => {
     if (!h) return;
     const w = 540, x = Math.max(24, Math.min(936 - w, h.x - w / 2)), below = h.y < 400, top = below ? h.y + 52 : h.y - 256, bob = Math.round(Math.sin(now / 130) * 2) * 2;
     panel(x, top, w, 70);
-    text(h.text, x + w / 2, top + 50, 42, "#ffd24d");
+    text(say(h.text), x + w / 2, top + 50, 42, "#ffd24d", "center", 510);
     if (!below && h.top === undefined) return; // 沒有要指的目標
     const tip = below ? h.y + 14 + bob : h.top - 14 + bob, way = below ? 1 : -1, bar = (color, at, half, k) => rect(ctx, color, h.x - half, below ? at : at - k, half * 2, k);
     for (let i = 0; i < 5; i++) bar(ink, tip + way * i * 5, 8 + i * 5, 9);
     for (let i = 0; i < 4; i++) bar("#ffd24d", tip + way * (4 + i * 5), 4 + i * 5, 5);
+  }
+
+  // 武器上方的鍵帽：寫著目前的攻擊（拾取）按鍵。
+  function pickupKeys(now) {
+    const name = keyName(keys.act), wide = Math.max(24, Zhuyin.split(name).reduce((n, [c, sound]) => n + (sound ? 32 : c.length * 14), 10));
+    level.pickups.forEach((o, i) => {
+      if (s.taken[i]) return;
+      const y = o.y - 82 + Math.round(Math.sin(now / 1000 * 3) * 3), x = Math.round(o.x - wide / 2);
+      rect(ctx, ink, x - 2, y - 2, wide + 4, 28);
+      rect(ctx, "#fff4bc", x, y, wide, 24);
+      rect(ctx, ink, x + 2, y + 2, wide - 4, 20);
+      text(name, o.x, y + 18, 18, "#fff4bc");
+    });
   }
 
   // BOSS 關玩家的血條：長條分成 5 格，畫在角色頭上，跟著角色移動；剛失去的那一格會閃爍，剩越少顏色越紅。
@@ -7407,7 +7499,7 @@ const Climb = (() => {
   }
 
   function frame(now) {
-    const dt = last === null || document.hidden ? 0 : Math.min((now - last) / 1000, 0.1);
+    const dt = last === null || document.hidden || $("trailKeys").open ? 0 : Math.min((now - last) / 1000, 0.1);
     accumulator += dt;
     while (accumulator >= Core.STEP) {
       step();
@@ -7421,6 +7513,7 @@ const Climb = (() => {
     }
     ctx.drawImage(sceneries[index] || (sceneries[index] = Px.scenery(level)), 0, 0);
     Actors.draw(ctx, s, level, now / 1000);
+    pickupKeys(now);
     effects(dt);
     ctx.restore();
     if (level.arena && started && !s.won) bossBar(now);
@@ -7441,7 +7534,7 @@ const Climb = (() => {
     },
     // 測試用：只能讀取，不能改變遊戲。
     music: () => Tunes.state,
-    state: () => ({ ...Core.clone(s), started, index, hint: (hint() || {}).text }), level: () => level };
+    state: () => ({ ...Core.clone(s), started, index, hint: say((hint() || { text: "" }).text) }), level: () => level };
 })();
 </script>
 <script>'use strict';
@@ -7613,7 +7706,7 @@ const commands={
  home:lobby,start(){id===3?startTrail():start()},next:advance,restart(){runScore=0;level=1;start()},resume:()=>resume(),pause:()=>pause(),leave:()=>pause(true),
  sound(){if(scene==='trail')trailMute=!trailMute;else mute=!mute;sync();save();if(scene==='play')canvas.focus();if(scene==='trail')Climb.focus()},
  select(i){id=i;i===3?selectTrail():select()},
- help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>小不點共 15 關，另有 3 個 BOSS 關和 6 個練習關，可任選。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('小不點','方向鍵移動與爬梯，Z 跳，X 攻擊，C 衝刺，R 換武器')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（小不點的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
+ help(){panel('HOW TO PLAY','操作說明','<p>前三款從第 1 關自動接續至第 20 關，每 5 關一次 BOSS 戰。<br>小不點共 15 關，另有 3 個 BOSS 關和 6 個練習關，可任選。</p>'+row('紙飛機','移動滑鼠躲避，被撞 3 次失敗')+row('陀螺對決','按住蓄力，碰撞時按出英文字母')+row('打小強','WASD 移動，滑鼠瞄準連射')+row('小不點','方向鍵移動與爬梯，空白鍵跳，X 攻擊，C 衝刺，R 換武器；按「設定」可更改')+row('Shift / E','陀螺：衝撞和絕招　打小強：閃身步和天殘腳')+row('Esc / P','暫停或繼續（小不點的 Esc 是重來）')+'<p>打小強死亡後從第 1 關重來。<br>紙飛機與陀螺可以重試當關。</p><div class="actions">'+action('home','返回')+'</div>','home',0)},
  scores(){
   const rows=titles.map((name,i)=>{
    if(i===3)return row(name,Climb.summary());

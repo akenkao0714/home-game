@@ -77,14 +77,14 @@ const LEVELS = (() => {
 
     { name: "沙漠遺跡", theme: "desert", medals: [19, 27],
       ...up([], [[640, 90], [240, 250]]),
-      tip: "按 X 撿長劍，再按 X 攻擊",
+      tip: "按 {act} 撿長劍，再按 {act} 攻擊",
       pickups: [["sword", 150, 0]],
       spikes: [[270, 50, 0]],
       crumbles: [[390, 60, 1], [280, 60, 1]],
       boulders: [[800, 560, 2, 150, 2.5]],
       enemies: [["slime", 480, 720, 0, 45], ["slime", 220, 440, 2, 45]] },
 
-    { name: "攻擊練習", theme: "bamboo", medals: [50, 70], ...coach("dummy", 260, 860), tip: "追上木頭人，按 X 攻擊" },
+    { name: "攻擊練習", theme: "bamboo", medals: [50, 70], ...coach("dummy", 260, 860), tip: "追上木頭人，按 {act} 攻擊" },
 
     { name: "冰雪峽谷", theme: "ice", medals: [20, 30],
       ...down([], [[330, 270]], [[260, 90]]),
@@ -106,18 +106,18 @@ const LEVELS = (() => {
 
     { name: "衝刺練習", theme: "desert", medals: [16, 24], practice: true,
       ...up([[400, 80]], [[560, 90], [260, 100]], [[320, 100], [620, 110]]),
-      tip: "不要跳，按 C 衝過去",
+      tip: "不要跳，按 {dash} 衝過去",
       hangs: low([400, 80, 0], [560, 90, 1], [260, 100, 1], [320, 100, 2], [620, 110, 2]) },
 
     { name: "衝刺闖關", theme: "lava", medals: [20, 30], practice: true, mirror: true,
       ...up([[280, 100], [620, 100]], [[420, 110]], [[250, 100], [610, 110]]),
-      tip: "等火停了，再按 C 衝刺",
+      tip: "等火停了，再按 {dash} 衝刺",
       hangs: low([280, 100, 0], [620, 100, 0], [420, 110, 1], [250, 100, 2], [610, 110, 2]),
       jets: [[500, 0, 0.8, 1.6], [680, 1, 0.8, 1.6, 0.5], [240, 1, 0.8, 1.6], [480, 2, 0.8, 1.6]] },
 
     { name: "螢光菇林", theme: "mushroom", medals: [18, 25], mirror: true,
       ...loop([[190, 100]], [[330, 110]]),
-      tip: "按 C 衝過坑洞",
+      tip: "按 {dash} 衝過坑洞",
       hangs: low([190, 100, 0], [330, 110, 1]),
       enemies: [["slime", 470, 610, 0, 45], ["slime", 230, 420, 2, 50], ["slime", 560, 740, 2, 50]] },
 
@@ -131,7 +131,7 @@ const LEVELS = (() => {
 
     { name: "跳加衝刺", theme: "sea", medals: [16, 24], practice: true,
       ...up([[420, 200]], [[400, 220]], [[380, 240]]),
-      tip: "跳起來，再按 C 衝刺" },
+      tip: "跳起來，再按 {dash} 衝刺" },
 
     { name: "深海神殿", theme: "sea", medals: [21, 31], mirror: true,
       ...down([], [[580, 240], [230, 200]], [[380, 90]]),
@@ -156,16 +156,16 @@ const LEVELS = (() => {
 
     { name: "星星怪", theme: "space", medals: [60, 85], ...arena("star", 370, 700), tip: "打倒星星怪，拿到翅膀" },
 
-    { name: "二段跳練習", theme: "cloud", medals: [40, 60], ...coach("orb", 500, 900), tip: "空中再按 Z，跳過光波" },
+    { name: "二段跳練習", theme: "cloud", medals: [40, 60], ...coach("orb", 500, 900), tip: "空中再按 {jump}，跳過光波" },
 
     { name: "翻牆練習", theme: "ice", medals: [18, 27], practice: true, mirror: true,
       ...up([], [], []),
-      tip: "空中再按 Z，跳過高牆",
+      tip: "空中再按 {jump}，跳過高牆",
       blocks: [[300, 0], [600, 0], [600, 1], [300, 1], [260, 2], [470, 2], [680, 2]] },
 
     { name: "雲海浮島", theme: "cloud", medals: [24, 36],
       ...up([[640, 90]], [[220, 240]], [[200, 90]]),
-      tip: "空中再按 Z，跳更高",
+      tip: "空中再按 {jump}，跳更高",
       blocks: [[250, 0], [690, 1], [390, 2]],
       enemies: [["slime", 400, 610, 0, 50], ["golem", 550, 830, 2, 40]] },
 
@@ -179,7 +179,7 @@ const LEVELS = (() => {
 
     { name: "機械鐘塔", theme: "clock", medals: [28, 42], mirror: true,
       ...up([[130, 270]], [[330, 320]], []),
-      tip: "二段跳，再按 C 衝刺",
+      tip: "二段跳，再按 {dash} 衝刺",
       movers: [[130, 400, 80, 0, 3.6]], blocks: [[490, 0], [270, 2]],
       jets: [[230, 1, 0.8, 1.5]],
       enemies: [["knight", 630, 830, 0, 40], ["golem", 450, 820, 2, 45]] },

@@ -24,12 +24,14 @@
 </main>
 <main id="trail" data-skin="3" hidden>
 <div class="bar"><button class="tool" data-do="home" aria-label="回主畫面">↩</button>
-<b id="trailStage"></b><nav><button class="tool" id="trailMusic">♪</button><button class="tool audio" data-do="sound"></button></nav></div>
+<b id="trailStage"></b><nav><button class="tool" id="trailSetup" data-zh="設定" aria-label="按鍵設定" title="按鍵設定"></button><button class="tool" id="trailMusic">♪</button><button class="tool audio" data-do="sound"></button></nav></div>
 <div id="trailInfo"><nav id="trailLevels" aria-label="選擇關卡"></nav>
 <b id="trailTime">00:00.00</b></div>
 <div id="trailScreen"><canvas width="960" height="540" tabindex="0" id="trailGame" aria-label="小不點遊戲畫面"></canvas></div>
-<div id="trailControls"><span data-zh="← → 走路"></span><span data-zh="↑ ↓ 爬樓梯"></span><span data-zh="Z 跳"></span><span id="trailAct"></span><span id="trailDash" data-zh="C 衝刺"></span><span id="trailSwap" data-zh="R 換武器"></span></div>
-<div id="trailTouch"><button data-key="ArrowLeft">←</button><button data-key="ArrowRight">→</button><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button><button data-key="KeyZ">跳</button><button data-key="KeyX">攻擊</button><button data-key="KeyC">衝刺</button><button data-key="KeyR">換武器</button><button data-key="Escape">重來</button></div>
+<div id="trailControls"><span data-zh="{left} {right} 走路"></span><span data-zh="{up} {down} 爬樓梯"></span><span data-zh="{jump} 跳"></span><span id="trailAct"></span><span id="trailDash" data-zh="{dash} 衝刺"></span><span id="trailSwap" data-zh="{swap} 換武器"></span></div>
+<div id="trailTouch"><button data-act="left">←</button><button data-act="right">→</button><button data-act="up">↑</button><button data-act="down">↓</button><button data-act="jump">跳</button><button data-act="act">攻擊</button><button data-act="dash">衝刺</button><button data-act="swap">換武器</button><button data-act="retry">重來</button></div>
+<dialog id="trailKeys" aria-label="按鍵設定"><h2 data-zh="按鍵設定"></h2><p id="trailKeysNote" aria-live="polite"></p><div id="trailKeysList"></div>
+<div class="actions"><button class="go alt" id="trailKeysReset" data-zh="恢復預設"></button><button class="go" id="trailKeysDone" data-zh="完成"></button></div></dialog>
 </main>
 <dialog id="modal" aria-labelledby="heading"></dialog>
 <script src="rush/art.js"></script>

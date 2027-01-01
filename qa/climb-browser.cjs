@@ -48,34 +48,53 @@ pick(6); await tap('KeyC');
 for (let k = 0; k < 40 && Climb.state().x === Climb.level().start.x; k++) await wait(50); // 第一次畫背景較慢，等畫面更新
 check('C 衝刺', Climb.state().x !== Climb.level().start.x);
 check('第 6 關起顯示衝刺', !$$('#trailDash').classList.contains('off'));
-check('按鍵說明', [...document.querySelectorAll('#trailControls kbd')].map(k => k.textContent).join('') === '←→↑↓ZXCR');
+check('按鍵說明', [...document.querySelectorAll('#trailControls kbd')].map(k => k.textContent).join('') === '←→↑↓空ㄎㄨㄥˋ白ㄅㄞˊ鍵ㄐㄧㄢˋXCR');
 pick(13); await wait(100);
 const row = [...document.querySelectorAll('#trailControls > span')].map(e => e.getBoundingClientRect());
 check('按鍵說明排成一行', row.length === 6 && row.every(r => r.width && Math.abs(r.top - row[0].top) < 3) && row[5].right <= innerWidth);
 check('整頁不用捲動', document.documentElement.scrollHeight <= innerHeight);
-await tap('KeyZ'); check('Z 跳', !Climb.state().onGround);
+await tap('Space'); check('空白鍵跳', !Climb.state().onGround);
 pick(13); await tap('KeyR');
 check('R 切換弓箭', Climb.state().weapon === 'bow');
 key('KeyX', true); let shotSeen = false;
 for (let k = 0; k < 60 && !shotSeen; k++) { await wait(20); shotSeen = Boolean(Climb.state().attack || Climb.state().arrows.length); } // 電腦忙時等畫面更新
 key('KeyX', false);
 check('X 射箭', shotSeen);
-pick('B5'); await tap('KeyZ');
+pick('B5'); await tap('Space');
 let low = 5;
 for (let k = 0; k < 400 && !Climb.state().lost; k++) { const s = Climb.state(); low = Math.min(low, s.life); key('ArrowRight', s.life > 0); await wait(100); }
 key('ArrowRight', false);
 check('BOSS 關血扣完就輸', Climb.state().lost && low === 1);
 await wait(300); const shot = $$('#trailGame').toDataURL(); await wait(1200); const party = $$('#trailGame').toDataURL(); check('BOSS 跳舞', Climb.state().foes[0].dance); await wait(3200);
 check('整關重來', !Climb.state().lost && !Climb.state().started && Climb.state().life === 5 && Climb.state().hp[0] === Climb.level().enemies[0].hp);
-pick(13); await tap('KeyZ');
+pick(13); await tap('Space');
 await tap('Escape');
 check('Esc 重來', Climb.state().t === 0);
-for (const old of ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'Space', 'MetaLeft', 'MetaRight']) await tap(old);
+for (const old of ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'KeyZ', 'MetaLeft', 'MetaRight']) await tap(old);
 check('舊按鍵與 Win 鍵不會觸發遊戲', !Climb.state().started && Climb.state().t === 0);
-const b = $$('#trailTouch [data-key=KeyC]');
+const b = $$('#trailTouch [data-act=dash]');
 b.setPointerCapture = () => {};
 b.onpointerdown({ preventDefault() {}, pointerId: 1 }); await wait(80); b.onpointerup();
 check('觸控衝刺', Climb.state().dashWait > 0);
+// 按鍵設定
+pick(13); await tap('ArrowRight');
+$$('#trailSetup').click(); await wait(100);
+const stopped = Climb.state().t, cap = a => $$('#trailKeysList [data-act=' + a + '] kbd').textContent, set = async (a, code) => { $$('#trailKeysList [data-act=' + a + ']').click(); await tap(code); };
+await wait(300);
+check('設定時遊戲暫停', $$('#trailKeys').open && Climb.state().t === stopped);
+check('設定視窗不用捲動', $$('#trailKeys').scrollHeight <= $$('#trailKeys').clientHeight + 1);
+await set('jump', 'KeyZ'); check('跳改成 Z', cap('jump') === 'Z');
+await set('jump', 'KeyX'); check('重複時兩個按鍵交換', cap('jump') === 'X' && cap('act') === 'Z');
+await set('dash', 'KeyM'); check('聲音鍵不能用', cap('dash') === '?' && !Sound.muted);
+await tap('Escape'); check('Esc 取消', cap('dash') === 'C' && $$('#trailKeys').open);
+check('記住按鍵', JSON.parse(localStorage.getItem('climb-keys-v1')).jump === 'KeyX');
+$$('#trailKeysDone').click(); await wait(100);
+pick(13); await tap('Space'); check('改掉的空白鍵沒有作用', !Climb.state().started);
+await tap('KeyX'); check('新按鍵可以跳', !Climb.state().onGround);
+pick('P11'); await wait(100); await tap('ArrowUp'); check('提示跟著改', Climb.state().hint === '空中再按 X');
+check('按鍵列跟著改', [...document.querySelectorAll('#trailControls kbd')].map(k => k.textContent).join('') === '←→↑↓XZCR');
+$$('#trailSetup').click(); $$('#trailKeysReset').click(); check('恢復預設', cap('jump').startsWith('空') && cap('act') === 'X');
+$$('#trailKeysDone').click(); await wait(100);
 check('每個字都有注音：' + [...Zhuyin.missing].join(''), !Zhuyin.missing.size);
 $$('#trail [data-do=home]').click(); await wait(100);
 check('回主畫面停止音樂', Climb.music().playing === -1);
@@ -119,7 +138,7 @@ const peak = async ms => {
 };
 await enter(); pick('B5'); await tap('KeyN'); await wait(600);
 const heard = {};
-for (const [name, code] of [['jump', 'KeyZ'], ['sword', 'KeyX']]) { key(code, true); heard[name] = await peak(400); key(code, false); await wait(600); }
+for (const [name, code] of [['jump', 'Space'], ['sword', 'KeyX']]) { key(code, true); heard[name] = await peak(400); key(code, false); await wait(600); }
 played.length = 0; heard.boss = await peak(5000); heard.bossSounds = [...new Set(played)];
 check('其他遊戲關掉的音效不影響小不點', !Sound.muted); check('跳躍有聲音', heard.jump > 0.02); check('揮刀有聲音', heard.sword > 0.02); check('BOSS 攻擊有聲音', heard.boss > 0.02);
 return { heard, muted: Sound.muted, context: Sound.state };
@@ -139,7 +158,7 @@ while (!Climb.state().won && !Climb.state().lost && performance.now() - begin < 
     next = tick + 12;
   }
   const a = Bot.intent(s, L, plan, tick - base), air = tick - base - plan.jumpAt;
-  set('ArrowLeft', a.dx < 0); set('ArrowRight', a.dx > 0); set('ArrowUp', a.dy < 0); set('ArrowDown', a.dy > 0); set('KeyZ', a.hold);
+  set('ArrowLeft', a.dx < 0); set('ArrowRight', a.dx > 0); set('ArrowUp', a.dy < 0); set('ArrowDown', a.dy > 0); set('Space', a.hold);
   set('KeyC', air >= plan.dash && air < plan.dash + 6); // 畫面每幀才判斷一次，容許幾個刻度的誤差
   set('KeyX', Boolean(a.act) && !down.has('KeyX')); set('KeyR', Boolean(a.swap) && !down.has('KeyR'));
   held = a.hold;
@@ -150,7 +169,7 @@ while (!Climb.state().won && !Climb.state().lost && performance.now() - begin < 
   if (s.hint && !hints.includes(s.hint)) { hints.push(s.hint); await new Promise(requestAnimationFrame); views.push($$('#trailGame').toDataURL()); }
 }
 const s = Climb.state();
-check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '站遠一點射箭,按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌', P4: '按 X 攻擊', P6: '按 C 衝過去', P6b: '按 C 衝過去', P8: '跳起來，再按 C', P11: '空中再按 Z', P11b: '空中再按 Z' }['${n}'] || '')); await wait(700);
+check('通關', s.won); check('武器提示：' + hints, hints.join() === ({ 3: '按 X 攻擊小怪', 7: '站遠一點射箭,按 R 換武器', 12: '用戰斧打破牆壁,用戰斧打破盾牌', P4: '按 X 攻擊', P6: '按 C 衝過去', P6b: '按 C 衝過去', P8: '跳起來，再按 C', P11: '空中再按空白鍵', P11b: '空中再按空白鍵' }['${n}'] || '')); await wait(700);
 check('每個字都有注音：' + [...Zhuyin.missing].join(''), !Zhuyin.missing.size);
 return { life: s.life, time: +s.t.toFixed(2), deaths: s.deaths, owned: s.owned, views, shot: $$('#trailGame').toDataURL() };
 `;
