@@ -15,18 +15,18 @@ const ZombieCore = (() => {
     spitter: { hp: 4, v: 3.4, r: .6, s: 1.05, bite: 2, to: 'player' },
     bomber: { hp: 3, v: 4.3, r: .7, s: 1.1, bite: 0, to: 'tower' },
     giant: { hp: 2900, v: 2.6, r: 2.2, s: 4, bite: 0, to: 'boss' },
-    king: { hp: 5200, v: 3, r: 2, s: 3.6, bite: 0, to: 'boss' },
+    king: { hp: 4300, v: 3, r: 2, s: 3.6, bite: 0, to: 'boss' },
     rock: { hp: 9, v: 0, r: 1.3, s: 1, bite: 0, to: 'rock' }
   };
   // mix 是各種殭屍的比例；falls 是鐵網倒下的 [秒, 左右, 第幾片]
   const LEVELS = [
-    { n: 130, hp: 1.6, mix: { walker: 1 }, falls: [] },
-    { n: 170, hp: 2.4, mix: { walker: 4, runner: 1.3 }, falls: [] },
-    { n: 190, hp: 3.3, mix: { walker: 4, runner: 1, bucket: 1.5 }, falls: [[34, -1, 2]] },
-    { n: 215, hp: 5, mix: { walker: 5, runner: 1.4, bucket: 1.6, big: .35 }, falls: [[30, 1, 2]] },
+    { n: 210, hp: 1.5, mix: { walker: 1 }, falls: [] },
+    { n: 245, hp: 2, mix: { walker: 4, runner: 1.3 }, falls: [] },
+    { n: 260, hp: 2.7, mix: { walker: 4, runner: 1, bucket: 1.5 }, falls: [[34, -1, 2]] },
+    { n: 285, hp: 4, mix: { walker: 5, runner: 1.4, bucket: 1.6, big: .35 }, falls: [[30, 1, 2]] },
     { boss: 'giant', n: 160, hp: 2.4, mix: { walker: 5, runner: 1 }, falls: [] },
-    { n: 260, hp: 6, mix: { walker: 5, runner: 1.4, bucket: 1.4, spitter: 1.1, big: .2 }, falls: [[18, -1, 2], [40, 1, 3]] },
-    { n: 290, hp: 7.6, mix: { walker: 5, runner: 1.4, bucket: 1.3, bomber: 1.5, big: .3 }, falls: [[16, 1, 2], [38, -1, 1]] },
+    { n: 300, hp: 5.2, mix: { walker: 5, runner: 1.4, bucket: 1.4, spitter: 1.1, big: .2 }, falls: [[18, -1, 2], [40, 1, 3]] },
+    { n: 320, hp: 7, mix: { walker: 5, runner: 1.4, bucket: 1.3, bomber: 1.5, big: .3 }, falls: [[16, 1, 2], [38, -1, 1]] },
     { n: 320, hp: 8.2, mix: { walker: 5, runner: 2, bucket: 1.5, spitter: .8, big: .35 }, falls: [[9, -1, 2], [9, 1, 2], [36, -1, 4], [36, 1, 4]] },
     { n: 400, hp: 8.2, mix: { walker: 6, runner: 1.8, bucket: 1.6, spitter: .7, bomber: 1, big: .45 }, falls: [[12, 1, 3], [26, -1, 2], [42, 1, 1]] },
     { boss: 'king', n: 280, hp: 5, mix: { walker: 5, runner: 1.4, bucket: 1, bomber: .8 }, falls: [] }

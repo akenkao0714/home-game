@@ -7,8 +7,8 @@
 
 - [x] 設計定案、three.js 打包成 `three.js`
 - [x] `core.js` 規則與 10 關，機器人測試 `qa/zombie.cjs`
-- [ ] `view.js` 3D 畫面
-- [ ] `audio.js` 音效與音樂
+- [x] `view.js` 3D 畫面
+- [x] `audio.js` 音效與音樂
 - [ ] `game.js` 輸入、介面、設定、存檔；接進首頁（`index.html`、`arcade.js`、`style.css`）
 - [ ] 首頁封面 `rush/zombie.png`
 - [ ] 真實瀏覽器測試與截圖檢查
