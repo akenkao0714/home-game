@@ -301,7 +301,7 @@ const ZombieView = (() => {
       drawMarks(s, time); drawBits(dt);
       for (const o of lamps) { o.t += dt; o.l.intensity = o.power * Math.max(0, 1 - o.t / o.life); }
       shake = Math.max(0, shake - dt * 2.6); view.x += (p.x * .42 - view.x) * Math.min(1, dt * 5); view.z += (clamp(p.z - 1, -10, 3) * .3 - view.z) * Math.min(1, dt * 4);
-      let cx = view.x, cy = 9.4, cz = 12.4 + view.z, lx = view.x, ly = .4, lz = -3.6 + view.z;
+      const tall = s.def.boss ? 1 : 0; let cx = view.x, cy = 9.4 + tall * .5, cz = 12.4 + tall * 1.3 + view.z, lx = view.x, ly = .4 + tall * 1.5, lz = -3.6 + view.z;
       if (cine && s.boss) { cine.t += dt; const u = cine.t / cine.life, k = u >= 1 ? 0 : Math.min(1, u * 5, (1 - u) * 4), e = k * k * (3 - 2 * k) * .8, b = s.boss; cx = mix(cx, b.x * .6, e); cy = mix(cy, 4.5, e); cz = mix(cz, b.z + 14, e); lx = mix(lx, b.x, e); ly = mix(ly, 4.5, e); lz = mix(lz, b.z, e); if (u >= 1) cine = null; }
       const q = shake * shake * .5; cam.position.set(cx + rr(-q, q), cy + rr(-q, q), cz + rr(-q, q)); cam.lookAt(lx + rr(-q, q) * .5, ly, lz);
       for (const k in B) B[k].flush();

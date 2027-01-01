@@ -3,6 +3,7 @@
 const assert=require('assert'), fs=require('fs'),vm=require('vm');
 require('../rush/test.js');
 require('./climb.cjs');
+require('child_process').execFileSync(process.execPath,[require('path').join(__dirname,'zombie.cjs')],{stdio:'inherit'});
 const noop=()=>{};
 const ctx=new Proxy({},{get:(o,k)=>o[k]||(()=>ctx)});
 function element(){
