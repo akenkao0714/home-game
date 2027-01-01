@@ -2,7 +2,9 @@
 const ZombieCore = (() => {
   'use strict';
   const AREA = { x: 12.4, far: -15, near: 7.2 }, TOWER = { x: 0, z: 4.6, r: 1.7 }, FENCE = 14, PANELS = 7;
-  const SPEED = 9, PLAYER_HP = 5, HOLD = 3, HOLD_R = 2.5, ULT_NEED = 40, STEP = 1 / 60;
+  const SPEED = 10, PLAYER_HP = 5, HOLD = 3, HOLD_R = 2.5, ULT_NEED = 40, STEP = 1 / 60;
+  // 只往前方（-z）射擊。ASSIST 是子彈能偏向敵人的角度；LOCK 是電漿砲和飛彈能鎖定的角度。
+  const FRONT = -Math.PI / 2, ASSIST = 5 * Math.PI / 180, LOCK = 20 * Math.PI / 180;
   const GUNS = ['爆裂手砲', '霓虹雙衝鋒槍', '龍息散彈槍', '六管旋風機砲', '雷神電漿砲', '蜂群飛彈'];
   const TOWERS = ['單發電擊', '連鎖閃電', '冰凍光環', '能量護盾', '雙管雷射'];
   const MAX_GUN = 5, MAX_TOWER = 4;
@@ -14,22 +16,23 @@ const ZombieCore = (() => {
     big: { hp: 26, v: 2.5, r: 1.1, s: 1.9, bite: 9, to: 'tower' },
     spitter: { hp: 4, v: 3.4, r: .6, s: 1.05, bite: 2, to: 'player' },
     bomber: { hp: 3, v: 4.3, r: .7, s: 1.1, bite: 0, to: 'tower' },
-    giant: { hp: 2900, v: 2.6, r: 1.9, s: 2.9, bite: 0, to: 'boss' },
-    king: { hp: 4300, v: 3, r: 1.8, s: 2.7, bite: 0, to: 'boss' },
+    giant: { hp: 2100, v: 2.6, r: 1.9, s: 2.9, bite: 0, to: 'boss' },
+    king: { hp: 4600, v: 3, r: 1.8, s: 2.7, bite: 0, to: 'boss' },
     rock: { hp: 9, v: 0, r: 1.3, s: 1, bite: 0, to: 'rock' }
   };
+  // n 數量、hp 血量倍數、v 速度倍數
   // mix 是各種殭屍的比例；falls 是鐵網倒下的 [秒, 左右, 第幾片]
   const LEVELS = [
-    { n: 210, hp: 1.5, mix: { walker: 1 }, falls: [] },
-    { n: 245, hp: 2, mix: { walker: 4, runner: 1.3 }, falls: [] },
-    { n: 260, hp: 2.3, mix: { walker: 4, runner: 1, bucket: 1.5 }, falls: [[34, -1, 2]] },
-    { n: 285, hp: 4, mix: { walker: 5, runner: 1.4, bucket: 1.6, big: .35 }, falls: [[30, 1, 2]] },
-    { boss: 'giant', n: 160, hp: 2.4, mix: { walker: 5, runner: 1 }, falls: [] },
-    { n: 300, hp: 5.2, mix: { walker: 5, runner: 1.4, bucket: 1.4, spitter: 1.1, big: .2 }, falls: [[18, -1, 2], [40, 1, 3]] },
-    { n: 320, hp: 7, mix: { walker: 5, runner: 1.4, bucket: 1.3, bomber: 1.5, big: .3 }, falls: [[16, 1, 2], [38, -1, 1]] },
-    { n: 320, hp: 8.2, mix: { walker: 5, runner: 2, bucket: 1.5, spitter: .8, big: .35 }, falls: [[9, -1, 2], [9, 1, 2], [36, -1, 4], [36, 1, 4]] },
-    { n: 400, hp: 8.2, mix: { walker: 6, runner: 1.8, bucket: 1.6, spitter: .7, bomber: 1, big: .45 }, falls: [[12, 1, 3], [26, -1, 2], [42, 1, 1]] },
-    { boss: 'king', n: 280, hp: 5, mix: { walker: 5, runner: 1.4, bucket: 1, bomber: .8 }, falls: [] }
+    { n: 270, hp: 1.6, v: 1.2, mix: { walker: 1 }, falls: [] },
+    { n: 320, hp: 2.1, v: 1.3, mix: { walker: 4, runner: 1.3 }, falls: [] },
+    { n: 340, hp: 2.4, v: 1.35, mix: { walker: 4, runner: 1, bucket: 1.5 }, falls: [[34, -1, 2]] },
+    { n: 370, hp: 3.6, v: 1.35, mix: { walker: 5, runner: 1.4, bucket: 1.6, big: .35 }, falls: [[30, 1, 2]] },
+    { boss: 'giant', n: 200, hp: 2.4, v: 1.4, mix: { walker: 5, runner: 1 }, falls: [] },
+    { n: 390, hp: 6.3, v: 1.4, mix: { walker: 5, runner: 1.4, bucket: 1.4, spitter: 1.1, big: .2 }, falls: [[18, -1, 2], [40, 1, 3]] },
+    { n: 420, hp: 8.5, v: 1.45, mix: { walker: 5, runner: 1.4, bucket: 1.6, bomber: .9, big: .35 }, falls: [[16, 1, 2], [38, -1, 1]] },
+    { n: 420, hp: 8, v: 1.45, mix: { walker: 5, runner: 2, bucket: 1.5, spitter: .8, big: .35 }, falls: [[9, -1, 2], [9, 1, 2], [36, -1, 4], [36, 1, 4]] },
+    { n: 520, hp: 8.6, v: 1.5, mix: { walker: 6, runner: 1.8, bucket: 1.6, spitter: .7, bomber: 1, big: .45 }, falls: [[12, 1, 3], [26, -1, 2], [42, 1, 1]] },
+    { boss: 'king', n: 360, hp: 7, v: 1.5, mix: { walker: 5, runner: 1.4, bucket: 1, bomber: .8 }, falls: [] }
   ];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), panelZ = i => 1 - i * 6;
   // 照順序過關時，每關開始應有的等級；任選關卡時使用。
@@ -79,7 +82,7 @@ const ZombieCore = (() => {
   function spawn(s, q) {
     const k = KINDS[q.kind], big = q.kind === 'giant' || q.kind === 'king' || q.kind === 'rock';
     let hp = k.hp * (big ? 1 : s.def.hp);
-    const z = { id: ++s.id, kind: q.kind, x: q.x, z: q.z, y: 0, hp, max: hp, r: k.r, s: k.s, kx: 0, kz: 0, hurt: 0, slow: 0, bite: 0, side: q.side || 0, phase: s.random() * 6, look: Math.floor(s.random() * 1e6), face: 0, v: k.v * (.9 + s.random() * .25) * (1 + s.level * .025), ...q.extra };
+    const z = { id: ++s.id, kind: q.kind, x: q.x, z: q.z, y: 0, hp, max: hp, r: k.r, s: k.s, kx: 0, kz: 0, hurt: 0, slow: 0, bite: 0, side: q.side || 0, phase: s.random() * 6, look: Math.floor(s.random() * 1e6), face: 0, v: k.v * (.9 + s.random() * .25) * (s.def.v || 1), ...q.extra };
     s.zs.push(z); if (q.kind !== 'rock') s.total++;
     if (q.kind === 'giant' || q.kind === 'king') {
       s.boss = z; Object.assign(z, { act: 'enter', at: 0, next: 0, rage: false, ults: 0 });
@@ -90,7 +93,7 @@ const ZombieCore = (() => {
   function hurt(s, z, dmg, dx, dz, knock, how) {
     if (z.dead) return;
     if (z.guard) { emit(s, 'clang', { x: z.x, z: z.z }); return; }
-    const before = z.hp; z.hp -= dmg * (1 + .22 * s.missing); z.hurt = .12;
+    const before = z.hp; z.hp -= dmg * (1 + .3 * s.missing); z.hurt = .12;
     const heavy = z.boss || z.s > 1.5 ? .18 : z.kind === 'bucket' ? .55 : 1;
     if (z !== s.boss && z.kind !== 'rock') { z.kx += dx * knock * heavy; z.kz += dz * knock * heavy; }
     if (z.hp > 0) {
@@ -136,9 +139,12 @@ const ZombieCore = (() => {
     const p = s.p, d = Math.hypot(z.x - p.x, z.z - p.z), t = Math.hypot(z.x - TOWER.x, z.z - TOWER.z);
     return d - (z.kind === 'rock' ? 16 : 0) - (t < 5 ? 5 : 0) - (z.kind === 'bomber' ? 2 : 0) + (z === s.boss ? 5 : 0);
   }
+  const steer = a => clamp(a, FRONT - ASSIST, FRONT + ASSIST);
+  // 敵人身體有一部分在前方角度內就算對準
+  const ahead = (p, z, angle) => { const d = p.z - z.z; return d > 0 && Math.abs(Math.atan2(z.x - p.x, d)) < angle + Math.atan(z.r / Math.max(1, d)); };
   function targets(s, n, range) {
-    const p = s.p, list = [];
-    for (const z of s.zs) if (alive(z) && !z.guard && Math.hypot(z.x - p.x, z.z - p.z) < range + z.r) list.push([score(s, z), z]);
+    const p = s.p, list = [], angle = s.gun > 3 ? LOCK : ASSIST;
+    for (const z of s.zs) if (alive(z) && !z.guard && ahead(p, z, angle) && Math.hypot(z.x - p.x, z.z - p.z) < range + z.r) list.push([score(s, z), z]);
     return list.sort((a, b) => a[0] - b[0]).slice(0, n).map(v => v[1]);
   }
   const RANGE = [27, 25, 15, 27, 25, 28];
@@ -148,13 +154,13 @@ const ZombieCore = (() => {
   }
   function fire(s) {
     const p = s.p, near = targets(s, 1, RANGE[s.gun])[0];
-    const aim = near ? Math.atan2(near.z - p.z, near.x - p.x) : p.aim, rr = (a, b) => a + s.random() * (b - a);
+    const aim = near ? steer(Math.atan2(near.z - p.z, near.x - p.x)) : FRONT, rr = (a, b) => a + s.random() * (b - a);
     p.aim = aim; p.kick = 1;
     const shot = d => emit(s, 'shot', { gun: s.gun, a: p.aim, side: p.side, x: p.x, z: p.z, ...d });
     if (s.gun === 0) { p.cool = .36; bullet(s, aim, { kind: 'cannon', v: 46, life: .62, dmg: 4, pierce: 4, r: .6, knock: 13 }); shot(); }
     if (s.gun === 1) {
       const two = targets(s, 2, RANGE[1]); p.side = -p.side; p.cool = .062;
-      const z = two[p.side > 0 ? 0 : two.length - 1], a = z ? Math.atan2(z.z - p.z, z.x - p.x) : aim;
+      const z = two[p.side > 0 ? 0 : two.length - 1], a = z ? steer(Math.atan2(z.z - p.z, z.x - p.x)) : aim;
       bullet(s, a + rr(-.05, .05), { kind: 'neon', side: p.side, off: p.side * .5, v: 52, life: .52, dmg: 1.15, pierce: 2, knock: 3.2 }); shot({ a });
     }
     if (s.gun === 2) { p.cool = .46; for (let i = -5; i <= 5; i++) bullet(s, aim + i * .095 + rr(-.03, .03), { kind: 'fire', v: rr(30, 37), life: .42, dmg: 2.1, pierce: 4, r: .5, knock: 9 }); shot(); }
@@ -273,15 +279,17 @@ const ZombieCore = (() => {
       return;
     }
     if (z.act === 'rock' || z.act === 'orb') {
-      look(TOWER.x, TOWER.z); const n = (king ? 3 : 1) + (z.rage ? 1 : 0), first = .95 * fast;
-      if (z.fired < n && z.at > first + z.fired * .45) { z.fired++; const rock = spawn(s, { kind: 'rock', x: z.x, z: z.z, extra: { ft: 0, dur: king ? 3.1 : 2.8, sx: z.x + (z.fired - 1) * (king ? 3 : 1.5) - (n - 1) * 1, sz: z.z, dmg: king ? 9 : 11, orb: king } }); rock.hp = rock.max = king ? 120 : 12; emit(s, 'throw', { x: z.x, z: z.z, orb: king }); }
+      look(TOWER.x, TOWER.z); const n = (king ? 4 : 1) + (z.rage ? 1 : 0), first = .95 * fast;
+      if (z.fired < n && z.at > first + z.fired * .45) { z.fired++; const rock = spawn(s, { kind: 'rock', x: z.x, z: z.z, extra: { ft: 0, dur: king ? 3.1 : 2.8, sx: z.x + (z.fired - (n + 1) / 2) * (king ? 4.5 : 3), sz: z.z, dmg: king ? 14 : 17, orb: king } }); rock.hp = rock.max = king ? 170 : 12; emit(s, 'throw', { x: z.x, z: z.z, orb: king }); }
       if (z.at > first + n * .45 + .5) go('idle'); return;
     }
     if (z.act === 'stomp') { look(p.x, p.z); if (z.fired === 0) { z.fired = 1; MARK(s, { kind: 'stomp', x: z.x, z: z.z, r: 8.5, delay: 1.35 * fast + .1 }); MARK(s, { kind: 'stomp', x: p.x, z: p.z, r: 3, delay: 1.35 * fast + .1 }); } if (z.at > 1.35 * fast + .7) go('idle'); return; }
     if (z.act === 'charge') {
       if (z.fired === 0) { z.fired = 1; z.cx = clamp(p.x, -8, 8); z.home = { x: z.x, z: z.z }; z.lane = MARK(s, { kind: 'charge', shape: 'lane', x: z.cx, r: 2.6, z0: z.z - 2, z1: 8, delay: 1.5 * fast, hold: .7, n: 1 }); }
+      // 前段路線跟著玩家，鎖定後才衝：往旁邊跑可以把巨人引開塔
+      if (z.at < .85 * fast) z.lane.x = z.cx = clamp(p.x, -10, 10);
       look(z.cx, 9); if (z.at < 1.5 * fast) { walk(z.cx, z.z, 9); return; }
-      if (z.fired === 1) { z.z += 30 * dt; if (z.z > 3) { z.fired = 2; z.at = 9; emit(s, 'slam', { x: z.x, z: z.z }); if (Math.abs(z.x) < 4.5) hitTower(s, 10, 1); } return; }
+      if (z.fired === 1) { z.z += 30 * dt; if (z.z > 3) { z.fired = 2; z.at = 9; emit(s, 'slam', { x: z.x, z: z.z }); if (Math.abs(z.x) < 4.5) hitTower(s, 22, 1); } return; }
       if (z.at > 10.3) { if (walk(z.x, -9, 11)) go('idle'); } return;
     }
     if (z.act === 'laser') {
@@ -365,13 +373,14 @@ const ZombieCore = (() => {
       const k = 1 - Math.exp(-14 * dt); p.vx += (mx * SPEED - p.vx) * k; p.vz += (mz * SPEED - p.vz) * k;
       p.walk += Math.hypot(p.vx, p.vz) * dt;
       p.fire = !!input.fire;
-      if (p.fire) { if (p.cool <= 0) fire(s); } else { p.spin = Math.max(0, p.spin - dt * 2); if (m > .1) p.aim = Math.atan2(mz, mx); }
+      if (p.fire) { if (p.cool <= 0) fire(s); } else { p.spin = Math.max(0, p.spin - dt * 2); p.aim = FRONT; }
+      p.lock = !!targets(s, 1, RANGE[s.gun])[0];
       if (input.ult && s.energy >= ULT_NEED && !s.ult) { s.energy = 0; s.ult = { t: 0, n: 0, falls: [] }; p.inv = Math.max(p.inv, 2.6); emit(s, 'ult', { x: p.x, z: p.z }); }
     }
     p.x = clamp(p.x + p.vx * dt, -AREA.x, AREA.x); p.z = clamp(p.z + p.vz * dt, AREA.far, AREA.near);
     const wx = p.x - TOWER.x, wz = p.z - TOWER.z, w = Math.hypot(wx, wz); if (w < TOWER.r + .5) { p.x = TOWER.x + wx / (w || 1) * (TOWER.r + .5); p.z = TOWER.z + (w ? wz / w : -1) * (TOWER.r + .5); }
     if (s.tideAt && s.t > s.tideAt) { s.tideAt = 0; emit(s, 'tide'); }
-    while (s.queue.length && s.queue[0].t <= s.t && s.zs.length < 105) spawn(s, s.queue.shift());
+    while (s.queue.length && s.queue[0].t <= s.t && s.zs.length < 125) spawn(s, s.queue.shift());
     fences(s, dt); drops(s, dt); ultimate(s, dt); shots(s, dt); crowd(s, dt); tower(s, dt); marks(s, dt);
     s.zs = s.zs.filter(z => !z.dead);
     if (!s.over) {

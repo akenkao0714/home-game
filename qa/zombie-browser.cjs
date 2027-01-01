@@ -40,7 +40,7 @@ async function ui(t) {
   await t.js(S + '.energy=ZombieCore.ULT_NEED'); await t.tap('KeyX'); await wait(900); t.check('X 放大招', await t.js(`!!${S}.ult&&${S}.energy<40`)); await t.shot('ult');
   await t.tap('Escape'); t.check('Esc 暫停', await t.js('Zombie.mode==="pause"')); const at = await t.js(S + '.t'); await wait(300); t.check('暫停時時間不動', await t.js(S + '.t') === at); await t.shot('pause'); await t.tap('Escape'); t.check('再按繼續', await t.js('Zombie.mode==="play"'));
   // 空投：直接把時間撥到投下前，再走過去
-  await t.js(`${S}.t=19.9;${S}.queue=[];${S}.zs=[];${S}.queue.push({t:200,kind:'walker',x:0,z:-30})`); await wait(2600); t.check('空投落地', await t.js(`!!${S}.drop&&${S}.drop.landed`));
+  await t.js(`${S}.t=19.9;${S}.queue=[];${S}.zs=[];${S}.queue.push({t:200,kind:'walker',x:0,z:-30})`); for (let i = 0; i < 60 && !(await t.js(`!!${S}.drop?.landed`)); i++) await wait(100); t.check('空投落地', await t.js(`!!${S}.drop&&${S}.drop.landed`));
   await t.js(`${S}.p.x=${S}.drop.x;${S}.p.z=${S}.drop.z+1.2`); await wait(1500); t.check('光圈累積時間', await t.js(`${S}.drop.hold>1`)); await t.shot('drop'); await wait(2400); t.check('開箱二選一', await t.js(`${S}.choice?.list.map(o=>o.what).join()`) === 'gun,tower'); await t.shot('choice');
   await t.js(`{const o=${S}.choice.list[0];${S}.p.x=o.x;${S}.p.z=o.z}`); await wait(500); t.check('槍升級', await t.js(S + '.gun') === 1);
   await t.js(`${S}.queue=[];${S}.zs=[]`); await wait(3200); t.check('過關', await t.js('Zombie.mode') === 'won'); t.check('金牌稱讚', (await text(t, '#zOver')).includes('高手')); await t.shot('won'); await wait(600);

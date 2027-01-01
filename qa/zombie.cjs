@@ -13,14 +13,16 @@ module.exports = { play, rng };
 if (require.main === module) {
   const seeds = [1, 2, 3, 4, 5, 6], table = process.argv[2] === 'table', avg = (l, k) => (l.reduce((a, b) => a + b[k], 0) / l.length).toFixed(k === 't' ? 0 : 1);
   const poor = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1];
-  for (let level = 1; level <= 10; level++) {
+  for (let level = +process.argv[3] || 1; level <= (+process.argv[3] || 10); level++) {
     const full = C.expected(level), low = { gun: poor[level - 1], tower: poor[level - 1] };
     const run = (load, style, prefer) => seeds.map(n => play(level, load, style, n, prefer)), sum = l => `${l.filter(r => r.won).length}/${l.length} ${avg(l, 't')}s 塔${avg(l, 'hp')} 倒${avg(l, 'downs')}`;
-    const good = run(full, 'good', 'gun'), none = run(low, 'lazy'), still = run(full, 'turret'), idle = play(level, full, 'idle', 1);
-    console.log(String(level).padStart(2), '正常', sum(good), `連擊${avg(good, 'best')} 同時${Math.max(...good.map(r => r.max))}`, '| 沒搶過空投', sum(none), '| 站著射', sum(still), '| 不動', idle.won ? '贏?!' : '輸' + idle.t.toFixed(0) + 's');
+    const good = run(full, 'good', 'gun'), kid = run(full, 'casual'), none = run(low, 'lazy'), still = run(full, 'turret'), idle = play(level, full, 'idle', 1);
+    console.log(String(level).padStart(2), '正常', sum(good), `連擊${avg(good, 'best')} 同時${Math.max(...good.map(r => r.max))}`, '| 一般小朋友', sum(kid), '| 沒搶過空投', sum(none), '| 站著射', sum(still), '| 不動', idle.won ? '贏?!' : '輸' + idle.t.toFixed(0) + 's');
     if (table) continue;
     assert(good.filter(r => r.won).length >= 5, `第 ${level} 關正常玩應該過得了`);
     assert(none.filter(r => r.won).length >= 3, `第 ${level} 關沒搶到空投也要有機會過`);
+    assert(kid.filter(r => r.won).length >= 4, `第 ${level} 關一般小朋友也要過得了`);
+    assert(still.filter(r => r.won).length <= 2, `第 ${level} 關站著不動只射擊不能輕鬆過關`);
     assert(!idle.won, `第 ${level} 關不動不能贏`);
     const t = +avg(good, 't'); assert(t >= 55 && t <= 97, `第 ${level} 關時間 ${t} 秒，應約 1–1.5 分鐘`);
   }

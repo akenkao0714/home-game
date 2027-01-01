@@ -50,9 +50,9 @@ const ZombieView = (() => {
     const discG = new T.CircleGeometry(1, 40); discG.rotateX(-Math.PI / 2); const ringG = new T.RingGeometry(.93, 1, 56); ringG.rotateX(-Math.PI / 2); const quadG = new T.PlaneGeometry(1, 1); quadG.rotateX(-Math.PI / 2);
     const beamG = new T.CylinderGeometry(1, 1, 1, 24, 1, true), beamM = add(.3); beamM.side = T.DoubleSide;
     const B = {
-      box: new Batch(cube, lit, 4200, { shadow: true, receive: true }), tube: new Batch(tubeG, lit, 160, { shadow: true }), ico: new Batch(new T.IcosahedronGeometry(1, 0), flat, 420, { shadow: true }),
+      box: new Batch(cube, lit, 6200, { shadow: true, receive: true }), tube: new Batch(tubeG, lit, 160, { shadow: true }), ico: new Batch(new T.IcosahedronGeometry(1, 0), flat, 420, { shadow: true }),
       glow: new Batch(cube, glowM, 1500), ball: new Batch(new T.IcosahedronGeometry(1, 2), glowM, 160), gem: new Batch(new T.OctahedronGeometry(1, 0), glowM, 12),
-      quad: new Batch(quadG, seeThrough(.36), 24, { order: 1 }), disc: new Batch(discG, seeThrough(.42), 120, { order: 2 }), ring: new Batch(ringG, seeThrough(.95), 70, { order: 3 }),
+      quad: new Batch(quadG, seeThrough(.36), 48, { order: 1 }), disc: new Batch(discG, seeThrough(.42), 120, { order: 2 }), ring: new Batch(ringG, seeThrough(.95), 70, { order: 3 }),
       fire: new Batch(new T.IcosahedronGeometry(1, 1), add(.5), 620, { order: 5 }), beam: new Batch(beamG, beamM, 20, { order: 4 }), dome: new Batch(new T.SphereGeometry(1, 28, 14, 0, TAU, 0, Math.PI / 2), add(.16), 3, { order: 6 })
     };
     const pool = []; let used = 0; const tmpE = new T.Euler(), tmpQ = new T.Quaternion(), tmpP = new T.Vector3(), one = new T.Vector3(1, 1, 1), tmpS = new T.Vector3();
@@ -161,6 +161,8 @@ const ZombieView = (() => {
       if (!lie) for (const k of two ? [-1, 1] : [0]) gun(joint(m, k ? -k * .52 : -.28, y, .95 - kick, -kick * .5 - (win ? .9 : 0), Math.PI, 0, two ? 1.1 : 1.28), s.gun, p.walk + time * 30 * p.spin, p.kick);
       if (p.down) for (let i = 0; i < 4; i++) { const a = time * 5 + i * TAU / 4; B.glow.put(joint(null, p.x + Math.cos(a) * .9, 1.5, p.z + .8 + Math.sin(a) * .9, 0, a), .22, .22, .22, 0, 0, 0, 0xffe04a, 1.6); }
       B.ring.put(null, 1, 1, 1, p.x, .07, p.z, 0x8ff4ff, 1);
+      // 瞄準線：前方有敵人時變亮
+      if (!p.down && !s.over) for (let i = 0; i < 12; i++) B.quad.put(null, p.lock ? .26 : .18, 1, 1.2, p.x, .065, p.z - 3 - i * 2, p.lock ? 0xffe04a : 0xffffff, p.lock ? 2.4 - i * .1 : 1.3 - i * .06);
     }
     function towerModel(p, lv, time, s) {
       const X = B.box, hurt = s ? s.tower.hurt * 3 : 0, hot = s && s.tower.hp < 35;

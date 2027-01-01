@@ -66,6 +66,7 @@ const Zombie = (() => {
     if (e.type === 'open' && !data.seen.pick) teach('pick', '走過去，<b>選一個</b>升級！', () => !s.choice, 30);
     if (e.type === 'upgrade') say(e.what === 'gun' ? '獲得 ' + C.GUNS[e.gun] + '！' : e.what === 'tower' ? '塔升級：' + C.TOWERS[e.tower] + '！' : '大招集滿了！', 'up', 2);
     if (e.type === 'ready') teach('ult', `按 ${kbd('ult')} 放大招！`, () => false, 12); if (e.type === 'rattle' && !s.def.boss) { teach('fence', '鐵網快倒了！注意旁邊！', () => false, 4); }
+    if (e.type === 'warn' && e.shape === 'lane') teach('lure', '往旁邊跑，<b>把巨人引開塔！</b>', () => !s.marks.some(m => m.shape === 'lane'), 4);
     if (e.type === 'tide') say('大屍潮來了！', 'danger', 2); if (e.type === 'rage') say('狂暴了！', 'danger', 1.6); if (e.type === 'kingUlt') say('屍王末日！<small>快躲進綠色安全區</small>', 'danger', 2.6); if (e.type === 'tired') say('趁現在！', 'praise', 1.4);
     if (e.type === 'bossDown') { slow = 1.3; slowRate = .3; } if (e.type === 'gone') say('空投飛走了…', '', 1.4);
     if (e.type === 'won') say(s.level === 5 ? '槍和塔都升級了！' : '守住了！', 'praise', 2.4); if (e.type === 'lost') say('塔倒了！', 'danger', 2);
