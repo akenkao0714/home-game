@@ -17,19 +17,24 @@ const Climb = (() => {
   ];
   const MEDALS = { gold: ["金牌", "#ffc931", "#fff0a8", "#b9780f"], silver: ["銀牌", "#cdd7e8", "#ffffff", "#7c88a3"],
     bronze: ["銅牌", "#d8844a", "#ffc797", "#8a4722"] };
-  const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyZ", "KeyX", "KeyC", "KeyR", "Escape"]);
+  // 玩家可以自訂的動作與預設按鍵。文字裡的 {jump} 等記號會換成目前的按鍵名稱。
+  const ACTIONS = { left: ["往左走", "ArrowLeft"], right: ["往右走", "ArrowRight"], up: ["往上爬", "ArrowUp"], down: ["往下爬", "ArrowDown"],
+    jump: ["跳", "Space"], act: ["攻擊", "KeyX"], dash: ["衝刺", "KeyC"], swap: ["換武器", "KeyR"] };
+  const KEYS = "climb-keys-v1";
+  const KEY_NAMES = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Space: "空白鍵", Enter: "Enter", Comma: ",", Period: ".", Slash: "/",
+    Semicolon: ";", Quote: "'", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Minus: "-", Equal: "=" };
   // 正式發布時改為 true：過關才解鎖下一關。
   const LOCKED = false;
   const SKILLS = {
-    dash: { name: "衝刺", how: "按 C 往前衝" },
-    double: { name: "二段跳", how: "空中再按 Z" }
+    dash: { name: "衝刺", how: "按 {dash} 往前衝" },
+    double: { name: "二段跳", how: "空中再按 {jump}" }
   };
-  const HINTS = { hit: "按 X 攻擊小怪", change: "按 R 換武器", far: "站遠一點射箭", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 R 換戰斧",
-    chase: "按 X 攻擊", dash: "按 C 衝過去", leap: "跳起來，再按 C", again: "空中再按 Z" };
+  const HINTS = { hit: "按 {act} 攻擊小怪", change: "按 {swap} 換武器", far: "站遠一點射箭", wall: "用戰斧打破牆壁", shield: "用戰斧打破盾牌", swap: "按 {swap} 換戰斧",
+    chase: "按 {act} 攻擊", dash: "按 {dash} 衝過去", leap: "跳起來，再按 {dash}", again: "空中再按 {jump}" };
   // BOSS 大絕招的名字，發動時顯示在血條下方。
   const ULTIMATE = { magma: "火山大爆發！", star: "星光大海嘯！", dragon: "烈焰火海！" };
   const PRAISE = { gold: "太強了！你是高手！", silver: "你好強！", bronze: "你好棒！" };
-  const RETRY_DELAY = 4200, SKIP_DELAY = 1500; // BOSS 關血扣完後，BOSS 跳舞到 RETRY（毫秒）整關重來；過了 SKIP 可以按 Z 提早重來
+  const RETRY_DELAY = 4200, SKIP_DELAY = 1500; // BOSS 關血扣完後，BOSS 跳舞到 RETRY（毫秒）整關重來；過了 SKIP 可以按跳躍鍵提早重來
   const NEXT_DELAY = 600; // 過關後這段時間（毫秒）內忽略跳躍鍵，避免誤跳過過關畫面
 
   let save = { best: [], music: true };
@@ -46,6 +51,18 @@ const Climb = (() => {
   function store() {
     try { localStorage.setItem(SAVE, JSON.stringify({ ...save, best: Object.fromEntries(levels.map((l, i) => [l.code, save.best[i]]).filter(v => v[1])) })); } catch { /* 無法儲存仍可遊玩 */ }
   }
+
+  // 可以使用的按鍵：M、N 是聲音開關，Esc 是重來，Shift、Ctrl、Tab 等系統按鍵容易誤觸，都不開放。
+  const keyName = code => /^Key[A-LO-Z]$/.test(code) ? code[3] : /^Digit\d$/.test(code) ? code[5] : Object.hasOwn(KEY_NAMES, code) ? KEY_NAMES[code] : "";
+  const defaults = () => Object.fromEntries(Object.entries(ACTIONS).map(([a, v]) => [a, v[1]]));
+  let keys = defaults(), waiting = "", swallow = "";
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEYS)), codes = Object.keys(ACTIONS).map(a => stored[a]);
+    if (codes.every(keyName) && new Set(codes).size === codes.length) keys = Object.fromEntries(Object.keys(ACTIONS).map((a, i) => [a, codes[i]]));
+  } catch { /* 沒有設定或設定壞掉時使用預設按鍵 */ }
+  const actionOf = code => code === "Escape" ? "retry" : Object.keys(keys).find(a => keys[a] === code);
+  // 把 {動作} 換成按鍵名稱；名稱是國字時不留空格。
+  const say = value => value.replace(/( ?)\{(\w+)\}( ?)/g, (_, a, action, b) => { const name = keyName(keys[action]); return /[\u4e00-\u9fff]/.test(name) ? name : a + name + b; });
 
   let index = 0, level = levels[0], s = Core.create(level);
   let swapped = false, started, last, accumulator, result, particles, flash, shake, banner, stepY, wonAt, lostAt;
@@ -85,11 +102,11 @@ const Climb = (() => {
   }
 
   // 說明列的文字：按鍵畫成鍵帽。
-  const keycaps = value => value.split(" ").map(v => /^[A-Z←→↑↓]$/.test(v) ? `<kbd>${v}</kbd>` : Zhuyin.html(v)).join("");
+  const keycaps = value => value.split(" ").map(v => /^\{\w+\}$/.test(v) ? `<kbd>${Zhuyin.html(say(v))}</kbd>` : Zhuyin.html(v)).join("");
 
   // 說明列：沒有的能力變淡，並顯示手上的武器。
   function gear() {
-    const near = Core.reachable(s, level) >= 0, act = near ? `X 撿${Core.WEAPONS[level.pickups[Core.reachable(s, level)].type].name}` : "X 攻擊";
+    const near = Core.reachable(s, level) >= 0, act = near ? `{act} 撿${Core.WEAPONS[level.pickups[Core.reachable(s, level)].type].name}` : "{act} 攻擊";
     if ($("trailAct").dataset.text !== act) {
       $("trailAct").dataset.text = act;
       $("trailAct").innerHTML = keycaps(act);
@@ -130,29 +147,58 @@ const Climb = (() => {
     b.setAttribute("aria-label", title);
   }
 
+  // ---------- 按鍵設定：點一個動作，再按想用的按鍵。開著的時候遊戲暫停 ----------
+  const note = value => { $("trailKeysNote").innerHTML = Zhuyin.html(value); };
+  function showKeys() {
+    document.querySelectorAll("#trail [data-zh]").forEach(e => { e.innerHTML = keycaps(e.dataset.zh); });
+    $("trailAct").dataset.text = ""; // 讓 gear() 重畫
+    [...$("trailKeysList").children].forEach(b => {
+      const a = b.dataset.act;
+      b.setAttribute("aria-pressed", a === waiting);
+      b.setAttribute("aria-label", `${ACTIONS[a][0]}：${keyName(keys[a])}`);
+      b.innerHTML = `<span>${Zhuyin.html(ACTIONS[a][0])}</span>${a === waiting ? "<kbd>?</kbd>" : keycaps(`{${a}}`)}`;
+    });
+  }
+  function wait(action) {
+    waiting = action;
+    note(action ? "請按想用的鍵" : "點一個動作，再按想用的鍵");
+    showKeys();
+  }
+  function storeKeys() {
+    try { localStorage.setItem(KEYS, JSON.stringify(keys)); } catch { /* 無法儲存仍可遊玩 */ }
+  }
+  // 按鍵已經有別的動作在用時，兩個動作交換按鍵，不會有動作沒有按鍵可用。
+  function assign(code) {
+    if (code === "Escape") return wait("");
+    if (!keyName(code)) return note("這個鍵不能用，請換一個");
+    const action = waiting, other = actionOf(code);
+    if (other && other !== action) keys[other] = keys[action];
+    keys[action] = code;
+    storeKeys();
+    wait("");
+    note(other && other !== action ? `和「${ACTIONS[other][0]}」交換了` : "改好了！");
+  }
+
   function press(key) {
     wake();
     if (held.has(key)) return;
-    if (key === "Escape") return reset();
+    if (key === "retry") return reset();
     if (s.won) {
-      if (key !== "KeyZ") return;
+      if (key !== "jump") return;
       held.add(key);
       // choose() 會清空輸入，所以這次按鍵不會讓新關卡開始計時或起跳。
       if (performance.now() - wonAt >= NEXT_DELAY) choose((index + 1) % levels.length);
       return;
     }
     if (s.lost) {
-      if (key === "KeyZ" && performance.now() - lostAt > SKIP_DELAY) { reset(); held.add(key); }
+      if (key === "jump" && performance.now() - lostAt > SKIP_DELAY) { reset(); held.add(key); }
       return;
     }
     started = true;
     held.add(key);
-    if (key === "KeyZ") pressed.jump = true;
-    if (key === "KeyX") pressed.act = true;
-    if (key === "KeyC") pressed.dash = true;
-    if (key === "KeyR") pressed.swap = true;
-    if (key === "ArrowLeft" || key === "ArrowRight") {
-      lastX = key === "ArrowRight" ? 1 : -1;
+    pressed[key] = true;
+    if (key === "left" || key === "right") {
+      lastX = key === "right" ? 1 : -1;
       pressed.turn = true;
     }
   }
@@ -160,7 +206,18 @@ const Climb = (() => {
   function setup() {
     canvas = $("trailGame");
     ctx = canvas.getContext("2d");
-    document.querySelectorAll("#trail [data-zh]").forEach(e => { e.innerHTML = keycaps(e.dataset.zh); });
+    for (const a in ACTIONS) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.act = a;
+      b.addEventListener("click", () => wait(a));
+      $("trailKeysList").append(b);
+    }
+    showKeys();
+    $("trailSetup").addEventListener("click", () => { clearInput(); wait(""); $("trailKeys").showModal(); });
+    $("trailKeysDone").addEventListener("click", () => $("trailKeys").close());
+    $("trailKeysReset").addEventListener("click", () => { keys = defaults(); storeKeys(); wait(""); note("恢復預設了"); });
+    $("trailKeys").addEventListener("close", () => { waiting = ""; clearInput(); focus(); });
     levels.forEach((_, i) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -168,13 +225,19 @@ const Climb = (() => {
       $("trailLevels").append(b);
     });
     document.querySelectorAll("#trailTouch button").forEach(b => {
-      const key = b.dataset.key;
+      const key = b.dataset.act;
       b.onpointerdown = event => { event.preventDefault(); b.setPointerCapture(event.pointerId); press(key); };
       b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => held.delete(key);
       b.oncontextmenu = event => event.preventDefault();
     });
     window.addEventListener("keydown", event => {
       const key = event.code;
+      if (active && $("trailKeys").open) {
+        if (!waiting) return;
+        event.preventDefault();
+        if (!event.repeat) { swallow = key; assign(key); }
+        return;
+      }
       if (!active || event.ctrlKey || event.metaKey || event.altKey) return;
       if (key === "KeyM") {
         event.preventDefault();
@@ -186,13 +249,18 @@ const Climb = (() => {
         if (!event.repeat) music();
         return;
       }
-      // 空白鍵在遊戲中沒有作用，也不讓網頁捲動；用 Tab 選到按鈕時保留原本功能。
-      if (key === "Space" && event.target.tagName !== "BUTTON") event.preventDefault();
-      if (!GAME_KEYS.has(key)) return;
+      // 用 Tab 選到按鈕時，空白鍵和 Enter 保留原本功能；其他時候空白鍵不讓網頁捲動。
+      if ((key === "Space" || key === "Enter") && event.target.tagName === "BUTTON") return;
+      if (key === "Space") event.preventDefault();
+      const action = actionOf(key);
+      if (!action) return;
       event.preventDefault();
-      if (!event.repeat) press(key);
+      if (!event.repeat) press(action);
     });
-    window.addEventListener("keyup", event => held.delete(event.code));
+    window.addEventListener("keyup", event => {
+      if (swallow === event.code) { swallow = ""; event.preventDefault(); } // 剛設定的空白鍵放開時，不要又點到按鈕
+      held.delete(actionOf(event.code));
+    });
     window.addEventListener("blur", clearInput);
     window.addEventListener("focus", clearInput);
     document.addEventListener("visibilitychange", () => { clearInput(); Tunes.away = document.hidden; });
@@ -229,9 +297,9 @@ const Climb = (() => {
   }
 
   function input() {
-    const right = held.has("ArrowRight"), left = held.has("ArrowLeft");
-    const now = { dx: right && left ? lastX : right - left, dy: held.has("ArrowDown") - held.has("ArrowUp"),
-      jump: Boolean(pressed.jump), hold: held.has("KeyZ"), act: Boolean(pressed.act),
+    const right = held.has("right"), left = held.has("left");
+    const now = { dx: right && left ? lastX : right - left, dy: held.has("down") - held.has("up"),
+      jump: Boolean(pressed.jump), hold: held.has("jump"), act: Boolean(pressed.act),
       dash: Boolean(pressed.dash), swap: Boolean(pressed.swap), turn: Boolean(pressed.turn) };
     pressed = {};
     return now;
@@ -325,9 +393,9 @@ const Climb = (() => {
     result = { medal };
     wonAt = performance.now();
     // 過關當下還按著的跳躍鍵要記住，放開後重新按下才能進下一關。
-    const jump = held.has("KeyZ");
+    const jump = held.has("jump");
     held.clear();
-    if (jump) held.add("KeyZ");
+    if (jump) held.add("jump");
     const { x, y } = level.flag || s;
     burst(x + 20, y + 20, 50, [gold, light, "#ff4150", "#7fe3ff"], 280, 1.1, 60);
     setTimeout(() => { if (active && s.won) Sound.play(level.grants ? "ability" : "medal"); }, 550);
@@ -353,15 +421,17 @@ const Climb = (() => {
     return two(cs / 6000) + ":" + two(cs / 100 % 60) + "." + two(cs % 100);
   }
 
-  // 國字右邊直排注音，聲調在注音右側。
+  // 國字右邊直排注音，聲調在注音右側。超過 max 寬度時縮小。
   const FONT = '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-  function text(value, x, y, size, color, align = "center") {
+  function text(value, x, y, size, color, align = "center", max = 940) {
     const small = size * 0.4, side = small * 1.7, step = small * 0.88;
     ctx.lineJoin = "round";
     ctx.textAlign = "left";
     ctx.font = `bold ${size}px ${FONT}`;
     const items = Zhuyin.split(value).map(([char, sound]) => ({ char, sound, w: ctx.measureText(char).width + (sound ? side : 0) }));
-    if (align === "center") x -= items.reduce((sum, i) => sum + i.w, 0) / 2;
+    const total = items.reduce((sum, i) => sum + i.w, 0);
+    if (total > max) return text(value, x, y, Math.floor(size * max / total) - 1, color, align, max);
+    if (align === "center") x -= total / 2;
     const put = (char, px, py, width) => {
       ctx.lineWidth = width;
       ctx.strokeStyle = ink;
@@ -415,7 +485,7 @@ const Climb = (() => {
   function intro() {
     panel(130, 190, 700, 160);
     text(`${title(level)}　${level.name}`, 480, 252, 42, light);
-    text(level.tip, 480, 320, 36, "#ffffff");
+    text(say(level.tip), 480, 320, 36, "#ffffff", "center", 670);
   }
 
   // 過關的慶祝效果：金牌有旋轉光芒和滿滿的彩帶，銀牌彩帶少一些，銅牌最少。
@@ -459,17 +529,17 @@ const Climb = (() => {
       text(praise, 480, 154, 38 * beat, MEDALS[medal][1]);
       Actors.relic(ctx, level.grants, 480, 238, 2.6 * pop, now / 1000);
       text(`學會${skill.name}！`, 480, 352, 44, "#8ff3ea");
-      text(skill.how, 480, 408, 40, "#ffffff");
+      text(say(skill.how), 480, 408, 40, "#ffffff", "center", 590);
     } else {
       medalIcon(480, 226, Math.max(4, 2 * Math.round(29 * pop)), medal);
       text(MEDALS[medal][0], 480, 334, 36, MEDALS[medal][1]);
       text(praise, 480, 402, (medal === "gold" ? 39 : 44) * beat, medal === "gold" ? "#ffe27a" : "#ffffff");
     }
     rect(ctx, "#403958", 210, 426, 540, 2);
-    text(`Z ${final ? "第 1 關" : levels[index + 1].practice ? "練習關" : levels[index + 1].arena ? "BOSS 關" : "下一關"}　ESC 再玩`, 480, 476, 30, "#fff5dc");
+    text(`${keyName(keys.jump)}：${final ? "第 1 關" : levels[index + 1].practice ? "練習關" : levels[index + 1].arena ? "BOSS 關" : "下一關"}　ESC：再玩`, 480, 476, 30, "#fff5dc", "center", 590);
   }
 
-  // 拿到長劍的那一關：教按 X 打第一隻小怪。拿到弓箭的那一關：教按 R 換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。
+  // 拿到長劍的那一關：教攻擊第一隻小怪。拿到弓箭的那一關：教換武器。拿到戰斧的那一關：在同一層依序教打破裂牆、打破盾牌，做到了才消失。
   function hint() {
     const got = type => level.pickups.findIndex((v, i) => v.type === type && s.taken[i] && v.f === s.floor);
     if (s.won) return null;
@@ -516,11 +586,24 @@ const Climb = (() => {
     if (!h) return;
     const w = 540, x = Math.max(24, Math.min(936 - w, h.x - w / 2)), below = h.y < 400, top = below ? h.y + 52 : h.y - 256, bob = Math.round(Math.sin(now / 130) * 2) * 2;
     panel(x, top, w, 70);
-    text(h.text, x + w / 2, top + 50, 42, "#ffd24d");
+    text(say(h.text), x + w / 2, top + 50, 42, "#ffd24d", "center", 510);
     if (!below && h.top === undefined) return; // 沒有要指的目標
     const tip = below ? h.y + 14 + bob : h.top - 14 + bob, way = below ? 1 : -1, bar = (color, at, half, k) => rect(ctx, color, h.x - half, below ? at : at - k, half * 2, k);
     for (let i = 0; i < 5; i++) bar(ink, tip + way * i * 5, 8 + i * 5, 9);
     for (let i = 0; i < 4; i++) bar("#ffd24d", tip + way * (4 + i * 5), 4 + i * 5, 5);
+  }
+
+  // 武器上方的鍵帽：寫著目前的攻擊（拾取）按鍵。
+  function pickupKeys(now) {
+    const name = keyName(keys.act), wide = Math.max(24, Zhuyin.split(name).reduce((n, [c, sound]) => n + (sound ? 32 : c.length * 14), 10));
+    level.pickups.forEach((o, i) => {
+      if (s.taken[i]) return;
+      const y = o.y - 82 + Math.round(Math.sin(now / 1000 * 3) * 3), x = Math.round(o.x - wide / 2);
+      rect(ctx, ink, x - 2, y - 2, wide + 4, 28);
+      rect(ctx, "#fff4bc", x, y, wide, 24);
+      rect(ctx, ink, x + 2, y + 2, wide - 4, 20);
+      text(name, o.x, y + 18, 18, "#fff4bc");
+    });
   }
 
   // BOSS 關玩家的血條：長條分成 5 格，畫在角色頭上，跟著角色移動；剛失去的那一格會閃爍，剩越少顏色越紅。
@@ -602,7 +685,7 @@ const Climb = (() => {
   }
 
   function frame(now) {
-    const dt = last === null || document.hidden ? 0 : Math.min((now - last) / 1000, 0.1);
+    const dt = last === null || document.hidden || $("trailKeys").open ? 0 : Math.min((now - last) / 1000, 0.1);
     accumulator += dt;
     while (accumulator >= Core.STEP) {
       step();
@@ -616,6 +699,7 @@ const Climb = (() => {
     }
     ctx.drawImage(sceneries[index] || (sceneries[index] = Px.scenery(level)), 0, 0);
     Actors.draw(ctx, s, level, now / 1000);
+    pickupKeys(now);
     effects(dt);
     ctx.restore();
     if (level.arena && started && !s.won) bossBar(now);
@@ -636,5 +720,5 @@ const Climb = (() => {
     },
     // 測試用：只能讀取，不能改變遊戲。
     music: () => Tunes.state,
-    state: () => ({ ...Core.clone(s), started, index, hint: (hint() || {}).text }), level: () => level };
+    state: () => ({ ...Core.clone(s), started, index, hint: say((hint() || { text: "" }).text) }), level: () => level };
 })();
